@@ -5,6 +5,9 @@
 
 **Status:** Draft for discussion · **Scope:** 3D mechanical parts and assemblies · **Date:** 2026-11-08
 
+**Constraints:** zero third-party dependencies; C++20 core with a C11 API; parallel but bit-for-bit
+reproducible. Reasons are in `docs/decisions/` (D-001 to D-006).
+
 Requirement keywords: **MUST** = required for conformance, **SHOULD** = expected unless there is a
 documented reason not to, **MAY** = optional.
 
@@ -30,6 +33,10 @@ documented reason not to, **MAY** = optional.
    manufacturability is checked against it.
 6. **Human-centric, AI-legible, AI-optional.** Everything is readable and explainable by a person. The
    same properties make it easy for an AI to read and edit, but no feature requires AI.
+7. **Owned end to end, fast, and open to modification.** No third-party code: the geometry kernel,
+   solvers, parsers and test harness are written here in C/C++ and documented so that anyone can hand
+   the repository to their own AI and change it. Speed comes from data layout and deterministic
+   parallelism across all cores (D-001, D-004).
 
 ### Worked example (non-normative)
 
@@ -372,34 +379,45 @@ mass numbers.
 
 ## 8. Geometry kernel and build
 
-**Purpose.** Turn source into B-rep geometry reproducibly.
+**Purpose.** Turn source into B-rep geometry reproducibly and fast, with a kernel written in this
+project (docs/decisions/D-003).
 
 **Requirements**
-- 8.1 Kernel: **OpenCASCADE (OCCT)** — decided 2026-11-08. Open (LGPL 2.1 with exception), mature,
-  native STEP/IGES, used by FreeCAD, CadQuery and build123d. The rest of the code SHOULD still talk to it
-  through a thin internal layer, so kernel quirks and version changes are contained in one place.
-- 8.1.1 Generative naming (§3) MUST be built on OCCT's operation history: `Generated()`, `Modified()`
-  and `IsDeleted()` on `BRepBuilderAPI_MakeShape`-derived operations, and `BRepTools_History`. These say
-  which output faces came from which input faces and profile edges. The naming layer turns that raw
-  history into role-based names. OCAF's `TNaming` framework SHOULD be evaluated but not assumed; it
-  solves a related problem in a heavier, less readable way.
-- 8.1.2 Known OCCT weak spots that the spec and tests MUST account for: fillet/chamfer failures on
-  complex edge chains, boolean sensitivity to tolerances (fuzzy booleans available via
-  `SetFuzzyValue`), and output changes between OCCT releases. The golden tests (8.3) are the guard.
-- 8.2 The project MUST pin the toolchain (`cad` version + kernel version). Builds with a different
-  version MUST warn, and `cad diff --rebuild` MUST show any geometry differences it causes.
-- 8.3 Builds MUST be deterministic (P3). Golden-file tests MUST cover names and geometry for every op
-  type.
+- 8.1 The kernel is written here in C++20 with no third-party code (D-001, D-003). OpenCASCADE,
+  Parasolid, ACIS and others are prior art to learn from, not dependencies.
+- 8.1.1 **Analytic surfaces first.** The MVP kernel supports planes, cylinders, cones, spheres and tori,
+  bounded by lines, circles, ellipses and the intersection curves of those surfaces. This covers the
+  large majority of 3-axis machined parts, and their pairwise intersections are closed-form or
+  well-conditioned, which makes booleans tractable. NURBS come later; no MVP feature may need them.
+- 8.1.2 **Naming is native.** Every kernel operation MUST return, with its result, a history record:
+  for each output face, edge and vertex, the input entity or profile element that generated or
+  modified it, and which inputs were deleted. §3 names are built from this record, never
+  reconstructed afterwards.
+- 8.1.3 **Robust predicates.** Orientation, side-of and in-circle tests MUST use adaptive exact
+  arithmetic (Shewchuk-style), written here, so topological decisions don't flip on rounding.
+- 8.1.4 **Explicit tolerances.** No hidden global epsilon: every function that compares geometry takes
+  its tolerance as a parameter, sourced from project settings (8.5).
+- 8.2 The project MUST record the `cad` version that built it (the kernel is part of it). Builds with a
+  different version MUST warn, and `cad diff --rebuild` MUST show any geometry differences it causes.
+- 8.3 Builds MUST be deterministic (P3), including parallel builds: results MUST NOT depend on thread
+  count or scheduling (D-004). Golden-file tests MUST cover names and geometry for every op type.
 - 8.4 Builds SHOULD be incremental: an op is rebuilt only when it or something upstream changed, keyed
-  by a hash of its inputs. The cache is disposable.
+  by a hash of its inputs. Independent ops, faces and checks SHOULD build in parallel. The cache is
+  disposable.
 - 8.5 Tolerances (linear and angular) MUST be explicit project settings, used both for modeling and for
   "geometry identical" comparisons.
+- 8.6 Performance: hot data in contiguous arrays (structure-of-arrays where it pays), entities
+  referenced by integer handles rather than pointers (D-002), and a benchmark suite with recorded
+  baselines so regressions are caught (D-005).
+
+**Hardest parts, in order of risk:** surface–surface intersection (especially torus–cylinder), B-rep
+booleans, fillets and blends, the 2D constraint solver. Each gets a design note in `docs/algorithms/`
+before implementation.
 
 **Open questions**
-- Implementation language for the core: C++ (native to OCCT) vs Rust (with OCCT bindings, which are less
-  mature) vs Python (fastest prototype). Python can reach OCCT through the OCP bindings that CadQuery
-  and build123d use. Working proposal: prototype the M1 naming layer in Python on OCP to prove the naming
-  model cheaply, then decide whether the core moves to C++.
+- When NURBS arrive: subdivision, marching, or algebraic methods for their intersections?
+- Bit-identical results across platforms need our own transcendental functions (sin, cos, atan2).
+  Worth it, and when? (D-004)
 
 ---
 
@@ -454,6 +472,9 @@ different ways to manufacture it.
 **Scripting API:** read and edit the op list programmatically (for generators, batch edits, AI agents).
 Scripts produce source edits; they are never a hidden second model.
 
+**C API:** `include/cad/cad.h`, a stable C11 interface over the kernel, so any language or front end
+can bind to it without C++ ABI issues (D-002).
+
 **CI:** `cad build && cad check` in a pipeline; review platforms show the `cad diff` output and renders
 on pull requests.
 
@@ -461,6 +482,7 @@ on pull requests.
 
 ## 11. Interop
 
+- 11.0 Every reader and writer is written here (D-001).
 - 11.1 Export MUST support STEP AP242 (geometry; PMI and entity names later), STL and 3MF (meshes), and
   DXF (2D profiles and sections).
 - 11.2 Import MUST support STEP as an opaque `import` op whose faces have weak identity (§3.6), so they
@@ -485,22 +507,30 @@ on pull requests.
 | STEP AP224 / STEP-NC | Standard machining feature vocabulary | Exchange formats, not authoring tools; vocabulary worth reusing |
 
 **Positioning:** the only tool where identity is explicit and readable, diffs are semantic at every
-level, and the recipe is written in the language of manufacturing.
+level, the recipe is written in the language of manufacturing, and the whole stack, kernel
+included, is dependency-free and documented for anyone to modify.
 
 ---
 
 ## 13. MVP and milestones
 
+The backend comes first; the front end starts after the kernel can build, check and export real parts.
+
 | Milestone | Deliverable | Exit criteria |
 |---|---|---|
-| **M0 — Paper spec** | Grammar, naming rules, op role tables for MVP ops; 10+ worked examples traced by hand | Every example's names, diffs and checks can be derived on paper |
-| **M1 — CLI core** | Parser, `fmt`, OCCT build for MVP ops, generative naming, `names`, `explain`, `check` (mill_3axis), STEP export | Golden tests pass; names stable under edits from the example set |
-| **M2 — Review loop** | `cad diff` (all levels), git diff driver, read-only 3D viewer with visual diff, `render` | A pull request on a part shows a meaningful semantic + visual diff |
-| **M3 — Collaboration** | Merge driver with the conflict model; assemblies with mates and BOM | Scripted merge scenarios resolve or conflict as specified |
-| **M4 — GUI editing** | Sketcher, op editing, linked source view | Round-trip edits keep comments and canonical form |
-| **M5 — Analysis** | Equivalence checking, feature recognition, route enumeration (research-led) | Defined after the §9 spike |
+| **M0: Foundations** | Build presets, own test harness, policy checks, decision records, AI-facing docs, local-agent workflow | Done 2026-11-08: main builds clean under every preset |
+| **M1: Math and core** | Vectors, points, transforms, intervals, robust predicates, polynomial roots, small linear algebra; job system with deterministic `parallel_for` / `parallel_reduce`; benchmark harness | Exact-reproducibility tests pass at 1, 2 and N threads; tsan clean; benchmark baselines recorded |
+| **M2: Analytic geometry** | Curves and surfaces (plane, cylinder, cone, sphere, torus): evaluation, derivatives, projection, closed-form intersections | Intersection tests, including degenerate and tangent cases, pass within stated tolerances |
+| **M3: Topology and naming** | B-rep by handle, validity checker, Euler operators, history records, generative names | Names stable under the §0 example edits; validity checker catches every planted defect |
+| **M4: Language** (parallel with M1–M3) | Lexer, parser, canonical formatter, syntax tree, parameters and units | `cad fmt` round-trips every example; parser fuzzing finds no crashes |
+| **M5: Prismatic operations** | Extrude, revolve, pocket, hole, face mill, booleans on analytic B-rep, tessellation, STL export | The §0 bracket builds with correct names and volume |
+| **M6: Checks, diff, export** | mill_3axis rules, semantic diff (all levels), git diff driver, STEP AP242 writer, `cad` CLI | A pull request on a part shows a meaningful diff; STEP opens in other CAD tools |
+| **M7: Hard features** | Fillets and chamfers, sketch constraint solver, assemblies and mates, three-way merge | Fillets on the example set; scripted merges resolve or conflict as specified |
+| **M8: Beyond** | Front end, NURBS, STEP import, analysis (§9) | Defined later |
 
-**MVP = M1 + M2.**
+**MVP = M1 through M6:** a part file with prismatic operations builds into a named B-rep, is checked
+against 3-axis milling rules, diffs semantically, and exports STEP and STL, on a kernel with no
+third-party code.
 
 ---
 
@@ -512,9 +542,10 @@ level, and the recipe is written in the language of manufacturing.
 4. How much of the op model is shared across subtractive, additive and forming processes? (§4)
 5. Alternate processes per part in v1? (§5)
 6. Is git sufficient long-term, or is a native backend needed? Locking support? (§7)
-7. Core implementation language. (§8)
+7. ~~Core implementation language~~: decided, C++20 core with a C11 API (D-002).
 8. Size of the analysis search space. (§9)
-9. Product name, license, open-source strategy. (§1)
+9. Product name, license, open-source strategy. (§1) A license is needed before publishing, or
+   nobody may legally modify the code.
 
 ---
 

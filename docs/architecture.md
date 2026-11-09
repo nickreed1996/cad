@@ -1,0 +1,56 @@
+# Architecture
+
+How the backend is divided, what may depend on what, how data flows, and where each part stands.
+Rules referenced here are explained in `docs/decisions/`.
+
+## Modules and layer order
+All library code lives in `src/cad/<module>/`, in namespace `cad::<module>`. A module may include
+its own headers and those of modules with a **strictly lower rank**; never the same rank or higher.
+`tests/policy/check_sources.cmake` enforces this table, so change both together.
+
+| Rank | Module | Responsibility | Status |
+|---|---|---|---|
+| 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version only |
+| 1 | `math` | `Vec3`, `Point3`, transforms, intervals, robust (adaptive exact) predicates, small dense and sparse linear algebra, polynomial roots | T-001 in progress |
+| 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2) | not started |
+| 2 | `geom` | Curves (line, circle, ellipse; NURBS later), surfaces (plane, cylinder, cone, sphere, torus; NURBS later): evaluation, derivatives, projection, intersections | not started |
+| 3 | `sketch` | 2D sketch geometry and the constraint solver (SPEC §4.2) | not started |
+| 3 | `topo` | B-rep: bodies, shells, faces, loops, edges, vertices, by handle; validity checks; Euler operators; history records (D-003) | not started |
+| 4 | `naming` | Generative names from operation history: roles, splits, merges, patterns (SPEC §3) | not started |
+| 5 | `ops` | Modeling operations: extrude, revolve, pocket, hole, face mill, booleans, fillets, chamfers, patterns | not started |
+| 5 | `mesh` | Tessellation of B-rep for display and STL/3MF | not started |
+| 6 | `model` | Part/assembly model: syntax tree → operation graph → incremental build; parameters and units | not started |
+| 7 | `check` | Design rules and manufacturing checks (SPEC §5) | not started |
+| 7 | `diff` | Semantic diff and three-way merge (SPEC §7) | not started |
+| 7 | `io` | STEP AP242, STL, 3MF, DXF readers and writers (SPEC §11) | not started |
+| 8 | `api` | C11 API over everything below (`include/cad/cad.h`) (D-002) | not started |
+| 9 | `cli` | The `cad` command-line tool (SPEC §10) | not started |
+
+`lang` sits low on purpose: parsing and formatting part files needs no geometry, so it can be built
+and tested in parallel with the kernel.
+
+## Data flow
+```
+.part text ──lang──▶ syntax tree ──model──▶ operation graph
+                                               │  (incremental, parallel where independent)
+                                               ▼
+                       ops (using geom, topo, sketch) ──▶ B-rep + history records
+                                                              │
+                                     naming ◀─────────────────┘
+                                        │
+                     named B-rep ──▶ check (rules) / diff (versions) / mesh (display) / io (export)
+```
+
+## Cross-cutting design
+- **Reproducibility** (D-004): fixed formulas, fixed chunking, ordered reductions, stable output
+  order. Thread count never changes a result.
+- **Memory**: entities in contiguous arrays referenced by 32-bit handles (D-002). Short-lived scratch
+  memory from per-thread arenas (planned, `core`).
+- **Tolerances**: always passed explicitly; project values come from the part file (SPEC §8.5).
+- **Errors**: returned as values; operations that fail report which named entity and why, so the
+  message can be shown to a person and acted on.
+- **History**: every `ops` function returns a history record alongside its result; `naming` is the
+  only consumer that turns it into names (D-003).
+
+## Milestones
+See SPEC §13. Current focus: M1, math and core foundations.

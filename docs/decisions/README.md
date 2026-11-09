@@ -1,0 +1,27 @@
+# Decision records
+
+One file per decision: `D-NNN-short-name.md`. A decision is recorded whenever a choice has
+alternatives a reasonable person might pick. Accepted records are not rewritten; when a decision
+changes, a new record supersedes the old one and both stay.
+
+| ID | Decision | Status |
+|---|---|---|
+| [D-001](D-001-zero-dependencies.md) | Zero third-party dependencies | Accepted |
+| [D-002](D-002-languages-and-conventions.md) | C++20 core, C11 API, data-oriented value types | Accepted |
+| [D-003](D-003-own-kernel-analytic-first.md) | Own geometry kernel, analytic surfaces first | Accepted |
+| [D-004](D-004-deterministic-parallelism.md) | Parallel but bit-for-bit reproducible | Accepted |
+| [D-005](D-005-strict-testing.md) | Strict testing: own harness, sanitizers, tests first | Accepted |
+| [D-006](D-006-documentation-for-ai.md) | Documentation written for the next AI or person | Accepted |
+
+## Template
+```
+# D-NNN: <decision in a few words>
+Status: Proposed | Accepted | Superseded by D-MMM
+Date: YYYY-MM-DD
+
+## Context        what forced the choice
+## Decision       what we do
+## Alternatives   what else was considered and why not
+## Consequences   costs, risks, what it makes easier or harder
+## Enforcement    how it is checked (test, review rule), if at all
+```
