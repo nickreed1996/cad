@@ -10,9 +10,11 @@
 // Why the D-004 guarantee holds, in the three facts the implementation actually relies on:
 //   * the chunks are a pure function of n and grain (chunking.hpp takes no thread count), so every
 //     run of the kernel splits the same items the same way;
-//   * chunk k writes only partial[k] — one element of a std::vector, never shared with another
-//     chunk — so which thread computed partial[k], and in what order the chunks finished, cannot
-//     change what lands in it;
+//   * chunk k writes only partial[k] — one element of a std::vector of one-member structs, so no two
+//     chunks ever share a byte — so which thread computed partial[k], and in what order the chunks
+//     finished, cannot change what lands in it. The wrapper matters for a bool T:
+//     std::vector<bool> packs its elements into shared words, and two chunks writing neighbouring
+//     partials would write the same memory at the same time;
 //   * the combination runs on the calling thread alone, in a plain ascending for-loop over k, so the
 //     summation order is fixed: init + partial[0] + partial[1] + ... + partial[K-1].
 // Floating-point addition is not associative, so the order is the result. Nothing else about a run
@@ -26,19 +28,18 @@
 //
 // Picking a grain: a chunk is one task, so a chunk must be worth the task overhead (the atomic claim
 // plus the call through a FunctionRef). Thousands of cheap items per chunk is a reasonable starting
-// point for per-item arithmetic; the pool runs a chunk at a time, so a grain that leaves only one or
-// two chunks also leaves most threads idle. A grain of 0 is treated as 1 by chunking.hpp: every item
-// its own chunk, which is correct and never divides by zero, but far too fine to be fast.
+// point for per-item arithmetic; each thread runs one chunk at a time, so a grain that leaves only
+// one or two chunks also leaves most threads idle. A grain of 0 is treated as 1 by chunking.hpp:
+// every item its own chunk, which is correct and never divides by zero, but far too fine to be fast.
 //
 // Rules for the callables:
 //   * neither may throw. A task that throws leaves a worker thread, which ends the program;
 //     chunk_fn and combine are called inside pool.run (chunk_fn) and on the caller (combine).
 //   * chunk_fn may run on any thread and concurrently with other chunks, so it must touch only its
-//     own chunk's items and its own local state; it must be const-callable and must outlive the call.
+//     own chunk's items and its own local state, and it must be safe to call concurrently, from
+//     several threads, on the same object.
 //   * body and chunk_fn are called with exactly the chunks of chunk_range(n, grain, k) for
 //     k in [0, chunk_count(n, grain)), each one exactly once.
-//   * combine must not depend on shared mutable state either: it runs on the calling thread, but the
-//     same object is used for every step of the loop.
 // Thread safety of the loops themselves: as thread-safe as the pool — both only call pool.run, so two
 // threads may call them on two different pools, and calls on one pool run one at a time (run_mutex_).
 // A nested call on the same pool deadlocks, exactly as a task calling run() would.
@@ -56,6 +57,12 @@
 #include "cad/core/thread_pool.hpp"
 
 namespace cad::core {
+
+namespace detail {
+// One chunk's partial result. Wrapped so std::vector<Partial<bool>> is an ordinary vector:
+// std::vector<bool> packs elements into shared words, and chunks would race on them.
+template <class T> struct Partial { T value; };
+}  // namespace detail
 
 // Runs body once per chunk of a fixed partitioning of [0, n), spread over pool's threads.
 //
@@ -75,31 +82,36 @@ inline void parallel_for(ThreadPool& pool, std::size_t n, std::size_t grain,
 // Reduction whose result depends on n and grain only, never on the pool's worker count.
 //
 // With K = chunk_count(n, grain):
-//   1. partial[k] = chunk_fn(chunk_range(n, grain, k)) for every k, computed in parallel on pool and
-//      stored in a std::vector<T> of size K that only chunk k ever writes;
+//   1. partial[k].value = chunk_fn(chunk_range(n, grain, k)) for every k, computed in parallel on
+//      pool and stored in a std::vector<detail::Partial<T>> of size K whose element k only chunk k
+//      ever writes. The one-member wrapper is what keeps that true for a bool T: a plain
+//      std::vector<T> would then be the packed std::vector<bool>, whose elements share words, and
+//      two chunks writing neighbouring partials would write the same memory at the same time;
 //   2. acc = init, then for k = 0, 1, ..., K-1 in that order on the calling thread:
-//      acc = combine(std::move(acc), partial[k]);
+//      acc = combine(std::move(acc), partial[k].value);
 //   3. returns acc.
 // In: pool, the pool to run on; n, item count; grain, items per chunk (0 counts as 1); init, the
 // starting value; chunk_fn, called as chunk_fn(Range) and returning something convertible to T;
 // combine, called as combine(T, const T&) and returning something convertible to T.
 // Out: the combined value. n == 0 (K == 0) returns init and never calls chunk_fn; combine is then
 // called zero times too, so init is never combined with an identity element the caller did not pass.
-// T must be default-constructible and move-assignable; the vector holds K default-constructed values
-// before step 1 moves into them, and step 2 move-assigns acc once per chunk.
-// Edge cases and costs: allocates one vector of K T values per call; chunk_fn runs once per chunk,
+// T must be default-constructible and move-assignable; the vector holds K value-initialized wrappers
+// before step 1 assigns into them, and step 2 move-assigns acc once per chunk.
+// Edge cases and costs: allocates one vector of K wrappers per call; chunk_fn runs once per chunk,
 // combine exactly K times, left to right, so a non-commutative combine sees chunk order (the
 // acceptance test for chunk order relies on this). chunk_fn must not throw and must be safe to call
-// concurrently; combine runs on the calling thread only.
+// concurrently, from several threads, on the same object; combine runs on the calling thread only,
+// one call after another, and must not throw.
 template <class T, class ChunkFn, class Combine>
 T parallel_reduce(ThreadPool& pool, std::size_t n, std::size_t grain, T init, ChunkFn chunk_fn,
                   Combine combine) {
-  std::vector<T> partial(chunk_count(n, grain));
-  pool.run(partial.size(),
-           [&](std::size_t index) { partial[index] = T(chunk_fn(chunk_range(n, grain, index))); });
+  std::vector<detail::Partial<T>> partial(chunk_count(n, grain));
+  pool.run(partial.size(), [&](std::size_t index) {
+    partial[index].value = T(chunk_fn(chunk_range(n, grain, index)));
+  });
   T acc = std::move(init);
   for (std::size_t k = 0; k < partial.size(); ++k) {
-    acc = combine(std::move(acc), partial[k]);
+    acc = combine(std::move(acc), partial[k].value);
   }
   return acc;
 }
