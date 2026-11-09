@@ -106,3 +106,22 @@ CAD_TEST(grain_changes_rounding_but_thread_count_does_not) {
   CAD_CHECK_EXACT(g4096, expected_sum(100000, 4096, 0.0));
   CAD_CHECK_NEAR(g1, g4096, 1e-6);  // same sum, different rounding order
 }
+
+CAD_TEST(reduce_with_bool_partials_is_race_free) {
+  // std::vector<bool> packs elements into shared words, so storing bool partials in one would make
+  // neighbouring chunks write the same memory. The review runs this under tsan.
+  for (const std::size_t workers : {std::size_t{0}, std::size_t{3}, std::size_t{7}}) {
+    ThreadPool pool(workers);
+    const auto all_even = [](Range r) {
+      bool ok = true;
+      for (std::size_t i = r.begin; i < r.end; ++i) ok = ok && (2 * i) % 2 == 0;
+      return ok;
+    };
+    const auto both = [](bool a, bool b) { return a && b; };
+    CAD_CHECK(c::parallel_reduce(pool, 100000, 1, true, all_even, both));
+    const bool any_big = c::parallel_reduce(pool, 100000, 1, false,
+                                            [](Range r) { return r.begin == 99999; },
+                                            [](bool a, bool b) { return a || b; });
+    CAD_CHECK(any_big);
+  }
+}

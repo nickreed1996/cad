@@ -6,3 +6,5 @@ T-004,2026-11-09,S,1,pass,none,4076,Passed first round; accurate docs
 T-009,2026-11-09,S,1,pass,none,5684,Passed first round; supervisor corrected one wrong type name in a comment (void() -> void(std::size_t))
 T-006,2026-11-09,S,1,pass,none,2900,Passed first round
 T-005,2026-11-09,S,2,supervisor-fixed,timeout;timeout,10859,Code correct by round 1 but both runs timed out before writing notes; supervisor wrote the notes
+T-010,2026-11-09,S,1,supervisor-fixed,timeout,5401,Code correct and race-free under tsan; run timed out before notes; supervisor wrote the notes
+T-007,2026-11-09,M,1,supervisor-fixed,timeout,5401,Code correct; cold run timed out before notes; supervisor wrote notes and corrected one comment on Fast_Two_Sum vs two_sum
