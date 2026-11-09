@@ -60,6 +60,10 @@ cad_add_test(core_chunking SOURCES unit/core/chunking_test.cpp
 
 cad_add_test(core_parallel SOURCES unit/core/parallel_test.cpp
              REQUIRES src/cad/core/parallel.hpp src/cad/core/thread_pool.hpp src/cad/core/chunking.hpp)
+cad_add_test(core_arena SOURCES unit/core/arena_test.cpp
+             REQUIRES src/cad/core/arena.hpp)
+cad_add_test(core_hash SOURCES unit/core/hash_test.cpp
+             REQUIRES src/cad/core/hash.hpp)
 # --- math --------------------------------------------------------------------------------------
 cad_add_test(math_vec3 SOURCES unit/math/vec3_test.cpp
              REQUIRES src/cad/math/vec3.hpp src/cad/math/point3.hpp)
