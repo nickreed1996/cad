@@ -14,6 +14,10 @@ You implement one task in a C++20 CAD kernel that has zero third-party dependenc
   function has a comment above it: what it does, inputs and units, what it returns, edge cases.
 - Comments state only what is true and tested. Short, plain sentences. No guesses, no claims
   about cases the tests do not cover.
+- Write the documentation the task's Documentation section asks for, and no more. Do not add
+  reasons, comparisons, numbers (sizes, bounds, operation counts, constants) or references the
+  task does not give, unless you computed or tested them in this run. Most failed reviews so far
+  were extra sentences like these that turned out to be false.
 - Never compare doubles with == in library code; take a tolerance parameter. Follow any exact
   formula the task gives: results must be reproducible bit for bit.
 - Build and test:
