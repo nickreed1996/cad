@@ -1,0 +1,50 @@
+# Test registration (docs/decisions/D-005).
+#
+# Every test file becomes its own executable, linked with the project's own harness
+# (tests/harness). Register tests with cad_add_test. Tests are written before the code they test,
+# usually by someone other than the implementer, and implementers must not change them.
+
+add_library(cad_test_harness STATIC harness/cad_test_main.cpp)
+target_include_directories(cad_test_harness PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/harness")
+cad_strict_target(cad_test_harness)
+
+# cad_add_test(<name> SOURCES <files...> [REQUIRES <repository-relative paths...>])
+#
+# REQUIRES lists library files the test needs. Until they all exist, the test is registered as a
+# failing placeholder labelled "pending" that prints what is missing, so main still builds while a
+# task is in progress. Run `ctest -LE pending` to skip placeholders.
+function(cad_add_test name)
+  cmake_parse_arguments(T "" "" "SOURCES;REQUIRES" ${ARGN})
+  set(missing "")
+  foreach(req IN LISTS T_REQUIRES)
+    if(NOT EXISTS "${PROJECT_SOURCE_DIR}/${req}")
+      list(APPEND missing "${req}")
+    endif()
+  endforeach()
+
+  if(missing)
+    list(JOIN missing ", " missing_text)
+    add_test(NAME ${name}
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: ${name} needs ${missing_text}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(${name} PROPERTIES LABELS pending)
+  else()
+    add_executable(test_${name} ${T_SOURCES})
+    target_link_libraries(test_${name} PRIVATE cad_kernel cad_test_harness)
+    cad_strict_target(test_${name})
+    add_test(NAME ${name} COMMAND test_${name})
+  endif()
+  set_tests_properties(${name} PROPERTIES TIMEOUT 120)
+endfunction()
+
+# --- Policy ------------------------------------------------------------------------------------
+add_test(NAME policy_sources
+         COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}"
+                 -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_sources.cmake")
+
+# --- core --------------------------------------------------------------------------------------
+cad_add_test(core_version SOURCES unit/core/version_test.cpp)
+
+# --- math --------------------------------------------------------------------------------------
+cad_add_test(math_vec3 SOURCES unit/math/vec3_test.cpp
+             REQUIRES src/cad/math/vec3.hpp src/cad/math/point3.hpp)

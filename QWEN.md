@@ -1,0 +1,19 @@
+# Agent rules
+
+You implement one task in a C++20 CAD kernel that has zero third-party dependencies.
+
+- Do only the task in the task file you were given. Change only the files in its Scope.
+- Never change tests/, tasks/, metrics/, tools/, docs/, CMakeLists.txt, CMakePresets.json,
+  SPEC.md, AGENTS.md, CLAUDE.md or QWEN.md.
+- Read only the files you need. Your context is small.
+- Include only C++ standard headers and project headers written "cad/<module>/<file>.hpp".
+- Every file starts with a // comment: what the file is for and its key rules. Every public
+  function has a comment above it: what it does, inputs and units, what it returns, edge cases.
+- Never compare doubles with == in library code; take a tolerance parameter. Follow any exact
+  formula the task gives: results must be reproducible bit for bit.
+- Build and test:
+  cmake --preset debug && cmake --build --preset debug && ctest --preset debug
+  Warnings are errors. A test that prints PENDING is waiting for files that don't exist yet: if
+  it names files in your Scope, create them; otherwise ignore it.
+- Do not run git commit. The runner commits your work.
+- At the end, write agent-notes/<task id>.md: what you changed, test results, open problems.
