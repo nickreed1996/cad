@@ -1,7 +1,7 @@
 // lexer.cpp — implements tokenize() and decode_string() from cad/lang/lexer.hpp.
 //
 // Key rules (docs/lang/grammar.md "Lexical structure", the normative source of every rule here):
-// one left-to-right pass over the source; every byte is consumed by at least one token, so the scan
+// one left-to-right pass over the source; every step of the scan consumes at least one byte, so it
 // always makes progress and always ends at the End token. A problem becomes one Error token and
 // lexing resumes at the next byte that can start a token — the scan never stops and never throws.
 // Number values come from std::from_chars, which is correctly rounded and identical in every build
@@ -66,6 +66,18 @@ struct Scanner {
     column += static_cast<std::uint32_t>(n);
   }
 
+  // Index just after the line that starts at or after `from`: the position of the next '\n' at or
+  // after `from`, or one before it when that '\n' is closed by a "\r\n" (the '\r' at or after
+  // `from` belongs to the newline, so it is not part of the line), or src.size() when there is no
+  // '\n'. A '\r' before `from` is left alone: it is not part of a newline this line contains. Used
+  // by the string and comment scanners, for which a lone '\r' is an ordinary byte.
+  std::size_t end_of_line(std::size_t from) const {
+    const std::size_t nl = src.find('\n', from);
+    if (nl == std::string_view::npos) return src.size();
+    if (nl > from && src[nl - 1] == '\r') return nl - 1;
+    return nl;
+  }
+
   // Emits the newline at pos ("\n" or "\r\n") and starts the next line.
   void emit_newline() {
     const std::size_t len = (src[pos] == '\r') ? 2u : 1u;
@@ -124,7 +136,9 @@ struct Scanner {
   // line, quotes included in the text. \" \\ \n \t are the escapes that keep the following byte
   // inside the string; every other escape makes the whole closed string one Error ("invalid
   // escape"). A newline or the end of input before the closing quote gives an Error ("unterminated
-  // string") whose text stops before that newline, which is then lexed as a Newline token.
+  // string") whose text stops before that newline, which is then lexed as a Newline token. Only
+  // '\n' and a '\r' that opens a "\r\n" end the line: bytes inside strings are not otherwise
+  // checked, so a lone '\r' is an ordinary byte of the string.
   void emit_string() {
     bool bad_escape = false;
     for (std::size_t i = pos + 1; i < src.size(); ++i) {
@@ -137,7 +151,8 @@ struct Scanner {
         }
         return;
       }
-      if (c == '\n' || c == '\r') break;
+      if (c == '\n') break;
+      if (c == '\r' && i + 1 < src.size() && src[i + 1] == '\n') break;
       if (c == '\\') {
         if (i + 1 >= src.size()) break;
         const char n = src[i + 1];
@@ -145,16 +160,15 @@ struct Scanner {
         ++i;
       }
     }
-    const std::size_t end = src.find_first_of("\n\r", pos + 1);
-    const std::size_t len = (end == std::string_view::npos ? src.size() : end) - pos;
+    const std::size_t len = end_of_line(pos + 1) - pos;
     emit_error(pos, len, "unterminated string");
   }
 
   // Emits the comment that starts at pos: from the '#' up to but not including the next newline (or
-  // the end of input). Any bytes are allowed inside; the newline itself is a separate token.
+  // the end of input). Any bytes are allowed inside, a lone '\r' included; only the newline itself
+  // ends it and that newline is a separate token.
   void emit_comment() {
-    const std::size_t end = src.find_first_of("\n\r", pos + 1);
-    const std::size_t len = (end == std::string_view::npos ? src.size() : end) - pos;
+    const std::size_t len = end_of_line(pos + 1) - pos;
     emit(TokenKind::Comment, pos, len);
   }
 
