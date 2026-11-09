@@ -15,3 +15,4 @@ T-011,2026-11-09,S,2,pass,docs;none,5086,Round 1 formulas exact but three untrue
 T-015,2026-11-09,S,2,pass,docs;none,5484,Code exact in round 1 with one false comment and an unused helper; round 2 fixed both exactly
 T-014,2026-11-09,S,3,pass,docs;docs;none,11876,Formulas exact from round 1; comment claims took two fix rounds (supervisor missed two in round 1 review)
 T-019,2026-11-09,S,2,pass,other;none,5450,Round 1 code exact but release -Warray-bounds from the spec's resize(1); round 2 used erase
+T-016,2026-11-09,M,2,pass,timeout;none,8600,Round 1 found and fixed its own double negation then timed out before notes; round 2 fixed four comment claims
