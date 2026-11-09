@@ -22,13 +22,14 @@
 // Filter, then exact. The exact path costs about a hundred operations, so `orient2d` first evaluates
 // det in plain doubles and compares it against Shewchuk's a priori error bound kCcwErrBoundA times
 // the sum of the magnitudes of the two products. A det larger than that bound cannot have had its
-// sign changed by rounding, so the common non-degenerate case returns after four roundings. Only when
+// sign changed by rounding, so the common non-degenerate case returns after evaluating det and
+// errbound in plain doubles (9 rounded operations) and at most two comparisons. Only when
 // det is that close to zero — genuinely near-degenerate input — does the filter hand over to
 // `orient2d_exact`, which takes the time to be right. The two functions return the same sign for
 // every input; the filter only decides how long that takes.
 //
 // Reference: J. R. Shewchuk, "Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric
-// Predicates", Discrete & Computational Geometry 18 (1997), 1-41, sections 7.1-7.3; and his
+// Predicates", Discrete & Computational Geometry 18 (1997), 1-41; and his
 // public-domain predicates.c (`orient2dexact`, `orient2dfast`, `ccwerrboundA`). The determinant
 // expansion, the order the six products are summed in, and the filter's expressions and their order
 // are fixed here and may not be reassociated (docs/decisions/D-004).
@@ -67,7 +68,7 @@ inline constexpr double kEps = 0x1.0p-53;
 
 // Shewchuk's ccwerrboundA: the a priori bound for `orient2d`'s filter. If
 // |det| > kCcwErrBoundA * (|detleft| + |detright|), the rounded det has the same sign as the exact
-// det, where detleft and detright are the filter's two products. About 1.1e-15, i.e. a few ulps, so
+// det, where detleft and detright are the filter's two products. About 3.3e-16, i.e. a few ulps, so
 // the filter passes all but the most nearly collinear input.
 inline constexpr double kCcwErrBoundA = (3.0 + 16.0 * kEps) * kEps;
 
@@ -84,7 +85,7 @@ inline constexpr double kCcwErrBoundA = (3.0 + 16.0 * kEps) * kEps;
 // six two-part terms can produce. An expansion's components are nonzero and strictly increasing in
 // magnitude, so the sign of the sum is the sign of its last, largest component; a sum that cancels
 // completely is the single component 0.0 and gives 0.
-// Complexity: six two_product calls (17 operations each) and eleven linear merges over at most 12
+// Complexity: six two_product calls (17 operations each) and five linear merges over at most 12
 // components; no allocation.
 // Edge cases: any repeated point gives 0, as does any collinear triple, however large the
 // coordinates. Not a total predicate for NaN or infinite coordinates, which are outside its contract.
@@ -158,8 +159,8 @@ inline int orient2d_exact(Point2 a, Point2 b, Point2 c) noexcept {
 // decide from rounded arithmetic and goes to `orient2d_exact`. The bound compares against the
 // magnitudes of the two products, so it stays valid when the coordinates are large and nearly equal,
 // where the rounded det is worthless.
-// Complexity: four roundings and one comparison for a typical non-degenerate triple; the exact path's
-// cost only for near-collinear ones.
+// Complexity: evaluating det and errbound in plain doubles (9 rounded operations) and at most two
+// comparisons for a typical non-degenerate triple; the exact path's cost only for near-collinear ones.
 // Edge cases: the differences here do round, which is why the result is trusted only outside the
 // bound; a det that underflows or a coordinate product that overflows falls through to the exact
 // path, whose contract the input then has to satisfy.
