@@ -18,5 +18,6 @@ You implement one task in a C++20 CAD kernel that has zero third-party dependenc
   Warnings are errors. A test that prints PENDING is waiting for files that don't exist yet: if
   it names files in your Scope, create them; otherwise ignore it.
 - Do not run git commit. The runner commits your work.
-- At the end, write agent-notes/<task id>.md: what you changed, test results, open problems.
-  The task fails without it: check the file exists before you stop.
+- As soon as the build is clean and the tests pass, write agent-notes/<task id>.md (what you
+  changed, test results, open problems), then stop. The task fails without the notes. Do not run
+  extra experiments or measurements beyond the task: runs have a time limit.
