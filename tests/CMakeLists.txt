@@ -84,6 +84,8 @@ cad_add_test(math_interval SOURCES unit/math/interval_test.cpp
              REQUIRES src/cad/math/interval.hpp src/cad/math/eft.hpp)
 cad_add_test(math_segment2 SOURCES unit/math/segment2_test.cpp
              REQUIRES src/cad/math/segment2.hpp src/cad/math/predicates.hpp)
+cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
+             REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
              REQUIRES src/cad/math/transform.hpp)
 
