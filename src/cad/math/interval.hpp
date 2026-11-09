@@ -23,20 +23,18 @@
 // attained at the endpoints, each rounds within half an ulp of itself, and the outward step covers
 // that half ulp for all of them at once.
 //
-// Why the FPU rounding mode is left alone. The classical alternative is to round the low bound in
-// direction toward -infinity and the high bound toward +infinity. That needs fesetenv around every
-// operation: it is not async-signal-safe, it is not thread-local in the way callers expect, it
-// inhibits optimisation of the surrounding code, and a mode leaking past an early return silently
-// corrupts unrelated arithmetic. The nextafter form is plain portable code, and because the operand
-// expression and the step are both fixed, the same inputs give bit-identical bounds in every build
-// and at any thread count (docs/decisions/D-004).
+// Why the FPU rounding mode is left alone. The classical alternative is to evaluate a lower bound
+// with the rounding mode set toward -infinity and an upper bound toward +infinity. That needs an
+// fesetround around every operation, which is slower and easy to get wrong, while the nextafter form
+// below is plain portable code. It also keeps the formulas fixed, and with fixed formulas the same
+// inputs give bit-identical bounds in every build and at any thread count (docs/decisions/D-004).
 //
 // The price. The outward step is unconditional, so a bound that was already exact still moves one
 // ulp. Intervals widen by one ulp per operation even when every operation was exact: point_interval(0.5)
 // + point_interval(0.5) returns [next_down(1.0), next_up(1.0)], not [1.0, 1.0]. That is accepted —
 // it keeps the formulas fixed and reproducible, and a filter only needs to be sound, not tight.
-// Two consequences a caller must remember: an interval never shrinks under arithmetic, and
-// certainly_positive()/certainly_negative() stay false a little longer than a tight interval would.
+// The consequence a caller must remember: certainly_positive()/certainly_negative() stay false a
+// little longer than a tight interval would.
 //
 // Domain. Operands have finite bounds with lo <= hi; the struct enforces neither, and a reversed
 // interval gives results with a reversed (unsound) bound. Results may have infinite bounds, from
@@ -78,8 +76,7 @@ inline double next_down(double x) noexcept { return std::nextafter(x, detail::kI
 
 // One double above x: std::nextafter(x, +infinity).
 // In: x, any double. Out: the next representable value toward +infinity, so next_up(-0.0) is
-// +denorm_min(); next_up(+infinity) is +infinity and next_up(-infinity) is the largest finite
-// double (the negative of the largest, i.e. -max()). NaN gives NaN.
+// +denorm_min(); next_up(+infinity) is +infinity and next_up(-infinity) is -max(). NaN gives NaN.
 inline double next_up(double x) noexcept { return std::nextafter(x, detail::kIntervalPosInf); }
 
 // The degenerate interval [x, x], written exactly: no outward step, because x is already exactly
@@ -114,9 +111,7 @@ inline Interval operator-(Interval a) noexcept { return {-a.hi, -a.lo}; }
 // p0 = a.lo * b.lo, p1 = a.lo * b.hi, p2 = a.hi * b.lo, p3 = a.hi * b.hi;
 // [down(min(p0, p1, p2, p3)), up(max(p0, p1, p2, p3))].
 // Taking the min and max of all four products is what makes the sign cases (both operands one-signed
-// or zero-straddling) come out right without branching. std::min/std::max return the first argument
-// that attains the extreme, so a product of signed zeros keeps the sign of p0 before the outward
-// step. Overflow gives an infinite outer bound.
+// or zero-straddling) come out right without branching. Overflow gives an infinite outer bound.
 inline Interval operator*(Interval a, Interval b) noexcept {
   const double p0 = a.lo * b.lo;
   const double p1 = a.lo * b.hi;
