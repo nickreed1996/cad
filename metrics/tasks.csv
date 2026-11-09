@@ -4,3 +4,4 @@ T-003,2026-11-09,S,1,pass,none,4408,Passed first round; warm start from the pref
 T-002,2026-11-09,S,2,pass,docs;none,6527,Round 1 code correct but two wrong sentences in the clamp comment; fixed exactly as asked
 T-004,2026-11-09,S,1,pass,none,4076,Passed first round; accurate docs
 T-009,2026-11-09,S,1,pass,none,5684,Passed first round; supervisor corrected one wrong type name in a comment (void() -> void(std::size_t))
+T-006,2026-11-09,S,1,pass,none,2900,Passed first round
