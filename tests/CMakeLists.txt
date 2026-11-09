@@ -44,6 +44,8 @@ add_test(NAME policy_sources
 
 # --- core --------------------------------------------------------------------------------------
 cad_add_test(core_version SOURCES unit/core/version_test.cpp)
+cad_add_test(core_chunking SOURCES unit/core/chunking_test.cpp
+             REQUIRES src/cad/core/chunking.hpp)
 
 # --- math --------------------------------------------------------------------------------------
 cad_add_test(math_vec3 SOURCES unit/math/vec3_test.cpp
