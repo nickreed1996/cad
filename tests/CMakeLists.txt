@@ -58,3 +58,5 @@ cad_add_test(math_mat3 SOURCES unit/math/mat3_test.cpp
              REQUIRES src/cad/math/mat3.hpp src/cad/math/vec3.hpp)
 cad_add_test(math_eft SOURCES unit/math/eft_test.cpp
              REQUIRES src/cad/math/eft.hpp)
+cad_add_test(math_expansion SOURCES unit/math/expansion_test.cpp
+             REQUIRES src/cad/math/expansion.hpp src/cad/math/eft.hpp)
