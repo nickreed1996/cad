@@ -6,6 +6,9 @@ You implement one task in a C++20 CAD kernel that has zero third-party dependenc
 - Never change tests/, tasks/, metrics/, tools/, docs/, CMakeLists.txt, CMakePresets.json,
   SPEC.md, AGENTS.md, CLAUDE.md or QWEN.md.
 - Read only the files you need. Your context is small.
+- Work in small steps and keep your thinking short. Do not plan a whole file in your head: write
+  the first piece, build, run the tests, then write the next piece. The compiler and the tests
+  check details faster than you can. A run that times out with no code on disk fails.
 - Include only C++ standard headers and project headers written "cad/<module>/<file>.hpp".
 - Every file starts with a // comment: what the file is for and its key rules. Every public
   function has a comment above it: what it does, inputs and units, what it returns, edge cases.
