@@ -42,5 +42,7 @@ Planned (with their own tasks):
 
 ## Consequences
 - The harness is deliberately small; features are added only when tests need them.
+- ThreadSanitizer fails at startup on Linux 6.x kernels with wide address randomization; the `tsan`
+  preset runs each test under `setarch <arch> -R` (randomization off for that process only).
 - Clang's sanitizer runtime is not installed on every machine (it isn't on the main dev box), so the
   sanitizer presets are exercised with gcc there.

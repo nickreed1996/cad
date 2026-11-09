@@ -8,6 +8,17 @@ add_library(cad_test_harness STATIC harness/cad_test_main.cpp)
 target_include_directories(cad_test_harness PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/harness")
 cad_strict_target(cad_test_harness)
 
+# ThreadSanitizer in gcc 13 / clang 18 fails at startup ("unexpected memory mapping") on Linux
+# kernels with wide address-space randomization (6.x defaults). Running each test with
+# randomization disabled for that process (setarch -R) avoids it without changing system settings.
+set(CAD_TEST_LAUNCHER "")
+if("thread" IN_LIST CAD_SANITIZE AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_program(CAD_SETARCH setarch)
+  if(CAD_SETARCH)
+    set(CAD_TEST_LAUNCHER "${CAD_SETARCH}" "${CMAKE_SYSTEM_PROCESSOR}" -R)
+  endif()
+endif()
+
 # cad_add_test(<name> SOURCES <files...> [REQUIRES <repository-relative paths...>])
 #
 # REQUIRES lists library files the test needs. Until they all exist, the test is registered as a
@@ -32,7 +43,7 @@ function(cad_add_test name)
     add_executable(test_${name} ${T_SOURCES})
     target_link_libraries(test_${name} PRIVATE cad_kernel cad_test_harness)
     cad_strict_target(test_${name})
-    add_test(NAME ${name} COMMAND test_${name})
+    add_test(NAME ${name} COMMAND ${CAD_TEST_LAUNCHER} $<TARGET_FILE:test_${name}>)
   endif()
   set_tests_properties(${name} PROPERTIES TIMEOUT 120)
 endfunction()
@@ -62,3 +73,8 @@ cad_add_test(math_expansion SOURCES unit/math/expansion_test.cpp
              REQUIRES src/cad/math/expansion.hpp src/cad/math/eft.hpp)
 cad_add_test(math_predicates SOURCES unit/math/predicates_test.cpp
              REQUIRES src/cad/math/predicates.hpp src/cad/math/expansion.hpp src/cad/math/point2.hpp)
+
+cad_add_test(core_function_ref SOURCES unit/core/function_ref_test.cpp
+             REQUIRES src/cad/core/function_ref.hpp)
+cad_add_test(core_thread_pool SOURCES unit/core/thread_pool_test.cpp
+             REQUIRES src/cad/core/thread_pool.hpp src/cad/core/thread_pool.cpp src/cad/core/function_ref.hpp)
