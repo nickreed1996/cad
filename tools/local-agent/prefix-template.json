@@ -1,16 +1,16 @@
 {
-  "file": "qwen-prefix-83762d44f8c7.bin",
-  "tokens": 14727,
-  "bytes": 595229320,
+  "file": "qwen-prefix-4adb0d65b902.bin",
+  "tokens": 14750,
+  "bytes": 713645344,
   "built": "2026-11-09",
   "qwen_version": "0.26.1",
   "kv_cache_type": "not readable through the API; rebuild by hand if -ctk or -ctv change",
-  "system_sha256": "58e599437f8f73c10a98ea779edececc3ae51641550e1cd674c4a4824176d752",
+  "system_sha256": "da28f009fb41a5961a51a5f319cf650323f88836fd5595299b8ca5c12acd9d03",
   "tools_sha256": "6cbaff8cf575e1f4341db904fb95301192369f275f554487bb64603dabd6fb78",
   "model_path": "/srv/models/Qwen3.8-Flash-Next-UD-IQ4_XS/UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf",
   "model_ftype": "IQ4_XS - 4.25 bpw",
   "llama_build": "b11868-78a8ae14b",
   "image_id": "sha256:2782214749afeec9fe736a1b12b4ed95c634b8b1332cf843913cb62f80412e06",
   "settings_sha256": "31dccc296ab6b1f1eeba54dd738dc97ad72fd99985e2fd1881ea7e7e32dc844f",
-  "qwen_md_sha256": "9294fbb1ed01c7f9fd117f6ea7a4b9c23c1c3bf49c04695f61afc6228cdd17f1"
+  "qwen_md_sha256": "3a5bfded0e9ae07c5072e3ede826f5c13b2da434ec4db95db5033f6b7f05e567"
 }
