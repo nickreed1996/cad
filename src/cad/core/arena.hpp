@@ -66,8 +66,8 @@ class Arena {
   Arena(Arena&&) = delete;
   Arena& operator=(Arena&&) = delete;
 
-  // Returns size bytes of uninitialized storage whose address is a multiple of align, or nothing
-  // else: the memory is only valid until the next reset() or destruction of this arena.
+  // Returns size bytes of uninitialized storage whose address is a multiple of align: the memory
+  // is only valid until the next reset() or destruction of this arena.
   // In: size, bytes requested (0 is allowed and takes nothing); align, a power of two at most
   // kArenaMaxAlign (a precondition, checked with assert).
   // Out: a pointer into the current block, or into a new block appended when there was no room for
@@ -118,7 +118,7 @@ class Arena {
     for (std::size_t i = 1; i < blocks_.size(); ++i) {
       ::operator delete(blocks_[i].data, std::align_val_t{kArenaMaxAlign});
     }
-    blocks_.resize(1);
+    blocks_.erase(blocks_.begin() + 1, blocks_.end());
     offset_ = 0;
     used_ = 0;
   }
