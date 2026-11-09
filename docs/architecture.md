@@ -11,7 +11,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 | Rank | Module | Responsibility | Status |
 |---|---|---|---|
 | 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version, chunking (T-006), FunctionRef (T-009); thread pool in progress |
-| 1 | `math` | `Vec3`, `Point3`, transforms, intervals, robust (adaptive exact) predicates, small dense and sparse linear algebra, polynomial roots | Vec3/Point3 (T-001), scalar (T-002), Vec2/Point2 (T-003), Mat3 (T-004); EFT, expansions, orient2d in progress |
+| 1 | `math` | `Vec3`, `Point3`, transforms, intervals, robust (adaptive exact) predicates, small dense and sparse linear algebra, polynomial roots | Vec3/Point3 (T-001), scalar (T-002), Vec2/Point2 (T-003), Mat3 (T-004), EFT (T-005); expansions, orient2d, transform in progress |
 | 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2; grammar in docs/lang/grammar.md) | lexer queued (T-012) |
 | 2 | `geom` | Curves (line, circle, ellipse; NURBS later), surfaces (plane, cylinder, cone, sphere, torus; NURBS later): evaluation, derivatives, projection, intersections | not started |
 | 3 | `sketch` | 2D sketch geometry and the constraint solver (SPEC §4.2) | not started |
