@@ -78,7 +78,9 @@ fi
 # -o stream-json writes events as they happen, so a run stopped by the timeout still leaves a log.
 start=$(date +%s)
 set +e
-timeout "$TIMEOUT" docker run --rm \
+# -k: Qwen Code sometimes ignores the TERM (T-012 round 2 ran 20 minutes past it), so KILL after
+# a 2-minute grace period. docker run --rm still removes the container.
+timeout -k 120 "$TIMEOUT" docker run --rm \
   --env-file "$SANDBOX/qwen.env" \
   -e CMAKE_BUILD_PARALLEL_LEVEL=2 \
   -v "$SETTINGS:/home/ubuntu/.qwen/settings.json:ro" \
