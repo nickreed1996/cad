@@ -92,6 +92,8 @@ cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
              REQUIRES src/cad/math/transform.hpp)
+cad_add_test(math_roots SOURCES unit/math/roots_test.cpp
+             REQUIRES src/cad/math/roots.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
