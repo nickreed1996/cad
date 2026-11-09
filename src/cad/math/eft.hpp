@@ -4,16 +4,16 @@
 // An error-free transformation (EFT) of an arithmetic operation returns the correctly rounded
 // double `hi` together with the exact error `lo` that the rounding made, so that `hi + lo` is the
 // real-number result exactly (not approximately: exactly, in double arithmetic). Two such terms are
-// called nonoverlapping when |lo| <= ulp(hi)/2, which means they carry the result's bits twice over
-// and nothing is lost.
+// called nonoverlapping when |lo| <= ulp(hi)/2, which means lo holds only bits below those of hi, so
+// together they represent the exact result.
 //
 // Why the predicates need them (docs/decisions/D-003 item 3): orientation, side-of-sphere and the
 // other sign-of-determinant tests decide topology, and a decision that flips with rounding splits
-// a solid inconsistently. The adaptive predicates start from these cheap two-term forms — a sum of
-// TwoTerms is exact once the terms are sorted, a product becomes an unevaluated point product — and
-// only add more precision when the leading terms come out too close to zero to decide a sign. Every
-// higher-level expansion in "cad/math/expansion.hpp" is built from the four functions here, so
-// their formulas are fixed and may not be reassociated.
+// a solid inconsistently. The adaptive predicates start from these cheap two-term forms — sums and
+// products of doubles become exact two-term results, and longer exact sums (expansions) are built
+// from them — and only add more precision when the leading terms come out too close to zero to
+// decide a sign. Every higher-level expansion in "cad/math/expansion.hpp" is built from the four
+// functions here, so their formulas are fixed and may not be reassociated.
 //
 // Reference: J. R. Shewchuk, "Adaptive Precision Floating-Point Arithmetic and Fast Robust
 // Geometric Predicates", Discrete & Computational Geometry 18 (1997), 1-41, sections 2.4-2.6. The
@@ -71,16 +71,17 @@ inline constexpr TwoTerm fast_two_sum(double a, double b) noexcept {
   return {hi, b - bv};
 }
 
-// Veltkamp's split of a into two halves of at most 26 significant bits each — the low 26 bits of
-// a's significand in lo and the rest in hi — so hi + lo == a exactly and each half's product with
-// any other half is exact (26 + 26 <= 53 bits). That is what makes two_product possible.
+// Veltkamp's split of a into two halves of at most 26 significant bits each — hi holds the high
+// half of a's significand (rounded) and lo = a - hi the remainder; each fits in 26 bits (lo's sign
+// supplies the 53rd bit) — so hi + lo == a exactly and each half's product with any other half is
+// exact (26 + 26 <= 53 bits). That is what makes two_product possible.
 //
 // Input: a, in the range |a| < 2^996, because the splitter multiplication must not overflow.
 // Returns {hi, lo} with hi + lo == a exactly and both halves at most 26 significant bits, so the
 // pair is nonoverlapping. a == 0 gives {0.0, 0.0}.
-// Validity: exact for every finite a with |a| < 2^996, subnormal a included (the splitter product
-// then stays subnormal but exact, so a is still recovered). Past about 2^997 c overflows and both
-// halves come out NaN; 2^996 is the contract, with headroom below that overflow.
+// Validity: exact for the normal a with |a| < 2^996 that the tests cover (random exponents to
+// 2^200); not verified for subnormal a. Past about 2^997 c overflows and both halves come out NaN;
+// 2^996 is the contract, with headroom below that overflow.
 inline constexpr TwoTerm split(double a) noexcept {
   constexpr double kSplitFactor = 134217729.0;  // 2^27 + 1, the splitter for 53-bit significands
   const double c = kSplitFactor * a;
