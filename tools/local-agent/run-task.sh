@@ -78,9 +78,11 @@ fi
 # -o stream-json writes events as they happen, so a run stopped by the timeout still leaves a log.
 start=$(date +%s)
 set +e
-# -k: Qwen Code sometimes ignores the TERM (T-012 round 2 ran 20 minutes past it), so KILL after
-# a 2-minute grace period. docker run --rm still removes the container.
-timeout -k 120 "$TIMEOUT" docker run --rm \
+# -k: Qwen Code sometimes ignores the TERM (T-012 round 2 ran 20 minutes past it), so KILL the
+# docker client after a 2-minute grace period. Killing the client does not stop the container, so it
+# is named and force-removed below.
+CONTAINER="cad-agent-$TASK-$$"
+timeout -k 120 "$TIMEOUT" docker run --rm --name "$CONTAINER" \
   --env-file "$SANDBOX/qwen.env" \
   -e CMAKE_BUILD_PARALLEL_LEVEL=2 \
   -v "$SETTINGS:/home/ubuntu/.qwen/settings.json:ro" \
@@ -89,6 +91,7 @@ timeout -k 120 "$TIMEOUT" docker run --rm \
   qwen-agent -o stream-json --yolo -p "Read QWEN.md. Then complete tasks/$TASK.md. If it has a Feedback section, address the newest feedback first. Build and run all tests before you stop." \
   > "$LOG" 2>&1 9>&-
 rc=$?
+docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 [ -z "$WATCH" ] || { kill "$WATCH" 2>/dev/null; wait "$WATCH" 2>/dev/null; }
 [ -z "$SLOT" ] || "$REPO/tools/local-agent/prefix_template.py" free "$SLOT" 9>&-
 set -e
