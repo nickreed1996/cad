@@ -48,7 +48,10 @@ part "bracket" {
 
   setup top { access +Z }
 
-  op face_mill "top_face"   { setup top; depth 1 }
+  op face_mill "top_face" {
+    setup top
+    depth 1
+  }
   op pocket    "cable_slot" {
     setup top
     profile rect(center: (50, 30), size: (40, 12))
@@ -57,7 +60,8 @@ part "bracket" {
   }
   op hole "mount[1..4]" {
     setup top
-    type tapped M5x0.8; depth 10
+    type tapped "M5x0.8"
+    depth 10
     pattern grid(origin: (10, 10), pitch: (80, 40), count: (2, 2))
   }
 }
@@ -107,7 +111,7 @@ rather than added later.
 **Purpose.** Define the text format of `.part` and `.asm` files.
 
 **Requirements**
-- 2.1 MUST be UTF-8 plain text with a formal grammar published in this spec.
+- 2.1 MUST be UTF-8 plain text with a formal grammar, published in `docs/lang/grammar.md`.
 - 2.2 MUST be declarative: an ordered list of operations with parameters. No unbounded loops, recursion
   or user-defined functions. Repetition is expressed with patterns (§4.4).
 - 2.3 MUST have exactly one canonical formatting. `cad fmt` rewrites any valid file to it, and all tools
