@@ -1,7 +1,7 @@
 // predicates3d.hpp — exact robust 3D orientation: `orient3d`, which side of the plane through three
 // points a fourth point is on.
 //
-// What orientation means. Given three solid points a, b, c and a point d, `orient3d` answers one
+// What orientation means. Given three points a, b, c and a point d, `orient3d` answers one
 // question: is d below the plane through a, b, c, above it, or exactly in it? "Below" means a, b, c
 // appear counter-clockwise when seen from above, so with a = (0,0,0), b = (1,0,0), c = (0,1,0) —
 // counter-clockwise in the z = 0 plane as seen from +z — the point d = (0,0,-1) gives +1. The answer
@@ -11,7 +11,8 @@
 //         | c.x-d.x  c.y-d.y  c.z-d.z |
 // with +1 for d below that plane, -1 for above and 0 for coplanar, including the cases where points
 // coincide. It is the 3D counterpart of `orient2d` in "cad/math/predicates.hpp" and is built the same
-// way; the two agree with Shewchuk's predicates.c, where a positive volume() returns 1.0.
+// way; the sign agrees with Shewchuk's orient3d in predicates.c, which is positive when d is below
+// the plane.
 //
 // Why exactness matters (docs/decisions/D-003 item 3). This sign decides topology: which side of a
 // face a point is on, whether an edge crosses a face, which way a tetrahedral cell is wound. Computed
@@ -29,8 +30,9 @@
 // decides how long that takes.
 //
 // Why the exact path expands in the original coordinates. The differences a.x - d.x and so on are
-// deliberately never formed. A difference of two nearby large coordinates rounds, and that rounding
-// alone can change det's sign. Instead the 3x3 determinant above is written as the 4x4 determinant
+// deliberately never formed. A difference of coordinates far apart in magnitude rounds
+// (2^53 - (-1) = 2^53 + 1 rounds to 2^53), and that rounding alone can change det's sign. Instead the
+// 3x3 determinant above is written as the 4x4 determinant
 // with rows (a, 1), (b, 1), (c, 1), (d, 1) — subtracting row d from the other three changes nothing —
 // and that is expanded along the column of ones:
 //   det = det3(a, b, c) - det3(a, b, d) + det3(a, c, d) - det3(b, c, d),
@@ -186,8 +188,7 @@ inline int orient3d_exact(Point3 a, Point3 b, Point3 c, Point3 d) noexcept {
 // arithmetic and goes to `orient3d_exact`. The bound compares against those magnitudes, so it stays
 // valid when the coordinates are large and nearly equal, where the rounded det is worthless.
 // Edge cases: the differences here do round, which is why the result is trusted only outside the
-// bound; a det that underflows or a coordinate product that overflows falls through to the exact
-// path, whose contract the input then has to satisfy.
+// bound; input outside the valid range in the file header is not covered.
 inline int orient3d(Point3 a, Point3 b, Point3 c, Point3 d) noexcept {
   const double adx = a.x - d.x, bdx = b.x - d.x, cdx = c.x - d.x;
   const double ady = a.y - d.y, bdy = b.y - d.y, cdy = c.y - d.y;
