@@ -52,3 +52,7 @@ cad_add_test(math_scalar SOURCES unit/math/scalar_test.cpp
              REQUIRES src/cad/math/scalar.hpp)
 cad_add_test(math_vec2 SOURCES unit/math/vec2_test.cpp
              REQUIRES src/cad/math/vec2.hpp src/cad/math/point2.hpp)
+cad_add_test(math_mat3 SOURCES unit/math/mat3_test.cpp
+             REQUIRES src/cad/math/mat3.hpp src/cad/math/vec3.hpp)
+cad_add_test(math_eft SOURCES unit/math/eft_test.cpp
+             REQUIRES src/cad/math/eft.hpp)
