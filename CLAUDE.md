@@ -44,6 +44,8 @@ work for it.
    with main under debug, asan and release, runs all non-pending tests, and checks the task's own
    ctest names passed. Then read the diff yourself: scope, documentation quality (D-006), fixed
    formulas followed, no hidden tolerances.
+   To run a branch's code by hand, use `git worktree add <scratchpad>/wt local/T-NNN`. Never check
+   out another branch in the main working tree: runners append to metrics/runs.csv there.
 7. If it fails: add a "## Feedback N" section to the task file with specific problems (file, line,
    expected and actual behavior). Commit on main. Run the script again.
 8. If it passes: merge local/T-NNN into main (no remote yet; push once one exists).
