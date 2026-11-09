@@ -90,5 +90,7 @@ cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
              REQUIRES src/cad/math/transform.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
+cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
+             REQUIRES src/cad/lang/ast.hpp src/cad/lang/ast.cpp)
 cad_add_test(lang_lexer SOURCES unit/lang/lexer_test.cpp
              REQUIRES src/cad/lang/lexer.hpp src/cad/lang/lexer.cpp)
