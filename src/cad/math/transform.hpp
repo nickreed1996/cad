@@ -16,7 +16,8 @@
 //     not "optimise" one into an algebraically equal form — it would round differently.
 //   - rotation() calls the platform's std::sin and std::cos, which are not constexpr. Its results are
 //     reproducible bit for bit on one platform and build, and may differ by an ulp between platforms
-//     (D-004, "Across platforms"). Everything else in this header is constexpr.
+//     (D-004, "Across platforms"). apply (both overloads), translation and compose are constexpr;
+//     rotation, inverse and approx_equal are inline but not constexpr.
 //   - Plain, trivially copyable, standard-layout struct of twelve doubles with nothing else stored
 //     (D-002), so an array of them can go to SIMD code or across the C API unchanged.
 //   - No hidden epsilon and no operator== (AGENTS.md rule 4): approx_equal() takes its tolerance.
@@ -63,7 +64,7 @@ constexpr Transform translation(Vec3 v) noexcept { return Transform{Mat3::identi
 
 // Rotation by `angle` radians about the unit vector `axis`, right-hand rule (a positive angle turns
 // +x towards +y about +z), with no translation. `axis` must already have unit length; the caller
-// guarantees it, and a non-unit axis scales the linear part instead of rotating.
+// guarantees it, and with a non-unit axis the result is not a rotation.
 //
 // With c = std::cos(angle), s = std::sin(angle), t = 1.0 - c and (x, y, z) = axis, the nine entries
 // are Rodrigues' formula written in the fixed order below (D-004). `angle` is in radians and may be
@@ -102,7 +103,7 @@ constexpr Transform compose(const Transform& a, const Transform& b) noexcept {
 // min_abs_det is the caller's singularity threshold for the determinant and is passed straight to
 // inverse(const Mat3&, double). Returns std::nullopt when that inverse fails — a non-finite
 // determinant or |determinant| <= min_abs_det — and a rotation-only t always succeeds for a small
-// threshold, since its determinant is 1.
+// threshold, since its determinant is 1 up to rounding.
 //
 // Not constexpr: inverse(const Mat3&, double) needs std::isfinite and std::fabs at runtime.
 inline std::optional<Transform> inverse(const Transform& t, double min_abs_det) noexcept {
