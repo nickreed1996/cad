@@ -6,7 +6,7 @@
 // allocate on the way in and free on the way out. FunctionRef is exactly two pointers — the address
 // of the callable and a pointer to a static trampoline — so it never allocates, is trivially
 // copyable, and costs no more to pass by value than a pair of pointers. The pool (T-010) takes work
-// as FunctionRef<void()> for that reason.
+// as FunctionRef<void(std::size_t)> for that reason.
 //
 // Key rules:
 //   * Lifetime: the FunctionRef does not own the callable, so the callable must outlive every call
