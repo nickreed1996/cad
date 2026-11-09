@@ -51,10 +51,11 @@ constexpr double degrees(double radians) noexcept { return radians * (180.0 / st
 constexpr double square(double x) noexcept { return x * x; }
 
 // Restricts x to the closed interval [lo, hi].
-// In: x, the value to restrict; lo and hi, the bounds, with lo <= hi required (if lo > hi the
-// result is lo for every x above lo, which is never what the caller wants).
-// Out: x < lo ? lo : (hi < x ? hi : x), exactly. A value equal to a bound is returned unchanged,
-// so clamp(-1.0, -1.0, 1.0) keeps the -0.0 sign if lo is -0.0.
+// In: x, the value to restrict; lo and hi, the bounds, with lo <= hi required. If lo > hi the
+// result is meaningless: lo for x < lo, hi for x >= lo (when hi < x), so clamp(5.0, 3.0, 1.0)
+// returns 1.0, never what the caller wants.
+// Out: x < lo ? lo : (hi < x ? hi : x), exactly. A value equal to a bound is returned unchanged
+// (x itself, not the bound).
 // Edge cases: NaN x returns NaN rather than lo, keeping an unknown value visible; +/-Inf are
 // clamped to the corresponding bound.
 constexpr double clamp(double x, double lo, double hi) noexcept {
