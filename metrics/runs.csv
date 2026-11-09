@@ -1,1 +1,2 @@
 task_id,timestamp,seconds,exit_code,template_reused,first_prompt_tokens
+T-001,2026-11-08T23:32:37-07:00,2261,0,0,16144

@@ -1,1 +1,2 @@
 task_id,date,size,rounds,result,failure_type,agent_seconds_total,notes
+T-001,2026-11-08,S,1,pass,none,2261,Passed first round; cold start with the full 131k window
