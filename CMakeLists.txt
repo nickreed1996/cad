@@ -67,8 +67,13 @@ endfunction()
 file(GLOB_RECURSE CAD_KERNEL_SOURCES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/cad/*.cpp")
 file(GLOB_RECURSE CAD_KERNEL_HEADERS CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/src/cad/*.hpp")
 
+# The platform's thread library: the one find_package D-001 allows (std::thread needs it on some
+# platforms).
+find_package(Threads REQUIRED)
+
 add_library(cad_kernel STATIC ${CAD_KERNEL_SOURCES})
 target_include_directories(cad_kernel PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(cad_kernel PUBLIC Threads::Threads)
 target_compile_definitions(cad_kernel PRIVATE CAD_VERSION_STRING="${PROJECT_VERSION}")
 cad_strict_target(cad_kernel)
 cad_kernel_warnings(cad_kernel)

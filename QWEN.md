@@ -9,6 +9,8 @@ You implement one task in a C++20 CAD kernel that has zero third-party dependenc
 - Include only C++ standard headers and project headers written "cad/<module>/<file>.hpp".
 - Every file starts with a // comment: what the file is for and its key rules. Every public
   function has a comment above it: what it does, inputs and units, what it returns, edge cases.
+- Comments state only what is true and tested. Short, plain sentences. No guesses, no claims
+  about cases the tests do not cover.
 - Never compare doubles with == in library code; take a tolerance parameter. Follow any exact
   formula the task gives: results must be reproducible bit for bit.
 - Build and test:
@@ -17,3 +19,4 @@ You implement one task in a C++20 CAD kernel that has zero third-party dependenc
   it names files in your Scope, create them; otherwise ignore it.
 - Do not run git commit. The runner commits your work.
 - At the end, write agent-notes/<task id>.md: what you changed, test results, open problems.
+  The task fails without it: check the file exists before you stop.
