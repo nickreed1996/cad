@@ -44,6 +44,8 @@ add_test(NAME policy_sources
 
 # --- core --------------------------------------------------------------------------------------
 cad_add_test(core_version SOURCES unit/core/version_test.cpp)
+cad_add_test(core_chunking SOURCES unit/core/chunking_test.cpp
+             REQUIRES src/cad/core/chunking.hpp)
 
 # --- math --------------------------------------------------------------------------------------
 cad_add_test(math_vec3 SOURCES unit/math/vec3_test.cpp
@@ -52,3 +54,9 @@ cad_add_test(math_scalar SOURCES unit/math/scalar_test.cpp
              REQUIRES src/cad/math/scalar.hpp)
 cad_add_test(math_vec2 SOURCES unit/math/vec2_test.cpp
              REQUIRES src/cad/math/vec2.hpp src/cad/math/point2.hpp)
+cad_add_test(math_mat3 SOURCES unit/math/mat3_test.cpp
+             REQUIRES src/cad/math/mat3.hpp src/cad/math/vec3.hpp)
+cad_add_test(math_eft SOURCES unit/math/eft_test.cpp
+             REQUIRES src/cad/math/eft.hpp)
+cad_add_test(math_expansion SOURCES unit/math/expansion_test.cpp
+             REQUIRES src/cad/math/expansion.hpp src/cad/math/eft.hpp)

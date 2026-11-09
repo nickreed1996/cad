@@ -33,7 +33,10 @@ work for it.
 2. Write the acceptance tests in tests/ and register them with cad_add_test ... REQUIRES <new files>,
    so main keeps building while the task is open.
 3. Check the tests compile and pass against a throwaway reference implementation in the scratchpad
-   (never committed), under gcc with and without -fsanitize=address,undefined.
+   (never committed), under gcc with and without -fsanitize=address,undefined, and clang. Then
+   mutation-test: break the reference in a few plausible ways (drop an error term, swap an order,
+   off-by-one a boundary) and confirm each mutant fails a check. A mutant that survives means the
+   tests miss a path (T-007's first draft did); strengthen them before committing.
 4. Commit the task file and tests on main.
 5. Run in the background: AGENTS=1 TIMEOUT=3600 tools/local-agent/run-task.sh T-NNN
    (with 3 at once: AGENTS=3 TIMEOUT=5400).
