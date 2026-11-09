@@ -235,3 +235,40 @@ CAD_TEST(whole_example_file) {
     CAD_CHECK(tok.text.data() >= src.data() && tok.text.data() + tok.text.size() <= src.data() + src.size());
   }
 }
+
+CAD_TEST(lone_carriage_return_inside_strings_and_comments_is_kept) {
+  // A newline is "\n" or "\r\n". A "\r" not followed by "\n" ends neither a string nor a comment:
+  // inside them it is an ordinary byte. Only outside them is it an Error.
+  {
+    const std::vector<Token> t = l::tokenize("\"a\rb\" x");
+    CAD_REQUIRE(same(kinds(t), {TokenKind::String, TokenKind::Identifier, TokenKind::End}));
+    CAD_CHECK(t[0].text == "\"a\rb\"");
+    CAD_CHECK(l::decode_string(t[0].text) == std::optional<std::string>("a\rb"));
+  }
+  {
+    const std::vector<Token> t = l::tokenize("# one\rtwo\nx");
+    CAD_REQUIRE(same(kinds(t), {TokenKind::Comment, TokenKind::Newline, TokenKind::Identifier,
+                                TokenKind::End}));
+    CAD_CHECK(t[0].text == "# one\rtwo");
+  }
+  {
+    // "\r\n" still ends a comment and an unterminated string, and is not part of their text.
+    const std::vector<Token> t = l::tokenize("# c\r\n\"open\r\n");
+    CAD_REQUIRE(same(kinds(t), {TokenKind::Comment, TokenKind::Newline, TokenKind::Error,
+                                TokenKind::Newline, TokenKind::End}));
+    CAD_CHECK(t[0].text == "# c");
+    CAD_CHECK(t[2].text == "\"open");
+    CAD_CHECK(t[2].message == "unterminated string");
+    CAD_CHECK(t[3].text == "\r\n");
+  }
+  {
+    // An unterminated string runs past a lone "\r" to the real newline (or the end of input).
+    const std::vector<Token> t = l::tokenize("\"ab\rcd\nx");
+    CAD_REQUIRE(same(kinds(t), {TokenKind::Error, TokenKind::Newline, TokenKind::Identifier,
+                                TokenKind::End}));
+    CAD_CHECK(t[0].text == "\"ab\rcd");
+    const std::vector<Token> u = l::tokenize("\"ab\r");
+    CAD_REQUIRE(same(kinds(u), {TokenKind::Error, TokenKind::End}));
+    CAD_CHECK(u[0].text == "\"ab\r");
+  }
+}

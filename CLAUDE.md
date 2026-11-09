@@ -14,7 +14,10 @@ work for it.
   header or one behavior, with few files to read, and put every needed signature in the task file.
 - How many agents: 2 or 3 for most work. 1 for a hard task (fastest, full 131k). 4 (32k each) only
   for many small tasks.
-- Speed: a run can take 10 to 60 minutes.
+- Speed: a run takes 40 to 110 minutes. Measured 2026-11-09 with 2 agents: about 3 output
+  tokens/s per agent (T-012 round 2: 16,882 output tokens in 5,338 s of API time), and the model
+  can think for 10k+ tokens before writing code. Keep tasks small; check the stream-json log
+  (tools/local-agent logs) when a run is slow.
 - Run tools/local-agent/run-task.sh in the BACKGROUND and wait for it to finish.
 - The runner sets the client window from AGENTS. Do not set contextWindowSize by hand: Qwen Code
   compacts very early with a window from 33,001 to 61,049.

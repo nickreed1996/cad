@@ -9,3 +9,4 @@ T-005,2026-11-09,S,2,supervisor-fixed,timeout;timeout,10859,Code correct by roun
 T-010,2026-11-09,S,1,supervisor-fixed,timeout,5401,Code correct and race-free under tsan; run timed out before notes; supervisor wrote the notes
 T-007,2026-11-09,M,1,supervisor-fixed,timeout,5401,Code correct; cold run timed out before notes; supervisor wrote notes and corrected one comment on Fast_Two_Sum vs two_sum
 T-013,2026-11-09,S,2,pass,docs;none,6635,Round 1 code right but untrue comments and a vector<bool> race from the supervisor spec; round 2 fixed all exactly
+T-008,2026-11-09,M,2,pass,docs;none,6594,Round 1 code exact and correct but four wrong numeric claims in comments; round 2 fixed them exactly
