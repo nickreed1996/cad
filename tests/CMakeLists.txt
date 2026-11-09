@@ -80,6 +80,8 @@ cad_add_test(core_function_ref SOURCES unit/core/function_ref_test.cpp
              REQUIRES src/cad/core/function_ref.hpp)
 cad_add_test(core_thread_pool SOURCES unit/core/thread_pool_test.cpp
              REQUIRES src/cad/core/thread_pool.hpp src/cad/core/thread_pool.cpp src/cad/core/function_ref.hpp)
+cad_add_test(math_interval SOURCES unit/math/interval_test.cpp
+             REQUIRES src/cad/math/interval.hpp src/cad/math/eft.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
              REQUIRES src/cad/math/transform.hpp)
 
