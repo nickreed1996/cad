@@ -544,8 +544,7 @@ third-party code.
 6. Is git sufficient long-term, or is a native backend needed? Locking support? (§7)
 7. ~~Core implementation language~~: decided, C++20 core with a C11 API (D-002).
 8. Size of the analysis search space. (§9)
-9. Product name, license, open-source strategy. (§1) A license is needed before publishing, or
-   nobody may legally modify the code.
+9. Product name. (§1) License decided: MIT (D-007).
 
 ---
 

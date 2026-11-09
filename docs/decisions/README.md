@@ -12,6 +12,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-004](D-004-deterministic-parallelism.md) | Parallel but bit-for-bit reproducible | Accepted |
 | [D-005](D-005-strict-testing.md) | Strict testing: own harness, sanitizers, tests first | Accepted |
 | [D-006](D-006-documentation-for-ai.md) | Documentation written for the next AI or person | Accepted |
+| [D-007](D-007-mit-license.md) | MIT license | Accepted |
 
 ## Template
 ```

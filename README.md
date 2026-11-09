@@ -30,4 +30,5 @@ conventions. The specification is [`SPEC.md`](SPEC.md); the reasons behind each 
 [`docs/decisions/`](docs/decisions/).
 
 ## License
-Not chosen yet. Until a license is added, the code is not licensed for reuse.
+MIT (see [`LICENSE`](LICENSE) and [D-007](docs/decisions/D-007-mit-license.md)). Free to use, change, share
+and sell, for anyone.

@@ -48,3 +48,7 @@ cad_add_test(core_version SOURCES unit/core/version_test.cpp)
 # --- math --------------------------------------------------------------------------------------
 cad_add_test(math_vec3 SOURCES unit/math/vec3_test.cpp
              REQUIRES src/cad/math/vec3.hpp src/cad/math/point3.hpp)
+cad_add_test(math_scalar SOURCES unit/math/scalar_test.cpp
+             REQUIRES src/cad/math/scalar.hpp)
+cad_add_test(math_vec2 SOURCES unit/math/vec2_test.cpp
+             REQUIRES src/cad/math/vec2.hpp src/cad/math/point2.hpp)
