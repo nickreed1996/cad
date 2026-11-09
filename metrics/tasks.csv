@@ -11,3 +11,4 @@ T-007,2026-11-09,M,1,supervisor-fixed,timeout,5401,Code correct; cold run timed 
 T-013,2026-11-09,S,2,pass,docs;none,6635,Round 1 code right but untrue comments and a vector<bool> race from the supervisor spec; round 2 fixed all exactly
 T-008,2026-11-09,M,2,pass,docs;none,6594,Round 1 code exact and correct but four wrong numeric claims in comments; round 2 fixed them exactly
 T-012,2026-11-09,M,3,pass,timeout;wrong-logic;none,16570,Round 1 timed out after 65k chars of thinking; round 2 missed the lone-CR rule the tests did not cover; round 3 exact
+T-011,2026-11-09,S,2,pass,docs;none,5086,Round 1 formulas exact but three untrue comments; round 2 fixed them exactly
