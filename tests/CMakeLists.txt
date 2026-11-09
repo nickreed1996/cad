@@ -60,3 +60,5 @@ cad_add_test(math_eft SOURCES unit/math/eft_test.cpp
              REQUIRES src/cad/math/eft.hpp)
 cad_add_test(math_expansion SOURCES unit/math/expansion_test.cpp
              REQUIRES src/cad/math/expansion.hpp src/cad/math/eft.hpp)
+cad_add_test(math_predicates SOURCES unit/math/predicates_test.cpp
+             REQUIRES src/cad/math/predicates.hpp src/cad/math/expansion.hpp src/cad/math/point2.hpp)
