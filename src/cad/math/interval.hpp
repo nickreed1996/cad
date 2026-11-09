@@ -18,10 +18,10 @@
 // error is at most half an ulp of that value — never more than the gap to the neighbour on the side
 // it rounded away from, and the two neighbours are one ulp apart. Stepping one whole double outward
 // therefore reaches past the exact real operand value, whatever the rounding did. Rounding is
-// monotonic (a <= b implies fl(a op c) <= fl(b op c) for + * /), which is what lets the minimum of
-// the four rounded products stand for the minimum of the four exact ones: the exact extremes are
-// attained at the endpoints, each rounds within half an ulp of itself, and the outward step covers
-// that half ulp for all of them at once.
+// monotonic (x <= y implies fl(x) <= fl(y)), which is what lets the minimum of the four rounded
+// products stand for the minimum of the four exact ones: the exact extremes are attained at the
+// endpoints, each rounds within half an ulp of itself, and the outward step covers that half ulp
+// for all of them at once.
 //
 // Why the FPU rounding mode is left alone. The classical alternative is to evaluate a lower bound
 // with the rounding mode set toward -infinity and an upper bound toward +infinity. That needs an
@@ -39,9 +39,9 @@
 // Domain. Operands have finite bounds with lo <= hi; the struct enforces neither, and a reversed
 // interval gives results with a reversed (unsound) bound. Results may have infinite bounds, from
 // overflow or from dividing by an interval that contains zero. Feeding an infinite bound back into
-// operator*, operator/ or square is not specified: it can yield NaN (0 * infinity) or an interval
-// that no longer contains anything, so stop the computation or fall back to the exact path when a
-// bound is no longer finite. NaN bounds propagate through nothing here in a defined way either —
+// operator*, operator/ or square is not specified: it can yield NaN (0 * infinity), so stop the
+// computation or fall back to the exact path when a bound is no longer finite. NaN bounds
+// propagate through nothing here in a defined way either —
 // comparisons with NaN are false, so contains() and the sign queries return false.
 //
 // Only <cmath> (std::nextafter), <limits> (infinity) and <algorithm> (std::min/std::max) are used.
@@ -156,8 +156,8 @@ inline Interval square(Interval a) noexcept {
 }
 
 // The smallest interval containing both a and b: [min(a.lo, b.lo), max(a.hi, b.hi)], written
-// exactly. Both bounds are copied operands, so no rounding happens and no outward step is taken;
-// hull() is the one operation here that does not widen. In: any two operands with lo <= hi.
+// exactly. Both bounds are copied operands, so no rounding happens and no outward step is taken.
+// In: any two operands with lo <= hi.
 inline Interval hull(Interval a, Interval b) noexcept {
   return {std::min(a.lo, b.lo), std::max(a.hi, b.hi)};
 }
