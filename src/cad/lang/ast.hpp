@@ -2,16 +2,16 @@
 // files (docs/lang/grammar.md, section "Syntax").
 //
 // A tree is a flat std::vector<Expr> plus the index of its root node: nodes refer to each other by
-// ExprId, never by pointer, so a whole tree is a plain value that copies, compares and moves with no
-// ownership rules and no allocation graph to walk. The parser of the next task builds one vector per
-// expression; a node's children are always earlier entries than the node itself.
+// ExprId, never by pointer, so a whole tree is a plain value that copies and moves with no
+// ownership rules and no allocation graph to walk. The expression parser (T-018) appends nodes to
+// a vector the caller owns, children before parents.
 //
 // Only the fields listed for a node's kind are meaningful; the rest keep the defaults from the
-// default constructor, which is what makes Expr copyable without any per-kind bookkeeping.
+// default constructor.
 //
 // to_sexpr() is a test and debugging aid, not the canonical formatter for a file. Its format is
 // exact and fixed — see the comment above it — because the expression parser's tests compare its
-// output string for string. It is not a round-trippable format and nothing parses it.
+// output string for string.
 #pragma once
 
 #include <cstdint>
