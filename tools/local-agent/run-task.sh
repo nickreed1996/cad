@@ -75,6 +75,7 @@ if [ -n "$SLOT" ]; then
   WATCH=$!
 fi
 
+# -o stream-json writes events as they happen, so a run stopped by the timeout still leaves a log.
 start=$(date +%s)
 set +e
 timeout "$TIMEOUT" docker run --rm \
@@ -83,7 +84,7 @@ timeout "$TIMEOUT" docker run --rm \
   -v "$SETTINGS:/home/ubuntu/.qwen/settings.json:ro" \
   -v "$TASKDIR:/work" \
   --network host \
-  qwen-agent --yolo -p "Read QWEN.md. Then complete tasks/$TASK.md. If it has a Feedback section, address the newest feedback first. Build and run all tests before you stop." \
+  qwen-agent -o stream-json --yolo -p "Read QWEN.md. Then complete tasks/$TASK.md. If it has a Feedback section, address the newest feedback first. Build and run all tests before you stop." \
   > "$LOG" 2>&1 9>&-
 rc=$?
 [ -z "$WATCH" ] || { kill "$WATCH" 2>/dev/null; wait "$WATCH" 2>/dev/null; }
