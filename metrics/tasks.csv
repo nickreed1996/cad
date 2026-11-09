@@ -2,3 +2,4 @@ task_id,date,size,rounds,result,failure_type,agent_seconds_total,notes
 T-001,2026-11-08,S,1,pass,none,2261,Passed first round; cold start with the full 131k window
 T-003,2026-11-09,S,1,pass,none,4408,Passed first round; warm start from the prefix template with 2 agents
 T-002,2026-11-09,S,2,pass,docs;none,6527,Round 1 code correct but two wrong sentences in the clamp comment; fixed exactly as asked
+T-004,2026-11-09,S,1,pass,none,4076,Passed first round; accurate docs
