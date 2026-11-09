@@ -63,9 +63,6 @@ inline bool lex_less(Point2 a, Point2 b) noexcept {
 
 namespace detail {
 
-// True when a and b have the same coordinates: neither is lexicographically less than the other. Exact.
-inline bool lex_equal(Point2 a, Point2 b) noexcept { return !lex_less(a, b) && !lex_less(b, a); }
-
 // The lexicographically smaller of two points.
 inline Point2 lex_min(Point2 a, Point2 b) noexcept { return lex_less(b, a) ? b : a; }
 
@@ -95,8 +92,9 @@ inline bool between(Point2 a, Point2 b, Point2 x) noexcept {
 // intersection of the two lexicographic ranges [plo, phi] and [qlo, qhi]: empty gives None, a piece of
 // positive length gives Overlap, a single point gives Touch. If all four are nonzero the segments cross
 // properly exactly when the ends of each lie on opposite sides of the other's line, o1 != o2 and
-// o3 != o4; otherwise they do not meet. Otherwise exactly one endpoint is on the other's line, and the
-// segments meet only if that endpoint lies between the other's ends: Touch.
+// o3 != o4; otherwise they do not meet. Otherwise some but not all signs are 0: at least one endpoint
+// lies on the other segment's line, and the segments meet only if such an endpoint lies between the
+// other's ends: Touch.
 // Why the last case is complete: if o1 == 0 but o2 != 0, segment q is not on p's line and meets that
 // line only at q0, so the segments meet only if q0 lies on segment p — and likewise for the other three
 // endpoints. A degenerate segment (a point P) gives two zero orientations for its own line and, unless P
