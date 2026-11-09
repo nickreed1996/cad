@@ -36,7 +36,8 @@ work for it.
 2. Write the acceptance tests in tests/ and register them with cad_add_test ... REQUIRES <new files>,
    so main keeps building while the task is open.
 3. Check the tests compile and pass against a throwaway reference implementation in the scratchpad
-   (never committed), under gcc with and without -fsanitize=address,undefined, and clang. Then
+   (never committed), under gcc with and without -fsanitize=address,undefined, gcc at -O3 with the release preset's
+   warning flags (GCC's -O3 -Warray-bounds false positives broke T-019's release build), and clang. Then
    mutation-test: break the reference in a few plausible ways (drop an error term, swap an order,
    off-by-one a boundary) and confirm each mutant fails a check. A mutant that survives means the
    tests miss a path (T-007's first draft did); strengthen them before committing.
