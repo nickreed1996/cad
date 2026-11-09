@@ -58,6 +58,8 @@ cad_add_test(core_version SOURCES unit/core/version_test.cpp)
 cad_add_test(core_chunking SOURCES unit/core/chunking_test.cpp
              REQUIRES src/cad/core/chunking.hpp)
 
+cad_add_test(core_parallel SOURCES unit/core/parallel_test.cpp
+             REQUIRES src/cad/core/parallel.hpp src/cad/core/thread_pool.hpp src/cad/core/chunking.hpp)
 # --- math --------------------------------------------------------------------------------------
 cad_add_test(math_vec3 SOURCES unit/math/vec3_test.cpp
              REQUIRES src/cad/math/vec3.hpp src/cad/math/point3.hpp)
