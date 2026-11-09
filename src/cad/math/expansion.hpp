@@ -39,8 +39,11 @@
 //   algorithms guarantee and what the tests check (exact int64 totals, strict increase, no zeros).
 //   Components of a magnitude whose product overflows, or subnormal components, are not exact — see
 //   "cad/math/eft.hpp", which the products here delegate to.
-// - Results are bit-for-bit reproducible (docs/decisions/D-004): the operations below are in
-//   Shewchuk's order and grouping, with no reassociation.
+// - Results are bit-for-bit reproducible (docs/decisions/D-004) and identical to predicates.c's:
+//   components are absorbed in Shewchuk's order with no reassociation. Where he uses Fast_Two_Sum
+//   (the first merge step; the high term in scaling) this file uses two_sum, starting the merge from
+//   q = 0.0. Both are error-free, so they return the same two doubles whenever Fast_Two_Sum's
+//   precondition holds, which it does at those steps; two_sum just costs three more operations.
 #pragma once
 
 #include <cstddef>
