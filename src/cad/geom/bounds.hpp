@@ -26,9 +26,12 @@
 // has half-extent r in x and y and 0 in z. That identity is not used in the code, where it loses
 // digits when n_i is near 1.
 //
-// NaN. No operation here turns a NaN into a finite value: a NaN radius or a NaN frame component
-// propagates through * , std::sqrt and + - into the bounds of the axes it reaches, and box3.hpp
-// documents what a box with a NaN bound does.
+// NaN. In box(Circle), box(Ellipse), box(Sphere) and box(Torus) a NaN radius or frame component
+// propagates through *, std::sqrt and + - into the bounds of every axis it reaches; box3.hpp
+// documents what a box with a NaN bound does. segment_box is different, because Box3's expanded
+// ignores a NaN coordinate of the point it adds: a NaN that reaches the point at t0 (a NaN t0, or a
+// NaN in l) gives NaN bounds on that axis, but a NaN that reaches only the point at t1 (a NaN t1)
+// leaves that axis with the t0 point's finite bounds.
 //
 // Reproducibility. Only + - * and std::sqrt are used — exact or correctly rounded — so the same
 // inputs give bit-identical bounds in every build and at any thread count (docs/decisions/D-004).
