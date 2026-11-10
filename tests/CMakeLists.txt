@@ -166,6 +166,9 @@ cad_add_test(lang_format SOURCES unit/lang/format_test.cpp
 # T-032 changes format.cpp only: the test waits on the task's notes file.
 cad_add_test(lang_format_comments SOURCES unit/lang/format_comments_test.cpp
              REQUIRES agent-notes/T-032.md src/cad/lang/format.cpp)
+# T-047 changes format.cpp only: the test waits on the task's notes file.
+cad_add_test(lang_format_comment_rule_a SOURCES unit/lang/format_comment_rule_a_test.cpp
+             REQUIRES agent-notes/T-047.md src/cad/lang/format.cpp)
 cad_add_test(lang_expr_format SOURCES unit/lang/expr_format_test.cpp
              REQUIRES src/cad/lang/expr_format.hpp src/cad/lang/expr_format.cpp src/cad/lang/expr_parser.cpp src/cad/lang/ast.cpp src/cad/lang/lexer.cpp)
 
