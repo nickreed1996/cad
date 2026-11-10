@@ -137,6 +137,8 @@ cad_add_test(geom_line_sphere SOURCES unit/geom/line_sphere_test.cpp
              REQUIRES src/cad/geom/line_sphere.hpp)
 cad_add_test(geom_plane_plane SOURCES unit/geom/plane_plane_test.cpp
              REQUIRES src/cad/geom/plane_plane.hpp)
+cad_add_test(geom_plane_sphere SOURCES unit/geom/plane_sphere_test.cpp
+             REQUIRES src/cad/geom/plane_sphere.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
