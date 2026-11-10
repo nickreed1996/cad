@@ -145,6 +145,8 @@ cad_add_test(geom_torus SOURCES unit/geom/torus_test.cpp
              REQUIRES src/cad/geom/torus.hpp)
 cad_add_test(geom_ellipse SOURCES unit/geom/ellipse_test.cpp
              REQUIRES src/cad/geom/ellipse.hpp)
+cad_add_test(geom_plane_cylinder SOURCES unit/geom/plane_cylinder_test.cpp
+             REQUIRES src/cad/geom/plane_cylinder.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
