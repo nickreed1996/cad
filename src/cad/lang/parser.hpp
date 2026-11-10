@@ -13,6 +13,11 @@
 // the one top-level statement, and a parent's StmtId is smaller than each of its children's; its
 // body is filled while its block is parsed.
 //
+// Positions: each statement records where it starts (line, column of its keyword), where its block's
+// `{` is (open_line, open_column) and where it ends (end_line, end_column). The formatter (T-030,
+// T-031) uses the open position and the end position to keep the author's blank lines and to put
+// each comment back next to the statement it belongs to.
+//
 // Comments: SyntaxTree::comments holds every Comment token of the whole stream in source order —
 // this includes comments inside brackets, which parse_expression skips but the formatter must keep.
 // After that copy, the statement level ignores Comment tokens: wherever this parser looks at the
@@ -49,7 +54,7 @@ namespace cad::lang {
 // Index of a statement in SyntaxTree::statements.
 using StmtId = std::uint32_t;
 
-// One statement: keyword, arguments, optional block.
+// One statement: keyword, arguments, optional block, and the positions the formatter needs.
 struct Statement {
   std::string keyword;       // the leading identifier
   std::uint32_t line = 1;    // position of the keyword token
@@ -57,6 +62,10 @@ struct Statement {
   std::vector<ExprId> args;  // root of each argument, in order, into SyntaxTree::exprs
   bool has_block = false;    // true if a { } block followed (even an empty one)
   std::vector<StmtId> body;  // the block's statements, in order (empty without a block)
+  std::uint32_t end_line = 1;     // position of the statement's last token: the '}' closing its block;
+  std::uint32_t end_column = 1;   //   else the last token of its last argument; else the keyword
+  std::uint32_t open_line = 0;    // position of its block's '{'; 0 and 0 without a block
+  std::uint32_t open_column = 0;
 };
 
 // A comment, kept for the formatter: its position and its text from '#' to the end of the line.

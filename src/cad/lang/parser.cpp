@@ -66,6 +66,8 @@ struct Parser {
 // what makes the ids pre-order. Its arguments are juxtaposed, so each ends where parse_expression
 // stops; the loop ends at `{`, `}`, a separator or the end of input, the tokens that end an
 // argument list. `id` receives the new statement's id.
+// The end position is that of the last token consumed: the keyword while nothing follows it, then
+// each argument's last token, then the `}` of the block; the open position is the block's `{`.
 bool Parser::statement(StmtId& id) {
   const Token& keyword = peek();
   if (keyword.kind != TokenKind::Identifier) return fail(keyword, "expected a statement keyword");
@@ -73,6 +75,8 @@ bool Parser::statement(StmtId& id) {
   stmt.keyword = std::string(keyword.text);
   stmt.line = keyword.line;
   stmt.column = keyword.column;
+  stmt.end_line = keyword.line;
+  stmt.end_column = keyword.column;
   out.statements.push_back(std::move(stmt));
   id = static_cast<StmtId>(out.statements.size() - 1);
   ++pos;
@@ -88,16 +92,30 @@ bool Parser::statement(StmtId& id) {
     if (token.kind == TokenKind::Equals) return fail(token, "'=' is reserved for later use");
     const std::optional<ExprId> arg = parse_expression(tokens, pos, out.exprs, diagnostics);
     if (!arg) return false;
+    // parse_expression leaves pos on the first token after the expression, so pos - 1 is its last
+    // one. It skips Newline and Comment tokens only while a bracket is open, and an argument's last
+    // token is never inside an open bracket, so pos - 1 holds that token.
+    const Token& last = tokens[pos - 1];
+    out.statements[id].end_line = last.line;
+    out.statements[id].end_column = last.column;
     out.statements[id].args.push_back(*arg);
   }
 
   if (peek().kind != TokenKind::LBrace) return true;
+  const Token& open_token = peek();
+  out.statements[id].open_line = open_token.line;
+  out.statements[id].open_column = open_token.column;
   out.statements[id].has_block = true;
   // The body is collected here and moved in afterwards: parsing a child statement appends to
   // out.statements, which can reallocate it and invalidate a reference to one of its elements.
   std::vector<StmtId> body;
   if (!block(body)) return false;
   out.statements[id].body = std::move(body);
+  // block() stops at the first `}` it sees and leaves pos just past it, so pos - 1 is that `}`: the
+  // statement's last token. A Comment token after it is not part of the statement.
+  const Token& close_token = tokens[pos - 1];
+  out.statements[id].end_line = close_token.line;
+  out.statements[id].end_column = close_token.column;
   return true;
 }
 
