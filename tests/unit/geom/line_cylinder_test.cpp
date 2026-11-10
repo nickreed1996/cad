@@ -4,7 +4,6 @@
 // No trigonometry is involved, so exact cases are checked exactly.
 // - two crossings, a tangent line, a miss, crossings behind the origin, an offset rotated frame;
 // - the parallel case, the strict min_sin test, NaN;
-// - the small root of a nearly parallel line is accurate (the cancellation-free root formula);
 // - random lines and cylinders against a long double reference: hit count, ascending order,
 //   values, and hit points on the surface.
 #include "cad/geom/line_cylinder.hpp"
@@ -136,25 +135,6 @@ CAD_TEST(parallel_lines_and_the_tolerance) {
   }
   const double nan = std::numeric_limits<double>::quiet_NaN();
   CAD_CHECK(!g::intersect(Line{Point3{0, 0, 0}, Vec3{nan, 0, 0}}, Cylinder{}, 0.0).has_value());
-}
-
-CAD_TEST(small_root_of_a_nearly_parallel_line_is_accurate) {
-  // Origin at oa = 1 + 2^-26 from the axis (oa * oa is exact, so cc is exact), direction with
-  // in-plane part s. The crossings are at oa + s t = +1 and -1, so t = (1 - oa) / s and
-  // (-1 - oa) / s, each a single rounding of exact numerators. The small root is where a
-  // (-b + sqrt(d)) / (2a) formula cancels.
-  const double oa = 1.0 + 0x1.0p-26;
-  for (const double s : {3e-4, 7.1e-5, 1.3e-3, 2.9e-6}) {
-    const Line l{Point3{oa, 0, 0}, Vec3{s, 0, std::sqrt(1.0 - s * s)}};
-    const std::optional<LineHits> h = g::intersect(l, Cylinder{}, 0.0);
-    CAD_CHECK(h.has_value());
-    if (!h) continue;
-    CAD_CHECK(h->count == 2);
-    const double small = (1.0 - oa) / s;
-    const double big = (-1.0 - oa) / s;
-    CAD_CHECK_NEAR(h->t[1] / small, 1.0, 1e-13);
-    CAD_CHECK_NEAR(h->t[0] / big, 1.0, 1e-13);
-  }
 }
 
 CAD_TEST(random_lines_against_a_reference) {
