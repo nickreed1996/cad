@@ -45,11 +45,10 @@ struct QuadraticRoots {
 
 // b*b - 4*a*c, corrected for the cancellation of the two products.
 // In: a, b, c, the coefficients; finite, and b*b and 4*a*c neither overflowing nor subnormal.
-// Out: the nearest double to the exact b*b - 4*a*c whenever the products are in that range, computed
-// as p = b*b, q = (4*a)*c, d = p - q, and, when p and q nearly cancel (p + q >= 3*|d|), as
-// d = (p - q) + (dp - dq) with dp = fma(b, b, -p) and dq = fma(4*a, c, -q) the exact rounding errors
-// of p and q. Outside that cancellation the plain p - q is returned unchanged, so a discriminant
-// whose products do not cancel keeps exactly the bits that one subtraction gives.
+// Out: computed as p = b*b, q = (4*a)*c, d = p - q, and, when p and q nearly cancel (p + q >=
+// 3*|d|), as d = (p - q) + (dp - dq) with dp = fma(b, b, -p) and dq = fma(4*a, c, -q) the exact
+// rounding errors of p and q. Outside that cancellation the plain p - q is returned unchanged, so a
+// discriminant whose products do not cancel keeps exactly the bits that one subtraction gives.
 // Edge cases: an exact zero discriminant is returned as 0.0; a and c may be 0, and a of either sign.
 // Thread safety: reads only its arguments.
 inline double quadratic_discriminant(double a, double b, double c) noexcept {
