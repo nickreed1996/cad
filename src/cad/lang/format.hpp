@@ -24,8 +24,9 @@
 //
 // Comments: every entry of SyntaxTree::comments is printed, in source order, next to the statement
 // its position names. The first of these rules that matches decides where it goes:
-//  (a) after an end — the statement that ends on the comment's line and ends last there, which is
-//      the outermost of those closing on the line. The comment trails that statement's closing line
+//  (a) after an end — the statement that ends on the comment's line and ends last there (in
+//      `a; b # c` that is b; when nested blocks close on one line, the outermost). The comment
+//      trails that statement's closing line
 //      when its block prints open, its header line otherwise;
 //  (b) inside a header — the statement that starts last among those that start before the comment
 //      and whose header reaches the comment's line (up to `{` with a block, to the end without one).
@@ -40,8 +41,8 @@
 // depth, so they stay glued to it and a blank line comes before them. A comment's text is printed
 // with trailing spaces, tabs and carriage returns removed.
 //
-// Guarantees: no comment is dropped and none changes its place relative to the others, so formatting
-// text that already holds every comment gives the same text again.
+// Guarantees: no comment is dropped and none changes its place relative to the others, and the
+// formatter is idempotent: formatting its own output gives the same text again.
 #pragma once
 
 #include <string>
@@ -50,7 +51,8 @@
 
 namespace cad::lang {
 
-// Canonical text of a parsed file: the root statement at depth 0 and a newline after it.
+// Canonical text of a parsed file: the top-level items (the root statement and the own-line comments
+// around it) at depth 0, each line ending in a newline.
 // In: tree, as left by a successful parse_file; statements, args, exprs and comments are read.
 // Out: the text, ending in exactly one '\n' and never containing ';', a trailing space or a blank
 // line at the start or end of a block.

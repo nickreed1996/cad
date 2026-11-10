@@ -110,7 +110,7 @@ Placement place_comments(const SyntaxTree& tree) {
     const Pos here{c.line, c.column};
     std::size_t take = n;
     // 1a: among the statements that end on the comment's line before the comment, the one that ends
-    // last: the largest end_column, which is the outermost of them, the one whose '}' is rightmost.
+    // last: the largest end_column (of nested blocks closing on one line, the outermost).
     for (std::size_t i = 0; i < n; ++i) {
       const Statement& s = tree.statements[i];
       if (s.end_line != c.line || !(s.end_column < c.column)) continue;
