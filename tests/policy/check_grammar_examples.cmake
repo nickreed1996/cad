@@ -18,9 +18,13 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
 # Read the document line by line. file(STRINGS) drops empty lines unless told otherwise and treats
-# ';' as a list separator, so read the raw text and split on '\n' after protecting ';'.
+# ';' as a list separator, so read the raw text and split on '\n' after protecting ';'. '[' and ']'
+# are protected too: CMake does not split a list on ';' inside an unbalanced '[', so prose such as
+# "[1e-6, 1e15)" would merge every following line into one element (found in T-048 round 3).
 file(READ "${DOC}" raw)
 string(REPLACE ";" "<SEMI>" raw "${raw}")
+string(REPLACE "[" "<LBR>" raw "${raw}")
+string(REPLACE "]" "<RBR>" raw "${raw}")
 string(REPLACE "\n" ";" lines "${raw}")
 
 set(failures "")
@@ -56,6 +60,8 @@ foreach(line IN LISTS lines)
       if(NOT kind STREQUAL "other")
         math(EXPR index "${index} + 1")
         string(REPLACE "<SEMI>" ";" text "${body}")
+        string(REPLACE "<LBR>" "[" text "${text}")
+        string(REPLACE "<RBR>" "]" text "${text}")
         set(file "${WORK}/block${index}.txt")
         file(WRITE "${file}" "${text}")
         if(kind STREQUAL "part")
