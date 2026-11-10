@@ -109,8 +109,8 @@ Placement place_comments(const SyntaxTree& tree) {
   for (const CommentRecord& c : tree.comments) {
     const Pos here{c.line, c.column};
     std::size_t take = n;
-    // 1a: the statement that ends on this line and ends earliest in the column order after it —
-    // the largest end_column of them all, which is the innermost one closing on the line.
+    // 1a: among the statements that end on the comment's line before the comment, the one that ends
+    // last: the largest end_column, which is the outermost of them, the one whose '}' is rightmost.
     for (std::size_t i = 0; i < n; ++i) {
       const Statement& s = tree.statements[i];
       if (s.end_line != c.line || !(s.end_column < c.column)) continue;
@@ -119,7 +119,8 @@ Placement place_comments(const SyntaxTree& tree) {
     if (take != n) {
       // Whether the block prints open is settled by the comments already placed: an own-line comment
       // of this block sits between its '{' and '}', so it comes before this comment in source order.
-      (prints_open(tree, place, take) ? place.closing[take] : place.header[take])
+      const StmtId hit = static_cast<StmtId>(take);
+      (prints_open(tree, place, hit) ? place.closing[hit] : place.header[hit])
           .push_back(trimmed_text(c));
       continue;
     }
@@ -194,9 +195,7 @@ void print_items(const SyntaxTree& tree, const Placement& place, const std::vect
                  const std::vector<OwnComment>& own, std::size_t depth, std::string& out) {
   const std::vector<Item> list = item_list(tree, stmts, own);
   for (std::size_t i = 0; i < list.size(); ++i) {
-    if (i > 0 && !before(list[i].start, Pos{last_line(tree, list[i - 1]) + 2, 1})) {
-      if (list[i].start.line > last_line(tree, list[i - 1]) + 1) out.push_back('\n');
-    }
+    if (i > 0 && list[i].start.line > last_line(tree, list[i - 1]) + 1) out.push_back('\n');
     if (!list[i].is_comment) {
       print_statement(tree, place, list[i].stmt, depth, out);
       continue;
@@ -207,11 +206,36 @@ void print_items(const SyntaxTree& tree, const Placement& place, const std::vect
   }
 }
 
+// Rule 3: every comment of `list` but the last, one per line at `depth`. Those are the comments that
+// trail a line the statement's text cannot hold; the last entry is the one that trails the line and
+// is written by append_trailing.
+void print_preceding(const std::vector<std::string>& list, std::size_t depth, std::string& out) {
+  for (std::size_t i = 0; i + 1 < list.size(); ++i) {
+    append_indent(out, depth);
+    out += list[i];
+    out.push_back('\n');
+  }
+}
+
+// Rule 3: the last comment of `list`, after two spaces, added to the line just written. Does nothing
+// when the list is empty.
+void append_trailing(const std::vector<std::string>& list, std::string& out) {
+  if (list.empty()) return;
+  out.append("  ");
+  out.append(list.back());
+}
+
 // Prints the statement statements[id] at `depth`, ending every line it writes with '\n': its header
 // line, its block's items and its closing line.
 void print_statement(const SyntaxTree& tree, const Placement& place, StmtId id, std::size_t depth,
                      std::string& out) {
   const Statement& s = tree.statements[id];
+  // Rule 3: a comment that cannot trail its line goes on its own line just above the header, so it
+  // stays glued to the statement. The closing list has at most one such comment (rule 1a is the only
+  // rule that fills it, and one source line holds one comment); printing all but the last keeps this
+  // exact if that ever changes.
+  print_preceding(place.header[id], depth, out);
+  print_preceding(place.closing[id], depth, out);
   append_indent(out, depth);
   out += s.keyword;
   for (const std::string& text : argument_texts(tree, s)) {
@@ -219,17 +243,24 @@ void print_statement(const SyntaxTree& tree, const Placement& place, StmtId id, 
     out += text;
   }
   if (!s.has_block) {
+    append_trailing(place.header[id], out);
     out.push_back('\n');
     return;
   }
   if (!prints_open(tree, place, id)) {
-    out.append(" {}\n");
+    out.append(" {}");
+    append_trailing(place.header[id], out);
+    out.push_back('\n');
     return;
   }
-  out.append(" {\n");
+  out.append(" {");
+  append_trailing(place.header[id], out);
+  out.push_back('\n');
   print_items(tree, place, s.body, place.block[id], depth + 1, out);
   append_indent(out, depth);
-  out.append("}\n");
+  out.append("}");
+  append_trailing(place.closing[id], out);
+  out.push_back('\n');
 }
 
 }  // namespace
