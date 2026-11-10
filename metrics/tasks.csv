@@ -38,3 +38,4 @@ T-037,2026-11-10,S,1,pass,none,3634,sphere first round; supervisor corrected one
 T-038,2026-11-10,S,1,pass,none,3599,line-cylinder rewritten per D-008 first round; supervisor corrected one torus claim
 T-032,2026-11-10,M,2,pass,timeout;none,10921,comments in formatter; round 1 timed out after two of four steps; supervisor reworded three comment lines
 T-040,2026-11-10,S,1,pass,none,4380,plane-plane intersection first round with accurate comments
+T-039,2026-11-10,S,1,pass,none,3858,line-sphere intersection per D-008 first round with accurate comments
