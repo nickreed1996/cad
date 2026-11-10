@@ -53,6 +53,20 @@ add_test(NAME policy_sources
          COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_sources.cmake")
 
+# --- Benchmarks (T-027) ------------------------------------------------------------------------
+# The program is built by the root CMakeLists.txt when bench/cad_bench.cpp exists.
+if(TARGET cad_bench)
+  add_test(NAME bench_smoke
+           COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad_bench>"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_bench.cmake")
+else()
+  add_test(NAME bench_smoke
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: bench_smoke needs bench/cad_bench.cpp"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(bench_smoke PROPERTIES LABELS pending)
+endif()
+set_tests_properties(bench_smoke PROPERTIES TIMEOUT 300)
+
 # --- core --------------------------------------------------------------------------------------
 cad_add_test(core_version SOURCES unit/core/version_test.cpp)
 cad_add_test(core_chunking SOURCES unit/core/chunking_test.cpp

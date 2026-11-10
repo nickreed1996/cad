@@ -97,5 +97,14 @@ if(cad_header_checks)
 endif()
 
 # --- Tests -------------------------------------------------------------------------------------
+# Benchmarks (T-027): one program, bench/cad_bench.cpp, built once that file exists. Record
+# baselines from the release preset; ctest bench_smoke only checks the output format.
+if(EXISTS "${PROJECT_SOURCE_DIR}/bench/cad_bench.cpp")
+  add_executable(cad_bench "${PROJECT_SOURCE_DIR}/bench/cad_bench.cpp")
+  target_link_libraries(cad_bench PRIVATE cad_kernel)
+  cad_strict_target(cad_bench)
+  cad_kernel_warnings(cad_bench)
+endif()
+
 enable_testing()
 add_subdirectory(tests)
