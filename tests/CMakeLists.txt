@@ -64,6 +64,8 @@ cad_add_test(core_arena SOURCES unit/core/arena_test.cpp
              REQUIRES src/cad/core/arena.hpp)
 cad_add_test(core_hash SOURCES unit/core/hash_test.cpp
              REQUIRES src/cad/core/hash.hpp)
+cad_add_test(core_timing SOURCES unit/core/timing_test.cpp
+             REQUIRES src/cad/core/timing.hpp)
 # --- math --------------------------------------------------------------------------------------
 cad_add_test(math_vec3 SOURCES unit/math/vec3_test.cpp
              REQUIRES src/cad/math/vec3.hpp src/cad/math/point3.hpp)
