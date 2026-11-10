@@ -88,6 +88,16 @@ tools/local-agent/      optional maintainer tooling for the local-agent workflow
   (template in `docs/decisions/README.md`). Accepted decisions are not rewritten; a later decision
   supersedes them.
 - **Commit messages** say what changed and why, and cite T-/D- numbers.
+- **Every claim in a comment must be true of the code below it.** The two that review most often
+  finds wrong (T-036 to T-050):
+  - *NaN*: say which inputs a NaN can reach and what each gives. Trace each input through the
+    formula: an input that never reaches the tested value (a frame axis that is only copied into the
+    result, a tolerance compared with `!(x > tol)`) does not give the failure the others give. "A NaN
+    in any input gives std::nullopt" is almost never true.
+  - *Reproducibility*: `std::sqrt`, `std::fabs`, `+ - * /` and `std::fma` are exact or correctly
+    rounded, so results built only from them are bit-identical in every build. `std::sin`, `std::cos`,
+    `std::atan2`, `std::acos` and the like are not: anything that uses them, even through a constant
+    such as the sine of an angle stored in a struct, agrees only within a tolerance (D-004).
 
 ## Making a change (any contributor, any AI)
 1. Read the relevant SPEC section, the architecture entry for the module, and its decision records.
