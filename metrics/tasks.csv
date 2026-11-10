@@ -46,3 +46,4 @@ T-043,2026-11-10,S,1,pass,none,4097,cad program with fmt first round; supervisor
 T-045,2026-11-10,S,1,pass,none,3575,torus first round; supervisor corrected the du length claim and one NaN sentence
 T-046,2026-11-10,S,1,pass,none,2862,ellipse evaluation and derivatives first round with accurate comments
 T-047,2026-11-10,S,1,pass,none,3527,comment rule 1a refinement first round with accurate comments
+T-049,2026-11-10,M,1,pass,none,3888,plane-cylinder intersection first round; supervisor corrected one NaN claim

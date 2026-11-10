@@ -10,8 +10,9 @@
 //   sn = length(cross(n, m))  // |sin| of that angle
 // sn is 0 when the plane is perpendicular to the axis and cs is 0 when it is parallel to it. A plane
 // within min_sin of perpendicular gives a circle, one within min_cos of parallel gives the lines, and
-// any other plane gives an ellipse. Both tests are strict and written with ! so a NaN reaching them
-// gives no result: a plane exactly at a tolerance takes the earlier branch.
+// any other plane gives an ellipse. Both tests are strict, so a plane exactly at a tolerance takes
+// the earlier branch. NaN inputs are caught before them (see NaN below); the tolerances themselves
+// must not be NaN (a NaN min_sin makes the first test pass and gives a circle).
 //
 // The circle. The axis meets the plane at centre = c.frame.origin + n * t, where
 // h = signed_distance(p, c.frame.origin) is the height of the axis point c.frame.origin above the
