@@ -2,7 +2,8 @@
 //
 // One small value type shared by every intersection of a Line with a surface, so the callers do not
 // need a container and the count stays explicit: cad/geom/line_cylinder.hpp returns it now, and the
-// sphere, cone and torus intersections will return it too. It carries no tolerance of its own
+// sphere and cone intersections will return it too (a line can cross a torus four times, so that one
+// needs a larger type). It carries no tolerance of its own
 // (AGENTS.md rule 4); the tolerance is the parameter of the intersection that fills it.
 #pragma once
 
