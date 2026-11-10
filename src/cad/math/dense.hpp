@@ -27,9 +27,9 @@
 // depends on the scale of A, so only the caller can set it. No error bound or condition-number
 // claim is made here: none is proven.
 //
-// In place. a and b are overwritten: on success b holds x, and a holds the factors, but the
-// contents of a afterwards are unspecified and callers must not read them. On failure both are
-// left in whatever state the elimination reached. Entries of a outside the first n * n, and of b
+// In place. a and b are overwritten: on success b holds x, and the contents of a afterwards are
+// unspecified and callers must not read them. On failure both are left in whatever state the
+// elimination reached. Entries of a outside the first n * n, and of b
 // outside the first n, are never touched. Every function is inline and noexcept, reads and writes
 // only its arguments, so it is thread-safe and usable from parallel solvers.
 #pragma once
@@ -51,8 +51,7 @@ namespace cad::math {
 //     any non-zero pivot; a caller with a model scale passes a tolerance appropriate to it.
 // Out: true on success, with x in b[0 .. n - 1]. false if a.size() < n * n, b.size() < n, or a
 //     pivot fails the test std::fabs(pivot) > min_pivot; then a and b are unspecified. The test is
-//     written so a NaN pivot fails it, and Inf never counts as large: only magnitude compared with
-//     a finite tolerance decides.
+//     written so a NaN pivot fails it.
 // Cost: O(n^3) arithmetic, O(1) storage beyond a and b. Thread-safe: touches only its arguments.
 inline bool solve_linear(std::span<double> a, std::span<double> b, std::size_t n,
                          double min_pivot) noexcept {
