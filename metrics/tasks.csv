@@ -29,3 +29,4 @@ T-027,2026-11-09,M,1,pass,none,5112,First-round pass close to the timeout; super
 T-028,2026-11-10,S,1,pass,none,5213,First-round pass; bug fix from T-026 review (stack overflow on long chains); one checked add() for every node kind
 T-030,2026-11-10,S,1,pass,none,2971,First-round pass; first geom surface; formulas and order exact
 T-029,2026-11-10,S,1,pass,none,5301,First-round pass near the timeout; supervisor fixed a task-number reference made stale by renumbering
+T-033,2026-11-10,S,1,pass,none,2271,First-round pass; first closed-form intersection; formulas and order exact
