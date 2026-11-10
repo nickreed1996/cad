@@ -14,8 +14,8 @@
 // body is filled while its block is parsed.
 //
 // Positions: each statement records where it starts (line, column of its keyword), where its block's
-// `{` is (open_line, open_column) and where it ends (end_line, end_column). The formatter (T-030,
-// T-031) uses the open position and the end position to keep the author's blank lines and to put
+// `{` is (open_line, open_column) and where it ends (end_line, end_column). The file formatter
+// (T-031, T-032) uses the open position and the end position to keep the author's blank lines and to put
 // each comment back next to the statement it belongs to.
 //
 // Comments: SyntaxTree::comments holds every Comment token of the whole stream in source order —

@@ -12,7 +12,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 |---|---|---|---|
 | 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version, chunking (T-006), FunctionRef (T-009), thread pool (T-010), parallel_for and ordered parallel_reduce (T-013), arena (T-019), hash (T-020), timing (T-024), bench measure (T-025), benchmark program (T-027, bench/) |
 | 1 | `math` | `Vec3`, `Point3`, transforms, intervals, robust (adaptive exact) predicates, small dense and sparse linear algebra, polynomial roots | Vec3/Point3 (T-001), scalar (T-002), Vec2/Point2 (T-003), Mat3 (T-004), EFT (T-005), expansions (T-007), orient2d (T-008), transform (T-011), segment intersection (T-015), intervals (T-014), orient3d (T-016), quadratic roots (T-021), dense solver (T-022) |
-| 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2; grammar in docs/lang/grammar.md) | lexer (T-012), syntax tree and to_sexpr (T-017), expression parser (T-018), statement parser (T-023), expression formatter (T-026), expression size limit (T-028) |
+| 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2; grammar in docs/lang/grammar.md) | lexer (T-012), syntax tree and to_sexpr (T-017), expression parser (T-018), statement parser (T-023), expression formatter (T-026), expression size limit (T-028), statement end positions (T-029) |
 | 2 | `geom` | Curves (line, circle, ellipse; NURBS later), surfaces (plane, cylinder, cone, sphere, torus; NURBS later): evaluation, derivatives, projection, intersections | plane (T-030) |
 | 3 | `sketch` | 2D sketch geometry and the constraint solver (SPEC §4.2) | not started |
 | 3 | `topo` | B-rep: bodies, shells, faces, loops, edges, vertices, by handle; validity checks; Euler operators; history records (D-003) | not started |
@@ -59,6 +59,6 @@ See SPEC §13.
   preset; first benchmark baseline in bench/baselines/. Sparse linear algebra is deferred until a
   profile asks for it (T-022).
 - **M4 (language), in progress alongside:** lexer, syntax tree, expression and statement parsers and
-  the expression formatter are done; next are statement end positions (T-029), the statement and
+  the expression formatter are done; next are the statement formatter (T-031), the
   comment formatter, and `cad fmt`.
 - Next focus: M2, analytic geometry.
