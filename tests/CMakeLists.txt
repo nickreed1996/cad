@@ -121,6 +121,8 @@ cad_add_test(math_dense SOURCES unit/math/dense_test.cpp
 # --- geom --------------------------------------------------------------------------------------
 cad_add_test(geom_plane SOURCES unit/geom/plane_test.cpp
              REQUIRES src/cad/geom/plane.hpp)
+cad_add_test(geom_line SOURCES unit/geom/line_test.cpp
+             REQUIRES src/cad/geom/line.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
