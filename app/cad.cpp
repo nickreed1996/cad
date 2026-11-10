@@ -63,7 +63,9 @@ std::optional<std::string> read_file(const std::string& path) {
   return contents;
 }
 
-// Reads all of standard input as bytes, giving what was read before any read failure.
+// Reads all of standard input as bytes, giving what was read before any read failure. std::cin is
+// byte-for-byte on POSIX; a Windows build must switch stdin to binary mode first (_setmode), or CRLF
+// input would reach the formatter as LF and --check would miss it.
 std::string read_stdin() {
   std::string contents;
   read_all(std::cin, contents);

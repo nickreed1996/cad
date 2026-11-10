@@ -42,3 +42,4 @@ T-039,2026-11-10,S,1,pass,none,3858,line-sphere intersection per D-008 first rou
 T-041,2026-11-10,S,1,pass,none,3286,plane-sphere intersection first round; supervisor narrowed one NaN claim
 T-042,2026-11-10,S,1,pass,none,3024,cad fmt core first round with accurate comments; first file of the cli module
 T-044,2026-11-10,S,1,pass,none,3713,circle-plane intersection first round; supervisor corrected one NaN claim and one naming note
+T-043,2026-11-10,S,1,pass,none,4097,cad program with fmt first round; supervisor added a Windows stdin note

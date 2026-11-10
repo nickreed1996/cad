@@ -24,7 +24,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 | 7 | `diff` | Semantic diff and three-way merge (SPEC §7) | not started |
 | 7 | `io` | STEP AP242, STL, 3MF, DXF readers and writers (SPEC §11) | not started |
 | 8 | `api` | C11 API over everything below (`include/cad/cad.h`) (D-002) | not started |
-| 9 | `cli` | The `cad` command-line tool (SPEC §10) | cad fmt core: format_source and parse_fmt_args (T-042) |
+| 9 | `cli` | The `cad` command-line tool (SPEC §10) | cad fmt core: format_source and parse_fmt_args (T-042), the cad program with fmt (T-043, app/cad.cpp) |
 
 `lang` sits low on purpose: parsing and formatting part files needs no geometry, so it can be built
 and tested in parallel with the kernel.
