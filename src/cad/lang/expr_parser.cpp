@@ -1,7 +1,7 @@
 // expr_parser.cpp — recursive descent implementation of parse_expression(); the grammar, the
 // newline/comment skipping rule, the node order and positions and the error policy are those
 // documented in "cad/lang/expr_parser.hpp". One function per grammar rule; every rule returns the
-// id of the node it appended, or std::nullopt after appending one Diagnostic.
+// id of the root of what it parsed, or std::nullopt after appending one Diagnostic.
 #include "cad/lang/expr_parser.hpp"
 
 #include <cstddef>
