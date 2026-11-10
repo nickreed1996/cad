@@ -88,8 +88,9 @@ constexpr Box3 merged(const Box3& a, const Box3& b) noexcept {
 }
 
 // The box grown by d on every side: lo - d and hi + d on each axis. d >= 0 is a distance, a
-// tolerance; the empty box is returned unchanged, because infinity +- d would otherwise be recomputed
-// for nothing. Not constexpr: it is the one operation that rounds.
+// tolerance; an empty box is returned unchanged, because a box empty on one axis only has finite
+// bounds (say lo.z = 1, hi.z = 0) and padding them would make it non-empty. Not constexpr: it is the
+// one operation that rounds.
 inline Box3 padded(const Box3& b, double d) noexcept {
   if (is_empty(b)) return b;
   return {Point3{b.lo.x - d, b.lo.y - d, b.lo.z - d}, Point3{b.hi.x + d, b.hi.y + d, b.hi.z + d}};
