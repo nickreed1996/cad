@@ -17,14 +17,15 @@ the Parasolid documentation on fins (our coedges) and ring loops.
 ## Validity
 
 The checker returns a list of defects `{code, entity kind, index}`, in a fixed order: by check, then
-by entity kind (vertex, edge, coedge, loop, face, shell, lump), then by index. A valid body gives an
-empty list. It never stops at the first defect and never crashes on a broken body: every handle is
-range-checked before it is followed, and every walk is bounded by the number of coedges.
+by entity kind (vertex, edge, coedge, loop, face, shell, lump, body), then by index, each triple at
+most once. Dead entities are not checked. A valid body gives an empty list. It never crashes on a
+broken body: T1 range-checks every handle, and the later checks run only when T1 found nothing, so
+they can follow handles freely; every walk is bounded by the size of the array it walks.
 
 ### Topological checks (no geometry)
 | Code | Rule |
 |---|---|
-| T1 handle | every handle stored in a live entity is in range and refers to a live entity, or is the invalid handle where the layout allows it (an isolated-vertex loop's `first`; a loop with coedges has an invalid `vertex`) |
+| T1 handle | every handle stored in a live entity (and the body's `first_lump`) is in range and refers to a live entity, or is the invalid handle where the layout allows it: list links (`next` of a loop, face, shell, lump), a face's `first_loop` (a full sphere has none), the body's `first_lump` (an empty body); a loop has exactly one of `first` and `vertex` |
 | T2 ring | for each coedge c: `c.next.prev == c`, `c.prev.next == c`, `c.next.loop == c.loop`; walking `next` from `loop.first` returns to it within the coedge count and visits every coedge whose `loop` is that loop |
 | T3 chain | `end(c) == start(c.next)` for every coedge |
 | T4 partner | `c.partner != c`, `c.partner.partner == c`, `c.partner.edge == c.edge`, `c.partner.reversed != c.reversed`; `edge.coedge` is one of the edge's two coedges and its `edge` is that edge |
