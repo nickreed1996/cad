@@ -94,6 +94,8 @@ cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
              REQUIRES src/cad/math/transform.hpp)
 cad_add_test(math_roots SOURCES unit/math/roots_test.cpp
              REQUIRES src/cad/math/roots.hpp)
+cad_add_test(math_dense SOURCES unit/math/dense_test.cpp
+             REQUIRES src/cad/math/dense.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
