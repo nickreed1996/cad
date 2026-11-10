@@ -133,6 +133,8 @@ cad_add_test(geom_line_cylinder_far SOURCES unit/geom/line_cylinder_far_test.cpp
              REQUIRES src/cad/geom/line_hits.hpp agent-notes/T-038.md)
 cad_add_test(geom_sphere SOURCES unit/geom/sphere_test.cpp
              REQUIRES src/cad/geom/sphere.hpp)
+cad_add_test(geom_line_sphere SOURCES unit/geom/line_sphere_test.cpp
+             REQUIRES src/cad/geom/line_sphere.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
