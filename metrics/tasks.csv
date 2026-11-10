@@ -18,3 +18,5 @@ T-019,2026-11-09,S,2,pass,other;none,5450,Round 1 code exact but release -Warray
 T-016,2026-11-09,M,2,pass,timeout;none,8600,Round 1 found and fixed its own double negation then timed out before notes; round 2 fixed four comment claims
 T-017,2026-11-09,S,2,pass,docs;none,6430,Code exact in round 1; four comment claims (one from the task wording) fixed in round 2
 T-020,2026-11-09,S,1,pass,none,2551,First-round pass with every comment accurate
+T-021,2026-11-09,S,2,pass,docs;none,5426,Formulas exact in round 1; one unproven accuracy claim removed in round 2
+T-022,2026-11-09,S,2,pass,docs;none,4746,Algorithm exact in round 1; two false comment claims fixed in round 2
