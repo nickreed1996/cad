@@ -64,4 +64,8 @@ See SPEC §13.
   ASan/UBSan, no crash, every parsed input round-trips; statement and expression nesting are limited
   with a diagnostic. Left: the canonical form in docs/lang/grammar.md with checked examples (T-048);
   parameters and units belong to `model`.
-- Next focus: M2, analytic geometry.
+- **M3 (topology and naming), started 2026-11-10:** the B-rep layout and handle rules are decided in
+  D-009; validity checks and Euler operators are specified in
+  docs/algorithms/brep-validity-and-euler.md. Tasks follow that note: handles, the Body records,
+  the checker, then the Euler operators one or two at a time.
+- Next focus: finish M2 (bounding boxes, remaining intersections) alongside M3.
