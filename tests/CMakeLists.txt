@@ -154,6 +154,8 @@ cad_add_test(geom_cone SOURCES unit/geom/cone_test.cpp
              REQUIRES src/cad/geom/cone.hpp)
 cad_add_test(geom_line_cone SOURCES unit/geom/line_cone_test.cpp
              REQUIRES src/cad/geom/line_cone.hpp)
+cad_add_test(geom_bounds SOURCES unit/geom/bounds_test.cpp
+             REQUIRES src/cad/geom/bounds.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
