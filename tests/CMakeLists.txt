@@ -124,5 +124,8 @@ cad_add_test(lang_lexer SOURCES unit/lang/lexer_test.cpp
              REQUIRES src/cad/lang/lexer.hpp src/cad/lang/lexer.cpp)
 cad_add_test(lang_parser SOURCES unit/lang/parser_test.cpp
              REQUIRES src/cad/lang/parser.hpp src/cad/lang/parser.cpp src/cad/lang/expr_parser.hpp src/cad/lang/expr_parser.cpp src/cad/lang/ast.hpp src/cad/lang/ast.cpp src/cad/lang/lexer.cpp)
+# T-028 changes existing files only, so the test waits on the task's notes file to stay pending.
+cad_add_test(lang_expr_limits SOURCES unit/lang/expr_limits_test.cpp
+             REQUIRES agent-notes/T-028.md src/cad/lang/expr_format.cpp src/cad/lang/parser.cpp)
 cad_add_test(lang_expr_format SOURCES unit/lang/expr_format_test.cpp
              REQUIRES src/cad/lang/expr_format.hpp src/cad/lang/expr_format.cpp src/cad/lang/expr_parser.cpp src/cad/lang/ast.cpp src/cad/lang/lexer.cpp)
