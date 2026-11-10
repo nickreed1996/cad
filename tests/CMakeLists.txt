@@ -129,6 +129,8 @@ cad_add_test(geom_cylinder SOURCES unit/geom/cylinder_test.cpp
              REQUIRES src/cad/geom/cylinder.hpp)
 cad_add_test(geom_line_cylinder SOURCES unit/geom/line_cylinder_test.cpp
              REQUIRES src/cad/geom/line_cylinder.hpp)
+cad_add_test(geom_sphere SOURCES unit/geom/sphere_test.cpp
+             REQUIRES src/cad/geom/sphere.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
