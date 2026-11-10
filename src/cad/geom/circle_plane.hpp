@@ -72,8 +72,8 @@ inline double wrap_angle(double x) noexcept {
   return x;
 }
 
-// The parameters where circle c crosses plane p, evaluated in the fixed order below (the letters are
-// the ones in this file's header comment):
+// The parameters where circle c crosses plane p, evaluated in the fixed order below (a, b and r are
+// A, B and R of this file's header comment):
 //   h = signed_distance(p, c.frame.origin)
 //   a = c.radius * cad::math::dot(c.frame.x_dir, p.normal)
 //   b = c.radius * cad::math::dot(c.frame.y_dir, p.normal)
@@ -91,9 +91,10 @@ inline double wrap_angle(double x) noexcept {
 // tolerance on r, a length for unit frame axes and a unit plane normal.
 // Out: the CircleHits of the crossing parameters, in [0, 2pi) and ascending for count 2, or
 // std::nullopt when the circle is parallel to the plane within min_extent.
-// Edge cases: a circle whose centre is a distance from p that no point of it reaches gives count 0,
-// and so does a NaN in c, p or min_extent — a NaN r is not greater than min_extent when it starts the
-// chain, and a NaN k is never within [-1, 1]. count 1 means k came out exactly -1 or 1.
+// Edge cases: a circle whose centre is a distance from p that no point of it reaches gives count 0.
+// A NaN that reaches r (in c.radius, c.frame.x_dir, c.frame.y_dir or p.normal) or a NaN min_extent
+// gives std::nullopt; a NaN only in h (in c.frame.origin or p.origin) makes k NaN and gives count 0.
+// p.x_dir and p.y_dir are not read. count 1 means k came out exactly -1 or 1.
 // Thread safety: reads only its arguments.
 inline std::optional<CircleHits> intersect(const Circle& c, const Plane& p,
                                            double min_extent) noexcept {
