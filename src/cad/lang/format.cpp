@@ -1,11 +1,13 @@
 // format.cpp — implements format_file() from cad/lang/format.hpp.
 //
-// Key rules: one recursive pass over the statement tree; the layout, juxtaposition and blank-line
-// rules are exactly as documented in that header. Text comes only from the tree and from
-// format_expr, so the output depends on nothing but the tree (docs/decisions/D-004).
+// Key rules: a placement pass puts every comment of SyntaxTree::comments next to the statement the
+// header documents (after an end, inside a header, own line); one recursive pass prints the
+// statements and the comments with the layout, item and blank-line rules of that header. Text comes
+// only from the tree, so the output depends on nothing but the tree (docs/decisions/D-004).
 #include "cad/lang/format.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -51,8 +53,164 @@ std::vector<std::string> argument_texts(const SyntaxTree& tree, const Statement&
   return texts;
 }
 
-// Prints the statement statements[id] at `depth`, with no newline after it.
-void print_statement(const SyntaxTree& tree, StmtId id, std::size_t depth, std::string& out) {
+// A source position, compared line first and then column.
+struct Pos {
+  std::uint32_t line = 1;
+  std::uint32_t column = 1;
+};
+
+bool before(const Pos& a, const Pos& b) {
+  if (a.line != b.line) return a.line < b.line;
+  return a.column < b.column;
+}
+
+Pos start_of(const Statement& s) { return Pos{s.line, s.column}; }
+Pos open_of(const Statement& s) { return Pos{s.open_line, s.open_column}; }
+Pos end_of(const Statement& s) { return Pos{s.end_line, s.end_column}; }
+
+// The comment's text without its trailing spaces, tabs and carriage returns.
+std::string trimmed_text(const CommentRecord& c) {
+  std::string text = c.text;
+  while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r'))
+    text.pop_back();
+  return text;
+}
+
+// A comment on its own line: an item of a block or of the top level, with the position that orders
+// it among the other items.
+struct OwnComment {
+  Pos start;
+  std::string text;
+};
+
+// Where every comment goes, decided once by place_comments. Every list is in source order, because
+// the comments are visited in the source order SyntaxTree::comments holds them in.
+struct Placement {
+  std::vector<std::vector<std::string>> header;  // per statement: trails its header line
+  std::vector<std::vector<std::string>> closing;  // per statement: trails its closing line
+  std::vector<std::vector<OwnComment>> block;    // per statement: own-line items of its block
+  std::vector<OwnComment> top;                   // own-line items of the top level
+};
+
+// Rule 4: a block is printed open when it has at least one item, a statement or an own-line comment.
+bool prints_open(const SyntaxTree& tree, const Placement& place, StmtId id) {
+  const Statement& s = tree.statements[id];
+  return s.has_block && (!s.body.empty() || !place.block[id].empty());
+}
+
+// Rules 1a, 1b and 1c of the header, in that order, one comment at a time. Each rule scans every
+// statement; the whole pass is linear in statements times comments and runs once per file.
+Placement place_comments(const SyntaxTree& tree) {
+  const std::size_t n = tree.statements.size();
+  Placement place;
+  place.header.resize(n);
+  place.closing.resize(n);
+  place.block.resize(n);
+  for (const CommentRecord& c : tree.comments) {
+    const Pos here{c.line, c.column};
+    std::size_t take = n;
+    // 1a: the statement that ends on this line and ends earliest in the column order after it —
+    // the largest end_column of them all, which is the innermost one closing on the line.
+    for (std::size_t i = 0; i < n; ++i) {
+      const Statement& s = tree.statements[i];
+      if (s.end_line != c.line || !(s.end_column < c.column)) continue;
+      if (take == n || s.end_column > tree.statements[take].end_column) take = i;
+    }
+    if (take != n) {
+      // Whether the block prints open is settled by the comments already placed: an own-line comment
+      // of this block sits between its '{' and '}', so it comes before this comment in source order.
+      (prints_open(tree, place, take) ? place.closing[take] : place.header[take])
+          .push_back(trimmed_text(c));
+      continue;
+    }
+    // 1b: the statement that starts last among those starting before the comment whose header
+    // reaches the comment's line: up to its '{' with a block, to its end without one.
+    for (std::size_t i = 0; i < n; ++i) {
+      const Statement& s = tree.statements[i];
+      const std::uint32_t reach = s.has_block ? s.open_line : s.end_line;
+      if (!before(start_of(s), here) || !(c.line <= reach)) continue;
+      if (take == n || before(start_of(tree.statements[take]), start_of(s))) take = i;
+    }
+    if (take != n) {
+      place.header[take].push_back(trimmed_text(c));
+      continue;
+    }
+    // 1c: the innermost block the comment sits inside, that is the one whose '{' is last. With no
+    // block around it, the comment is an item of the top level.
+    for (std::size_t i = 0; i < n; ++i) {
+      const Statement& s = tree.statements[i];
+      if (!s.has_block || !before(open_of(s), here) || !before(here, end_of(s))) continue;
+      if (take == n || before(open_of(tree.statements[take]), open_of(s))) take = i;
+    }
+    OwnComment own{here, trimmed_text(c)};
+    if (take == n) place.top.push_back(own);
+    else place.block[take].push_back(own);
+  }
+  return place;
+}
+
+void print_statement(const SyntaxTree& tree, const Placement& place, StmtId id, std::size_t depth,
+                     std::string& out);
+
+// One entry of a block's item list (rule 2): a statement, or an own-line comment.
+struct Item {
+  bool is_comment = false;
+  StmtId stmt = 0;
+  Pos start;
+  std::string text;
+};
+
+// Rule 2: the line of the item's last source token — its own line for a comment.
+std::uint32_t last_line(const SyntaxTree& tree, const Item& item) {
+  return item.is_comment ? item.start.line : tree.statements[item.stmt].end_line;
+}
+
+// The block's statements and own-line comments as one item list, in order of start position. Both
+// halves arrive in that order, the statements from the parser, the comments from place_comments.
+std::vector<Item> item_list(const SyntaxTree& tree, const std::vector<StmtId>& stmts,
+                            const std::vector<OwnComment>& own) {
+  std::vector<Item> list;
+  list.reserve(stmts.size() + own.size());
+  std::size_t si = 0;
+  std::size_t oi = 0;
+  while (si < stmts.size() || oi < own.size()) {
+    const bool comment_next =
+        si == stmts.size() ||
+        (oi < own.size() && before(own[oi].start, start_of(tree.statements[stmts[si]])));
+    if (comment_next) {
+      list.push_back(Item{true, 0, own[oi].start, own[oi].text});
+      ++oi;
+    } else {
+      list.push_back(Item{false, stmts[si], start_of(tree.statements[stmts[si]]), std::string()});
+      ++si;
+    }
+  }
+  return list;
+}
+
+// Rule 2: every item on its own line(s) at `depth`, with one blank line before an item that starts
+// at least two lines after the line the previous item ends on.
+void print_items(const SyntaxTree& tree, const Placement& place, const std::vector<StmtId>& stmts,
+                 const std::vector<OwnComment>& own, std::size_t depth, std::string& out) {
+  const std::vector<Item> list = item_list(tree, stmts, own);
+  for (std::size_t i = 0; i < list.size(); ++i) {
+    if (i > 0 && !before(list[i].start, Pos{last_line(tree, list[i - 1]) + 2, 1})) {
+      if (list[i].start.line > last_line(tree, list[i - 1]) + 1) out.push_back('\n');
+    }
+    if (!list[i].is_comment) {
+      print_statement(tree, place, list[i].stmt, depth, out);
+      continue;
+    }
+    append_indent(out, depth);
+    out += list[i].text;
+    out.push_back('\n');
+  }
+}
+
+// Prints the statement statements[id] at `depth`, ending every line it writes with '\n': its header
+// line, its block's items and its closing line.
+void print_statement(const SyntaxTree& tree, const Placement& place, StmtId id, std::size_t depth,
+                     std::string& out) {
   const Statement& s = tree.statements[id];
   append_indent(out, depth);
   out += s.keyword;
@@ -60,30 +218,27 @@ void print_statement(const SyntaxTree& tree, StmtId id, std::size_t depth, std::
     out.push_back(' ');
     out += text;
   }
-  if (!s.has_block) return;
-  if (s.body.empty()) {
-    out.append(" {}");
+  if (!s.has_block) {
+    out.push_back('\n');
+    return;
+  }
+  if (!prints_open(tree, place, id)) {
+    out.append(" {}\n");
     return;
   }
   out.append(" {\n");
-  for (std::size_t i = 0; i < s.body.size(); ++i) {
-    const Statement& child = tree.statements[s.body[i]];
-    // One blank line where the source left at least one line between the previous statement's last
-    // token and this one's keyword; the first child has no previous statement.
-    if (i > 0 && child.line > tree.statements[s.body[i - 1]].end_line + 1) out.push_back('\n');
-    print_statement(tree, s.body[i], depth + 1, out);
-    out.push_back('\n');
-  }
+  print_items(tree, place, s.body, place.block[id], depth + 1, out);
   append_indent(out, depth);
-  out.push_back('}');
+  out.append("}\n");
 }
 
 }  // namespace
 
 std::string format_file(const SyntaxTree& tree) {
+  const Placement place = place_comments(tree);
   std::string out;
-  print_statement(tree, tree.root, 0, out);
-  out.push_back('\n');
+  const std::vector<StmtId> top{tree.root};
+  print_items(tree, place, top, place.top, 0, out);
   return out;
 }
 
