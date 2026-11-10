@@ -10,7 +10,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 
 | Rank | Module | Responsibility | Status |
 |---|---|---|---|
-| 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version, chunking (T-006), FunctionRef (T-009), thread pool (T-010), parallel_for and ordered parallel_reduce (T-013), arena (T-019), hash (T-020) |
+| 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version, chunking (T-006), FunctionRef (T-009), thread pool (T-010), parallel_for and ordered parallel_reduce (T-013), arena (T-019), hash (T-020), timing (T-024) |
 | 1 | `math` | `Vec3`, `Point3`, transforms, intervals, robust (adaptive exact) predicates, small dense and sparse linear algebra, polynomial roots | Vec3/Point3 (T-001), scalar (T-002), Vec2/Point2 (T-003), Mat3 (T-004), EFT (T-005), expansions (T-007), orient2d (T-008), transform (T-011), segment intersection (T-015), intervals (T-014), orient3d (T-016), quadratic roots (T-021), dense solver (T-022) |
 | 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2; grammar in docs/lang/grammar.md) | lexer (T-012), syntax tree and to_sexpr (T-017), expression parser (T-018) |
 | 2 | `geom` | Curves (line, circle, ellipse; NURBS later), surfaces (plane, cylinder, cone, sphere, torus; NURBS later): evaluation, derivatives, projection, intersections | not started |
