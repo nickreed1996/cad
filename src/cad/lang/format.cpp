@@ -99,7 +99,8 @@ bool prints_open(const SyntaxTree& tree, const Placement& place, StmtId id) {
 }
 
 // Rules 1a, 1b and 1c of the header, in that order, one comment at a time. Each rule scans every
-// statement; the whole pass is linear in statements times comments and runs once per file.
+// statement, 1a once per candidate; the whole pass is statements squared times comments and runs once
+// per file.
 Placement place_comments(const SyntaxTree& tree) {
   const std::size_t n = tree.statements.size();
   Placement place;
@@ -110,10 +111,19 @@ Placement place_comments(const SyntaxTree& tree) {
     const Pos here{c.line, c.column};
     std::size_t take = n;
     // 1a: among the statements that end on the comment's line before the comment, the one that ends
-    // last: the largest end_column (of nested blocks closing on one line, the outermost).
+    // last: the largest end_column (of nested blocks closing on one line, the outermost). A statement
+    // is skipped when another statement starts between its end and the comment: the comment then sits
+    // inside that later statement's header, which 1b assigns.
     for (std::size_t i = 0; i < n; ++i) {
       const Statement& s = tree.statements[i];
       if (s.end_line != c.line || !(s.end_column < c.column)) continue;
+      const Pos ends = end_of(s);
+      bool later_start = false;
+      for (std::size_t j = 0; j < n && !later_start; ++j) {
+        const Pos starts = start_of(tree.statements[j]);
+        later_start = before(ends, starts) && before(starts, here);
+      }
+      if (later_start) continue;
       if (take == n || s.end_column > tree.statements[take].end_column) take = i;
     }
     if (take != n) {

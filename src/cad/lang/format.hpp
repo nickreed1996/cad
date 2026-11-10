@@ -25,9 +25,10 @@
 // Comments: every entry of SyntaxTree::comments is printed, in source order, next to the statement
 // its position names. The first of these rules that matches decides where it goes:
 //  (a) after an end — the statement that ends on the comment's line and ends last there (in
-//      `a; b # c` that is b; when nested blocks close on one line, the outermost). The comment
-//      trails that statement's closing line
-//      when its block prints open, its header line otherwise;
+//      `a; b # c` that is b; when nested blocks close on one line, the outermost), skipping one with
+//      a statement starting between its end and the comment, since that comment sits inside the later
+//      statement's header and rule (b) gives it there. The comment trails that statement's closing
+//      line when its block prints open, its header line otherwise;
 //  (b) inside a header — the statement that starts last among those that start before the comment
 //      and whose header reaches the comment's line (up to `{` with a block, to the end without one).
 //      The comment trails that header line, which covers a comment after `{` and one on a later line
