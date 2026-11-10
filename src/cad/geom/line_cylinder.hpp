@@ -79,7 +79,9 @@ struct LineHits {
 // Out: the LineHits of the crossing parameters, ascending for count 2; a returned t may be negative.
 // Edge cases: a tangent line gives count 1 with t[1] still 0.0, a line that misses gives count 0
 // with both still 0.0, and count is never -1 here because the parallel test above leaves a > 0. A NaN
-// in l.dir, l.origin, c.frame or c.radius, and min_sin of NaN, give std::nullopt.
+// that reaches a (in l.dir, c.frame.x_dir or c.frame.y_dir) or a NaN min_sin gives std::nullopt; a
+// NaN only in l.origin, c.frame.origin or c.radius passes that test and is outside solve_quadratic's
+// domain, so the result is unspecified.
 // Thread safety: reads only its arguments.
 inline std::optional<LineHits> intersect(const Line& l, const Cylinder& c, double min_sin) noexcept {
   const std::array<double, 2> o = project(c.frame, l.origin);
