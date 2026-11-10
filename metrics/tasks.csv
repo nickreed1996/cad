@@ -47,3 +47,4 @@ T-045,2026-11-10,S,1,pass,none,3575,torus first round; supervisor corrected the 
 T-046,2026-11-10,S,1,pass,none,2862,ellipse evaluation and derivatives first round with accurate comments
 T-047,2026-11-10,S,1,pass,none,3527,comment rule 1a refinement first round with accurate comments
 T-049,2026-11-10,M,1,pass,none,3888,plane-cylinder intersection first round; supervisor corrected one NaN claim
+T-050,2026-11-10,M,1,pass,none,5217,cone first round with correct code; supervisor corrected five comment claims incl. reproducibility

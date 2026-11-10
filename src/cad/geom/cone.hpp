@@ -2,7 +2,7 @@
 // point and taper (SPEC.md §13: surfaces with "evaluation, derivatives, projection"). Like Cylinder
 // (see "cad/geom/cylinder.hpp") a cone is carried by a Plane (see "cad/geom/plane.hpp"): its axis is
 // the line through frame.origin along frame.normal, and u is the angle in radians measured from
-// frame.x_dir toward frame.y_dir, the same convention as Circle, Cylinder, Cone and Sphere. `radius`
+// frame.x_dir toward frame.y_dir, the same convention as Circle, Cylinder, Sphere and Torus. `radius`
 // = R is the radius in the frame's plane (v = 0) and `half_angle` = a is the half-angle in radians
 // between the axis and a generator, so the cone opens toward frame.normal for a > 0.
 //
@@ -14,8 +14,8 @@
 //
 // The double cone. What this surface describes is the complete double cone — both nappes, straight
 // through the apex — and a face trims it later. Past the apex rr is negative, which is the point on
-// the opposite side of the axis, at angle u + pi and at the same distance from the apex; du is zero
-// there and normal_at still points away from the axis on the near side of that point.
+// the opposite side of the axis, at angle u + pi and at the same distance from the apex. du is zero
+// only at the apex itself; past it normal_at points toward the axis (see The normal).
 //
 // The normal. normal_at is du x dv / rr: ((x_dir * (cos a * cos u)) + (y_dir * (cos a * sin u))) +
 // (normal * (-sin a)). It is unit length for a frame from make_plane and perpendicular to both
@@ -39,12 +39,12 @@
 // tolerance and never fails; it returns rho * cos a - |K|, positive away from the axis (outside) and
 // negative toward it (inside) on either nappe.
 //
-// Reproducibility. std::sin, std::cos, std::atan2 and std::fabs come from the platform's C library
-// and may differ in the last bit between C libraries, so results that depend on them agree across
-// platforms within a tolerance, not bit for bit (docs/decisions/D-004). std::sqrt is correctly
-// rounded everywhere (IEEE 754), so the distances in project and signed_distance are bit-identical
-// in every build. Everything else follows the fixed order written in the comment above each
-// function.
+// Reproducibility. std::sin, std::cos and std::atan2 come from the platform's C library and may
+// differ in the last bit between C libraries, so results that depend on them agree across platforms
+// within a tolerance, not bit for bit (docs/decisions/D-004). That includes signed_distance and the
+// v of project, which use the sine and cosine of the half-angle; only rho (std::sqrt and std::fabs
+// are exact or correctly rounded) is bit-identical in every build. Everything else follows the fixed
+// order written in the comment above each function.
 #pragma once
 
 #include <array>
@@ -92,8 +92,9 @@ inline std::optional<Cone> make_cone(const Plane& frame, double radius, double h
 
 // The apex, where the cone's radius is zero: frame.origin + frame.normal * (-R / sa * ca), the point
 // at v = -R / sa along the axis, with sa = std::sin(k.half_angle) and ca = std::cos(k.half_angle).
-// A radius-0 cone has its apex at frame.origin. The half-angle is a cone's own, so it is never a
-// multiple of pi and sa is never 0.
+// A radius-0 cone has its apex at frame.origin. For a cone from make_cone the half-angle is strictly
+// between 0 and pi/2, so sa is never 0; a Cone built by hand with half_angle 0 has no apex (the
+// division gives an infinity or NaN).
 inline Point3 apex(const Cone& k) noexcept {
   const double R = k.radius;
   const double sa = std::sin(k.half_angle);
