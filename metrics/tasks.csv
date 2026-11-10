@@ -40,3 +40,4 @@ T-032,2026-11-10,M,2,pass,timeout;none,10921,comments in formatter; round 1 time
 T-040,2026-11-10,S,1,pass,none,4380,plane-plane intersection first round with accurate comments
 T-039,2026-11-10,S,1,pass,none,3858,line-sphere intersection per D-008 first round with accurate comments
 T-041,2026-11-10,S,1,pass,none,3286,plane-sphere intersection first round; supervisor narrowed one NaN claim
+T-042,2026-11-10,S,1,pass,none,3024,cad fmt core first round with accurate comments; first file of the cli module
