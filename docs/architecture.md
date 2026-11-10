@@ -10,7 +10,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 
 | Rank | Module | Responsibility | Status |
 |---|---|---|---|
-| 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version, chunking (T-006), FunctionRef (T-009), thread pool (T-010), parallel_for and ordered parallel_reduce (T-013), arena (T-019), hash (T-020), timing (T-024), bench measure (T-025) |
+| 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version, chunking (T-006), FunctionRef (T-009), thread pool (T-010), parallel_for and ordered parallel_reduce (T-013), arena (T-019), hash (T-020), timing (T-024), bench measure (T-025), benchmark program (T-027, bench/) |
 | 1 | `math` | `Vec3`, `Point3`, transforms, intervals, robust (adaptive exact) predicates, small dense and sparse linear algebra, polynomial roots | Vec3/Point3 (T-001), scalar (T-002), Vec2/Point2 (T-003), Mat3 (T-004), EFT (T-005), expansions (T-007), orient2d (T-008), transform (T-011), segment intersection (T-015), intervals (T-014), orient3d (T-016), quadratic roots (T-021), dense solver (T-022) |
 | 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2; grammar in docs/lang/grammar.md) | lexer (T-012), syntax tree and to_sexpr (T-017), expression parser (T-018), statement parser (T-023), expression formatter (T-026) |
 | 2 | `geom` | Curves (line, circle, ellipse; NURBS later), surfaces (plane, cylinder, cone, sphere, torus; NURBS later): evaluation, derivatives, projection, intersections | not started |
@@ -53,4 +53,12 @@ and tested in parallel with the kernel.
   only consumer that turns it into names (D-003).
 
 ## Milestones
-See SPEC §13. Current focus: M1, math and core foundations.
+See SPEC §13.
+- **M1 (math and core): exit criteria met 2026-11-09.** Bit-identical parallel results at 1, 2, 4
+  and 8 threads (tests/unit/core/parallel_test.cpp); every non-pending test passes under the tsan
+  preset; first benchmark baseline in bench/baselines/. Sparse linear algebra is deferred until a
+  profile asks for it (T-022).
+- **M4 (language), in progress alongside:** lexer, syntax tree, expression and statement parsers and
+  the expression formatter are done; next are the expression size limit (T-028), the statement and
+  comment formatter, and `cad fmt`.
+- Next focus: M2, analytic geometry.

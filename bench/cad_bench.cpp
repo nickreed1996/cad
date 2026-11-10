@@ -10,8 +10,7 @@
 // Output: stdout is kBenchCsvHeader, a newline, then one row per benchmark in the fixed order below,
 // each followed by a newline. Nothing else is written to stdout, so it can be redirected straight
 // into the baseline file. The running total of every benchmark's result goes to stderr as
-// "sink <value>", which keeps this program alive in the eyes of the reader: it proves the bodies
-// really ran.
+// "sink <value>": using every result keeps the compiler from dropping the work (see below).
 //
 // Two rules keep the measured numbers about the work being measured:
 //   * inputs are built once, before the benchmark that uses them, never inside a body — otherwise

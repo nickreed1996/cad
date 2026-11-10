@@ -25,3 +25,4 @@ T-024,2026-11-09,S,1,pass,none,2299,First-round pass; every comment claim checke
 T-023,2026-11-09,M,2,pass,docs;none,5943,Code correct in round 1 with an up-front step plan; five false comment statements fixed in round 2
 T-025,2026-11-09,S,1,pass,none,2659,First-round pass; added <cassert> for the ec check and said so in its notes
 T-026,2026-11-09,M,1,pass,none,4363,First-round pass; two trivial slips in notes left as is; review found unbounded recursion on long operator chains (queued)
+T-027,2026-11-09,M,1,pass,none,5112,First-round pass close to the timeout; supervisor reworded one overstated header sentence

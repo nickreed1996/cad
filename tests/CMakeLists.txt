@@ -56,8 +56,11 @@ add_test(NAME policy_sources
 # --- Benchmarks (T-027) ------------------------------------------------------------------------
 # The program is built by the root CMakeLists.txt when bench/cad_bench.cpp exists.
 if(TARGET cad_bench)
+  # The launcher (setarch -R under tsan, see above) is passed as one '|'-separated argument.
+  string(REPLACE ";" "|" cad_bench_launcher "${CAD_TEST_LAUNCHER}")
   add_test(NAME bench_smoke
            COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad_bench>"
+                   "-DLAUNCHER=${cad_bench_launcher}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_bench.cmake")
 else()
   add_test(NAME bench_smoke

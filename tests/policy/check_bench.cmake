@@ -5,13 +5,15 @@
 # numbers in std::to_chars form. Timings themselves are not checked (they vary). Also checks that a
 # bad argument prints the usage line and exits with status 2, and that the sink line is printed.
 #
-# Usage: cmake -DEXE=<path to cad_bench> -P check_bench.cmake
+# Usage: cmake -DEXE=<path to cad_bench> [-DLAUNCHER=<cmd|arg|...>] -P check_bench.cmake
 
 if(NOT EXE)
   message(FATAL_ERROR "EXE not set")
 endif()
+# LAUNCHER: optional command prefix, '|'-separated (setarch -R under ThreadSanitizer).
+string(REPLACE "|" ";" launcher "${LAUNCHER}")
 
-execute_process(COMMAND "${EXE}" --quick
+execute_process(COMMAND ${launcher} "${EXE}" --quick
                 RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
 if(NOT rc EQUAL 0)
   message(FATAL_ERROR "cad_bench --quick exited with ${rc}\nstderr:\n${err}")
@@ -75,7 +77,7 @@ if(NOT err MATCHES "(^|\n)sink [^\n]+")
   message(FATAL_ERROR "no 'sink <value>' line on stderr:\n${err}")
 endif()
 
-execute_process(COMMAND "${EXE}" --bogus
+execute_process(COMMAND ${launcher} "${EXE}" --bogus
                 RESULT_VARIABLE rc2 OUTPUT_VARIABLE out2 ERROR_VARIABLE err2)
 if(NOT rc2 EQUAL 2)
   message(FATAL_ERROR "cad_bench --bogus: expected exit status 2, got ${rc2}")
@@ -86,7 +88,7 @@ endif()
 if(NOT out2 STREQUAL "")
   message(FATAL_ERROR "cad_bench --bogus: expected no stdout, got '${out2}'")
 endif()
-execute_process(COMMAND "${EXE}" --quick extra RESULT_VARIABLE rc3 OUTPUT_QUIET ERROR_QUIET)
+execute_process(COMMAND ${launcher} "${EXE}" --quick extra RESULT_VARIABLE rc3 OUTPUT_QUIET ERROR_QUIET)
 if(NOT rc3 EQUAL 2)
   message(FATAL_ERROR "cad_bench --quick extra: expected exit status 2, got ${rc3}")
 endif()
