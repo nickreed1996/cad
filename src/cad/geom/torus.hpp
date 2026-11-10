@@ -96,8 +96,8 @@ inline Point3 point_at(const Torus& t, double u, double v) noexcept {
 // d/du of point_at, the direction of travel along the parallel circle at (u, v): with rr =
 // R + r * cos v, (x_dir * (-rr * sin u)) + (y_dir * (rr * cos u)); each product is a Vec3 times a
 // double, summed in that order. It is tangent to that circle, lies in a plane parallel to the
-// frame's plane, and its length is rr, so it is r * (R - r) long on the inner equator and
-// r * (R + r) on the outer one.
+// frame's plane, and its length is rr, so it is R - r long on the inner equator and R + r on the
+// outer one.
 inline Vec3 du(const Torus& t, double u, double v) noexcept {
   const double R = t.major;
   const double r = t.minor;
@@ -142,8 +142,8 @@ inline Vec3 normal_at(const Torus& t, double u, double v) noexcept {
 // offset from the tube's centre line measured in the half-plane at angle u, and
 // dist = std::sqrt(d * d + h * h), the distance from q to that line; on the line, where dist is not
 // greater than min_distance, every v is equally close and the result is std::nullopt. Otherwise
-// v = std::atan2(h, d), likewise mapped into [0, 2pi). A coordinate of q that is not a number
-// reaches neither angle test and also gives std::nullopt. min_distance >= 0 is the caller's
+// v = std::atan2(h, d), likewise mapped into [0, 2pi). A coordinate of q that is not a number makes
+// rho NaN, which fails the first test, so it also gives std::nullopt. min_distance >= 0 is the caller's
 // tolerance and is strict.
 inline std::optional<std::array<double, 2>> project(const Torus& t, Point3 q,
                                                     double min_distance) noexcept {
