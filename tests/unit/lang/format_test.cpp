@@ -185,8 +185,8 @@ CAD_TEST(the_grammar_example) {
       "  }\n"
       "}\n";
   CAD_CHECK(fmt(canonical) == canonical);
-  // The original layout, with one-line blocks and the comment, formats to the same text (the
-  // comment is dropped until T-032).
+  // The original layout, with one-line blocks (its comment removed: comments are T-032's and
+  // tested in format_comments_test.cpp), formats to the same text.
   const std::string original =
       "part \"bracket\" {\n"
       "  units mm\n"
@@ -199,7 +199,7 @@ CAD_TEST(the_grammar_example) {
       "    setup top\n"
       "    profile rect(center: (50, 30), size: (40, 12))\n"
       "    depth 8\n"
-      "    corner_radius 3        # >= 6mm endmill radius\n"
+      "    corner_radius 3\n"
       "  }\n"
       "}\n";
   CAD_CHECK(fmt(original) == canonical);
