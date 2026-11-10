@@ -64,8 +64,8 @@ struct Parser {
 // statement = IDENT { argument } [ block ] ;
 // The statement is appended to out.statements before its arguments and block are parsed, which is
 // what makes the ids pre-order. Its arguments are juxtaposed, so each ends where parse_expression
-// stops; the loop ends at `{`, `}`, a separator or the end of input, the four tokens that cannot
-// start an argument. `id` receives the new statement's id.
+// stops; the loop ends at `{`, `}`, a separator or the end of input, the tokens that end an
+// argument list. `id` receives the new statement's id.
 bool Parser::statement(StmtId& id) {
   const Token& keyword = peek();
   if (keyword.kind != TokenKind::Identifier) return fail(keyword, "expected a statement keyword");

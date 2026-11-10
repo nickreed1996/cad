@@ -5,7 +5,7 @@
 // `sep` and `argument`, implemented as recursive descent. The expression rules (everything from
 // `expression` to `call_arg`, which is what an `argument` is) are not repeated here: every argument
 // is parsed by parse_expression of "cad/lang/expr_parser.hpp", which appends its nodes after the
-// nodes already in the one vector the whole file shares, so an argument's StmtId::args entry indexes
+// nodes already in the one vector the whole file shares, so an entry of Statement::args indexes
 // SyntaxTree::exprs for the rest of the file.
 //
 // Statement order: a statement is appended to SyntaxTree::statements when its keyword is read,
@@ -22,7 +22,8 @@
 // Separators: Newline and ";" are the separators (grammar rule `sep`). They are skipped where the
 // grammar has { sep } — before the top-level statement, around statements inside a block — and
 // otherwise they end a statement: a statement's arguments stop at the first `{`, `}`, separator or
-// end of input, and after a statement a separator, `}` or the end of input is required.
+// end of input; after the top-level statement a separator or the end of input is required, and
+// after a statement inside a block a separator or `}`.
 //
 // Error policy (AGENTS.md: expected failures are values, not exceptions): parse_file stops at the
 // first error, returns false and appends exactly one Diagnostic, and nothing throws for bad input.
