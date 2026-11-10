@@ -17,8 +17,9 @@
 //
 // Failure. std::nullopt when the plane misses the sphere (|h| greater than the radius), touches it
 // in a single point (rc is 0), or gives a circle whose radius is not greater than the caller's
-// min_radius, and in every case where an input is NaN: the test is strict and written with ! so a
-// NaN fails it.
+// min_radius. The test is strict and written with ! so a NaN that reaches it fails: one in p.origin,
+// p.normal, s.frame.origin or s.radius, or a NaN min_radius. p.x_dir and p.y_dir are copied into
+// the circle's frame as given, and the sphere's own axes are not read.
 //
 // Reproducibility. No trigonometry is used, std::sqrt is correctly rounded (IEEE 754), and every
 // other expression is evaluated in the order written in the function body, so a given plane and
@@ -48,8 +49,9 @@ namespace cad::geom {
 // length unit of p, s and min_radius is one unit for all three. min_radius >= 0 is the caller's
 // tolerance on the circle's radius and is strict, so a circle of exactly min_radius is rejected.
 // Out: the circle, with the plane's axes as its frame and rc as its radius. Edge cases: a plane that
-// misses the sphere or touches it in one point gives std::nullopt, and so does a NaN in p, s or
-// min_radius. Thread safety: reads only its arguments.
+// misses the sphere or touches it in one point gives std::nullopt, and so does a NaN in p.origin,
+// p.normal, s.frame.origin, s.radius or min_radius (p.x_dir and p.y_dir are copied as given).
+// Thread safety: reads only its arguments.
 inline std::optional<Circle> intersect(const Plane& p, const Sphere& s, double min_radius) noexcept {
   const double h = signed_distance(p, s.frame.origin);
   const double rc = std::sqrt((s.radius - h) * (s.radius + h));
