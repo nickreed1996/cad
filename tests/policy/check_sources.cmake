@@ -59,7 +59,7 @@ file(GLOB_RECURSE src_files LIST_DIRECTORIES false
      "${ROOT}/src/*.hpp" "${ROOT}/src/*.cpp" "${ROOT}/src/*.h" "${ROOT}/src/*.c")
 file(GLOB_RECURSE other_files LIST_DIRECTORIES false
      "${ROOT}/include/*.h" "${ROOT}/tests/*.hpp" "${ROOT}/tests/*.cpp"
-     "${ROOT}/bench/*.hpp" "${ROOT}/bench/*.cpp")
+     "${ROOT}/bench/*.hpp" "${ROOT}/bench/*.cpp" "${ROOT}/app/*.hpp" "${ROOT}/app/*.cpp")
 
 foreach(f IN LISTS src_files other_files)
   file(RELATIVE_PATH rel "${ROOT}" "${f}")

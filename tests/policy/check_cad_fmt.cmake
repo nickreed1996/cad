@@ -1,0 +1,115 @@
+# check_cad_fmt.cmake — acceptance test for T-043 (ctest cli_cad_fmt).
+#
+# Runs the `cad` program on files in a fresh scratch directory and checks exit statuses, stdout,
+# stderr and the files afterwards exactly: usage errors (status 2), --version, formatting files in
+# place, --check (status 1, names on stdout, files untouched), parse and read errors (status 1, one
+# line on stderr, the other files still handled), standard input, "--", and that no temporary file is
+# left behind.
+#
+# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] -P check_cad_fmt.cmake
+
+if(NOT EXE OR NOT WORK)
+  message(FATAL_ERROR "EXE and WORK must be set")
+endif()
+string(REPLACE "|" ";" launcher "${LAUNCHER}")
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+
+set(failures "")
+set(usage "usage: cad fmt [--check] [--] [FILE...]\n")
+set(unformatted "part  { a\n     b 1 }")
+set(formatted "part {\n  a\n  b 1\n}\n")
+
+# run(<name> <expected status> <expected stdout> <expected stderr> [INPUT <file>] ARGS <args...>)
+function(run name want_rc want_out want_err)
+  cmake_parse_arguments(R "" "INPUT" "ARGS" ${ARGN})
+  set(extra "")
+  if(R_INPUT)
+    set(extra INPUT_FILE "${R_INPUT}")
+  endif()
+  execute_process(COMMAND ${launcher} "${EXE}" ${R_ARGS}
+                  WORKING_DIRECTORY "${WORK}" ${extra}
+                  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "${want_rc}")
+    list(APPEND failures "${name}: status ${rc}, want ${want_rc} (stderr: ${err})")
+  endif()
+  if(NOT out STREQUAL "${want_out}")
+    list(APPEND failures "${name}: stdout [${out}], want [${want_out}]")
+  endif()
+  if(NOT err STREQUAL "${want_err}")
+    list(APPEND failures "${name}: stderr [${err}], want [${want_err}]")
+  endif()
+  set(failures "${failures}" PARENT_SCOPE)
+endfunction()
+
+function(expect_file name path want)
+  if(NOT EXISTS "${WORK}/${path}")
+    list(APPEND failures "${name}: ${path} is missing")
+  else()
+    file(READ "${WORK}/${path}" got)
+    if(NOT got STREQUAL "${want}")
+      list(APPEND failures "${name}: ${path} is [${got}], want [${want}]")
+    endif()
+  endif()
+  set(failures "${failures}" PARENT_SCOPE)
+endfunction()
+
+# --- usage --------------------------------------------------------------------------------------
+run(no_command 2 "" "${usage}" ARGS)
+run(unknown_command 2 "" "cad: unknown command 'build'\n${usage}" ARGS build)
+run(unknown_option 2 "" "cad fmt: unknown option '--bogus'\n${usage}" ARGS fmt a.part --bogus)
+execute_process(COMMAND ${launcher} "${EXE}" --version RESULT_VARIABLE rc OUTPUT_VARIABLE out)
+if(NOT rc EQUAL 0 OR NOT out MATCHES "^cad [0-9]+\\.[0-9]+\\.[0-9]+[^\n]*\n$")
+  list(APPEND failures "version: status ${rc}, stdout [${out}]")
+endif()
+
+# --- files --------------------------------------------------------------------------------------
+file(WRITE "${WORK}/a.part" "${unformatted}")
+file(WRITE "${WORK}/b.part" "${formatted}")
+file(WRITE "${WORK}/bad.part" "part {\n")
+
+run(check_finds_a 1 "a.part\n" "" ARGS fmt --check a.part b.part)
+expect_file(check_finds_a a.part "${unformatted}")
+run(check_clean 0 "" "" ARGS fmt b.part --check)
+
+run(format_in_place 0 "" "" ARGS fmt a.part b.part)
+expect_file(format_in_place a.part "${formatted}")
+expect_file(format_in_place b.part "${formatted}")
+run(check_after 0 "" "" ARGS fmt --check a.part)
+
+# A bad file and a missing file are reported; the files after them are still formatted.
+file(WRITE "${WORK}/c.part" "${unformatted}")
+run(errors_continue 1 "" "bad.part:2:1: error: expected '}'\ncad fmt: cannot read 'missing.part'\n"
+    ARGS fmt bad.part missing.part c.part)
+expect_file(errors_continue bad.part "part {\n")
+expect_file(errors_continue c.part "${formatted}")
+
+# After "--" a name starting with '-' is a file.
+file(WRITE "${WORK}/-d.part" "${unformatted}")
+run(double_dash 0 "" "" ARGS fmt -- -d.part)
+expect_file(double_dash -d.part "${formatted}")
+
+# Comments and CRLF go through the formatter unchanged in meaning.
+file(WRITE "${WORK}/e.part" "# head\r\npart { # opens\r\n  a\r\n}\r\n")
+run(comments 0 "" "" ARGS fmt e.part)
+expect_file(comments e.part "# head\npart {  # opens\n  a\n}\n")
+
+# --- standard input -----------------------------------------------------------------------------
+file(WRITE "${WORK}/in_unformatted.txt" "${unformatted}")
+file(WRITE "${WORK}/in_formatted.txt" "${formatted}")
+file(WRITE "${WORK}/in_bad.txt" "part {\n")
+run(stdin_format 0 "${formatted}" "" INPUT "${WORK}/in_unformatted.txt" ARGS fmt)
+run(stdin_check_dirty 1 "<stdin>\n" "" INPUT "${WORK}/in_unformatted.txt" ARGS fmt --check)
+run(stdin_check_clean 0 "" "" INPUT "${WORK}/in_formatted.txt" ARGS fmt --check)
+run(stdin_error 1 "" "<stdin>:2:1: error: expected '}'\n" INPUT "${WORK}/in_bad.txt" ARGS fmt)
+
+# --- no temporary files left --------------------------------------------------------------------
+file(GLOB leftovers "${WORK}/*.fmt-tmp")
+if(leftovers)
+  list(APPEND failures "temporary files left: ${leftovers}")
+endif()
+
+if(failures)
+  list(JOIN failures "\n" text)
+  message(FATAL_ERROR "cli_cad_fmt failed:\n${text}")
+endif()

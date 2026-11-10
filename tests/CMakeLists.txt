@@ -166,3 +166,18 @@ cad_add_test(lang_expr_format SOURCES unit/lang/expr_format_test.cpp
 # --- cli ---------------------------------------------------------------------------------------
 cad_add_test(cli_fmt SOURCES unit/cli/fmt_test.cpp
              REQUIRES src/cad/cli/fmt.hpp src/cad/cli/fmt.cpp)
+
+# The `cad` program (T-043) is built by the root CMakeLists.txt when app/cad.cpp exists.
+if(TARGET cad)
+  string(REPLACE ";" "|" cad_cli_launcher "${CAD_TEST_LAUNCHER}")
+  add_test(NAME cli_cad_fmt
+           COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                   "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_fmt_work"
+                   "-DLAUNCHER=${cad_cli_launcher}"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
+else()
+  add_test(NAME cli_cad_fmt
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_fmt needs app/cad.cpp"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(cli_cad_fmt PROPERTIES LABELS pending)
+endif()

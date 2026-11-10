@@ -106,5 +106,14 @@ if(EXISTS "${PROJECT_SOURCE_DIR}/bench/cad_bench.cpp")
   cad_kernel_warnings(cad_bench)
 endif()
 
+# The `cad` program (T-043): one file, app/cad.cpp, built once it exists. Every decision it makes
+# lives in src/cad/cli/ (unit-tested); ctest cli_cad_fmt runs the program end to end.
+if(EXISTS "${PROJECT_SOURCE_DIR}/app/cad.cpp")
+  add_executable(cad "${PROJECT_SOURCE_DIR}/app/cad.cpp")
+  target_link_libraries(cad PRIVATE cad_kernel)
+  cad_strict_target(cad)
+  cad_kernel_warnings(cad)
+endif()
+
 enable_testing()
 add_subdirectory(tests)
