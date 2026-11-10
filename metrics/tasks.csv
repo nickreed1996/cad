@@ -50,3 +50,4 @@ T-049,2026-11-10,M,1,pass,none,3888,plane-cylinder intersection first round; sup
 T-050,2026-11-10,M,1,pass,none,5217,cone first round with correct code; supervisor corrected five comment claims incl. reproducibility
 T-051,2026-11-10,S,1,pass,none,3982,Box3 first round; supervisor corrected the reason given for padded's empty check
 T-052,2026-11-10,S,1,pass,none,5401,cold run (template reused 0); hit the timeout after finishing code and notes; comments unchanged
+T-048,2026-11-10,M,3,pass,timeout;timeout,16204,rounds 1-2 timed out with no edits; round 3 correct but failed review on a supervisor checker bug ([ in CMake lists); supervisor reworded two sentences

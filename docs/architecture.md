@@ -12,7 +12,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 |---|---|---|---|
 | 0 | `core` | Version, assertions, memory arenas, job system (thread pool, deterministic `parallel_for` / `parallel_reduce`), timing | version, chunking (T-006), FunctionRef (T-009), thread pool (T-010), parallel_for and ordered parallel_reduce (T-013), arena (T-019), hash (T-020), timing (T-024), bench measure (T-025), benchmark program (T-027, bench/) |
 | 1 | `math` | `Vec3`, `Point3`, transforms, intervals, robust (adaptive exact) predicates, small dense and sparse linear algebra, polynomial roots | Vec3/Point3 (T-001), scalar (T-002), Vec2/Point2 (T-003), Mat3 (T-004), EFT (T-005), expansions (T-007), orient2d (T-008), transform (T-011), segment intersection (T-015), intervals (T-014), orient3d (T-016), quadratic roots (T-021), dense solver (T-022), bounding box Box3 (T-051) |
-| 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2; grammar in docs/lang/grammar.md) | lexer (T-012), syntax tree and to_sexpr (T-017), expression parser (T-018), statement parser (T-023), expression formatter (T-026), expression size limit (T-028), statement end positions (T-029), file formatter (T-031), comments in the formatter (T-032; rule 1a refined T-047) |
+| 1 | `lang` | Lexer, parser, canonical formatter and syntax tree for `.part` / `.asm` files (SPEC §2; grammar in docs/lang/grammar.md) | lexer (T-012), syntax tree and to_sexpr (T-017), expression parser (T-018), statement parser (T-023), expression formatter (T-026), expression size limit (T-028), statement end positions (T-029), file formatter (T-031), comments in the formatter (T-032; rule 1a refined T-047), canonical form documented with checked examples (T-048) |
 | 2 | `geom` | Curves (line, circle, ellipse; NURBS later), surfaces (plane, cylinder, cone, sphere, torus; NURBS later): evaluation, derivatives, projection, intersections | plane (T-030), line and line-plane intersection (T-033), circle (T-034), ellipse without projection (T-046), cylinder (T-035), line-cylinder intersection (T-036; closest-approach form T-038, D-008), sphere (T-037), torus (T-045), cone (T-050), line-sphere intersection (T-039), plane-plane intersection (T-040), plane-sphere intersection (T-041), circle-plane intersection (T-044), plane-cylinder intersection (T-049), line-cone intersection (T-052) |
 | 3 | `sketch` | 2D sketch geometry and the constraint solver (SPEC §4.2) | not started |
 | 3 | `topo` | B-rep: bodies, shells, faces, loops, edges, vertices, by handle; validity checks; Euler operators; history records (D-003) | not started |
@@ -58,12 +58,13 @@ See SPEC §13.
   and 8 threads (tests/unit/core/parallel_test.cpp); every non-pending test passes under the tsan
   preset; first benchmark baseline in bench/baselines/. Sparse linear algebra is deferred until a
   profile asks for it (T-022).
-- **M4 (language), in progress alongside:** lexer, syntax tree, expression and statement parsers,
+- **M4 (language): exit criteria met 2026-11-10.** lexer, syntax tree, expression and statement parsers,
   the file formatter with comments, and `cad fmt` (app/cad.cpp) are done. Fuzzing (ctest lang_fuzz,
   2026-11-10): 50,000 random, mutated and generated inputs plus nesting to depth 100,000 under
   ASan/UBSan, no crash, every parsed input round-trips; statement and expression nesting are limited
-  with a diagnostic. Left: the canonical form in docs/lang/grammar.md with checked examples (T-048);
-  parameters and units belong to `model`.
+  with a diagnostic. The canonical form is documented in docs/lang/grammar.md (T-048), and every
+  example there is checked by ctest docs_grammar_examples (```part blocks pass `cad fmt --check`).
+  Parameters and units belong to `model`.
 - **M3 (topology and naming), started 2026-11-10:** the B-rep layout and handle rules are decided in
   D-009; validity checks and Euler operators are specified in
   docs/algorithms/brep-validity-and-euler.md. Tasks follow that note: handles, the Body records,

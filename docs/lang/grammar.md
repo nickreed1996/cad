@@ -82,7 +82,8 @@ Thread designations are strings (`"M5x0.8"`), because `M5x0.8` is not an identif
 
 ## Canonical form (what `cad fmt` writes)
 Canonical means one layout and one spelling per meaning: two files that mean the same thing format to
-the same text, so a version-control diff shows only real changes. The rules below are the ones in
+the same text, apart from their comments and the author's blank-line grouping, which are kept, so a
+version-control diff shows only real changes. The rules below are the ones in
 `src/cad/lang/format.hpp` (statements) and `src/cad/lang/expr_format.hpp` (expressions). In the
 examples, a `part-source` block is what an author may write and the `part` block after it is what
 `cad fmt` writes.
@@ -252,5 +253,6 @@ Formatting a file that already parses gives text that parses to the same tree, a
 again gives the same text — `cad fmt` is idempotent. No comment is dropped and none moves relative to
 the others. The output never contains `;`, a trailing space, or a blank line at the start or end of a
 block, and it ends in exactly one newline, which is why `cad fmt --check` can compare text directly.
-The result depends only on the parse tree, so it is identical in every build and on every thread count.
+The result depends only on the parsed file — its tree, its comments and the source lines they and
+the statements start and end on — so it is identical in every build.
 
