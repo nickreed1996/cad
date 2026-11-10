@@ -22,10 +22,11 @@
 // centre itself, where every point of the sphere is equally close. signed_distance takes no
 // tolerance and never fails.
 //
-// Reproducibility. std::sin, std::cos, std::sqrt and std::atan2 come from the platform's C library
-// and may differ in the last bit between C libraries, so results that depend on them agree across
-// platforms within a tolerance, not bit for bit (docs/decisions/D-004). Everything else follows the
-// fixed order written in the comment above each function.
+// Reproducibility. std::sin, std::cos and std::atan2 come from the platform's C library and may
+// differ in the last bit between C libraries, so results that depend on them agree across platforms
+// within a tolerance, not bit for bit (docs/decisions/D-004). std::sqrt is correctly rounded
+// everywhere (IEEE 754), so signed_distance is bit-identical in every build. Everything else follows
+// the fixed order written in the comment above each function.
 #pragma once
 
 #include <array>

@@ -34,3 +34,4 @@ T-031,2026-11-10,M,1,pass,none,3991,First-round pass with a step plan; juxtaposi
 T-034,2026-11-10,S,1,pass,none,3740,First-round pass; first trig-based geometry; angle range and axis case exact
 T-035,2026-11-10,S,1,pass,none,3446,cylinder first round with accurate comments
 T-036,2026-11-10,S,1,pass,none,3090,line-cylinder intersection first round; supervisor corrected one NaN claim
+T-037,2026-11-10,S,1,pass,none,3634,sphere first round; supervisor corrected one sqrt reproducibility claim
