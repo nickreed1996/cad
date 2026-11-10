@@ -141,6 +141,8 @@ cad_add_test(geom_plane_sphere SOURCES unit/geom/plane_sphere_test.cpp
              REQUIRES src/cad/geom/plane_sphere.hpp)
 cad_add_test(geom_circle_plane SOURCES unit/geom/circle_plane_test.cpp
              REQUIRES src/cad/geom/circle_plane.hpp)
+cad_add_test(geom_torus SOURCES unit/geom/torus_test.cpp
+             REQUIRES src/cad/geom/torus.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
