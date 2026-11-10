@@ -58,7 +58,10 @@ See SPEC §13.
   and 8 threads (tests/unit/core/parallel_test.cpp); every non-pending test passes under the tsan
   preset; first benchmark baseline in bench/baselines/. Sparse linear algebra is deferred until a
   profile asks for it (T-022).
-- **M4 (language), in progress alongside:** lexer, syntax tree, expression and statement parsers and
-  the expression and statement formatters are done; next are the
-  comment formatter, and `cad fmt`.
+- **M4 (language), in progress alongside:** lexer, syntax tree, expression and statement parsers,
+  the file formatter with comments, and `cad fmt` (app/cad.cpp) are done. Fuzzing (ctest lang_fuzz,
+  2026-11-10): 50,000 random, mutated and generated inputs plus nesting to depth 100,000 under
+  ASan/UBSan, no crash, every parsed input round-trips; statement and expression nesting are limited
+  with a diagnostic. Left: the canonical form in docs/lang/grammar.md with checked examples (T-048);
+  parameters and units belong to `model`.
 - Next focus: M2, analytic geometry.

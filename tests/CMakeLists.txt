@@ -168,6 +168,9 @@ cad_add_test(lang_format SOURCES unit/lang/format_test.cpp
 # T-032 changes format.cpp only: the test waits on the task's notes file.
 cad_add_test(lang_format_comments SOURCES unit/lang/format_comments_test.cpp
              REQUIRES agent-notes/T-032.md src/cad/lang/format.cpp)
+# Fuzzing of tokenize / parse_file / format_file (M4: "parser fuzzing finds no crashes"). Written
+# by the supervisor against existing code; it found no crash, and documents the nesting limits.
+cad_add_test(lang_fuzz SOURCES unit/lang/fuzz_test.cpp)
 # T-047 changes format.cpp only: the test waits on the task's notes file.
 cad_add_test(lang_format_comment_rule_a SOURCES unit/lang/format_comment_rule_a_test.cpp
              REQUIRES agent-notes/T-047.md src/cad/lang/format.cpp)
