@@ -27,3 +27,4 @@ T-025,2026-11-09,S,1,pass,none,2659,First-round pass; added <cassert> for the ec
 T-026,2026-11-09,M,1,pass,none,4363,First-round pass; two trivial slips in notes left as is; review found unbounded recursion on long operator chains (queued)
 T-027,2026-11-09,M,1,pass,none,5112,First-round pass close to the timeout; supervisor reworded one overstated header sentence
 T-028,2026-11-10,S,1,pass,none,5213,First-round pass; bug fix from T-026 review (stack overflow on long chains); one checked add() for every node kind
+T-030,2026-11-10,S,1,pass,none,2971,First-round pass; first geom surface; formulas and order exact
