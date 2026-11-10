@@ -16,6 +16,13 @@
 // wherever the parser looks at the next token, so a long argument list can wrap. With none open they
 // are not skipped and end the expression like any other token: `x\n+1` parses `x`.
 //
+// Size: one call appends at most 4096 nodes; contents the caller already put in the vector do not
+// count. Appending one more is the error "expression too long", reported at the token the parser is
+// looking at, and nothing is appended. An operator chain or a member chain is parsed in a loop and
+// needs no brackets, so the limit on open brackets does not bound it, and such a chain builds a tree
+// as deep as it is long; bounding the tree is what keeps every recursive consumer of it (to_sexpr,
+// format_expr, the evaluator) within its stack.
+//
 // Nodes: appended to the caller's vector in post-order — every node after all of its children, so
 // the root is the last node appended and every child id is smaller than its parent's. Contents the
 // caller already put in the vector are never removed or changed. Positions: Number, String and Name

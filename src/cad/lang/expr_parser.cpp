@@ -17,14 +17,21 @@ namespace {
 // which bounds the recursion: every nested expression is behind one of them.
 constexpr int kMaxOpen = 64;
 
+// How many nodes one parse_expression call may append. Operator and member chains are parsed in
+// loops and need no brackets, so kMaxOpen does not bound them, and they build trees as deep as they
+// are long; bounding the tree is what keeps every recursive consumer of it within its stack.
+constexpr std::size_t kMaxExprNodes = 4096;
+
 // The state of one parse: the token stream, where it is read, the vector nodes are appended to, the
-// vector the one diagnostic is appended to, and how many '(' and '[' are open.
+// vector the one diagnostic is appended to, how many '(' and '[' are open, and the node count when
+// the parse began (nodes already in the vector do not count towards kMaxExprNodes).
 struct Parser {
   std::span<const Token> tokens;
   std::size_t& pos;
   std::vector<Expr>& nodes;
   std::vector<Diagnostic>& diagnostics;
   int open = 0;
+  std::size_t first = 0;
 
   // The token to look at next. While a '(' or '[' is open, Newline and Comment tokens are consumed
   // here, so inside brackets they never end an expression and pos is left on the token returned.
@@ -42,14 +49,16 @@ struct Parser {
     return std::nullopt;
   }
 
-  // Appends a node and returns its id.
-  ExprId add(Expr node) {
+  // Appends a node and returns its id. Fails if the parse has already appended kMaxExprNodes, so
+  // no tree built here is deeper than that; nothing is appended on that path.
+  std::optional<ExprId> add(Expr node) {
+    if (nodes.size() - first >= kMaxExprNodes) return fail(peek(), "expression too long");
     nodes.push_back(std::move(node));
     return static_cast<ExprId>(nodes.size() - 1);
   }
 
   // The node for a Name token.
-  ExprId name_node(const Token& token) {
+  std::optional<ExprId> name_node(const Token& token) {
     Expr node;
     node.kind = ExprKind::Name;
     node.line = token.line;
@@ -59,7 +68,7 @@ struct Parser {
   }
 
   // The node for `base` . name, placed at the base's position.
-  ExprId member_node(ExprId base, const Token& name) {
+  std::optional<ExprId> member_node(ExprId base, const Token& name) {
     Expr node;
     node.kind = ExprKind::Member;
     node.line = nodes[base].line;
@@ -70,7 +79,7 @@ struct Parser {
   }
 
   // The node for `base` [ index ], placed at the base's position.
-  ExprId index_node(ExprId base, ExprId index) {
+  std::optional<ExprId> index_node(ExprId base, ExprId index) {
     Expr node;
     node.kind = ExprKind::Index;
     node.line = nodes[base].line;
@@ -90,7 +99,9 @@ struct Parser {
         const Token& name = peek();
         if (name.kind != TokenKind::Identifier) return fail(name, "expected a name after '.'");
         ++pos;
-        base = member_node(base, name);
+        const std::optional<ExprId> member = member_node(base, name);
+        if (!member) return std::nullopt;
+        base = *member;
         continue;
       }
       if (token.kind == TokenKind::LBracket) {
@@ -103,7 +114,9 @@ struct Parser {
         if (close.kind != TokenKind::RBracket) return fail(close, "expected ']'");
         ++pos;
         --open;
-        base = index_node(base, *index);
+        const std::optional<ExprId> indexed = index_node(base, *index);
+        if (!indexed) return std::nullopt;
+        base = *indexed;
         continue;
       }
       return base;
@@ -228,8 +241,9 @@ struct Parser {
     }
     if (token.kind == TokenKind::Identifier) {
       ++pos;
-      const ExprId name = name_node(token);
-      const std::optional<ExprId> base = path_tail(name);
+      const std::optional<ExprId> name = name_node(token);
+      if (!name) return std::nullopt;
+      const std::optional<ExprId> base = path_tail(*name);
       if (!base) return std::nullopt;
       if (peek().kind == TokenKind::LParen) return call_args(*base);
       return base;
@@ -259,7 +273,7 @@ struct Parser {
   }
 
   // The node for `lhs` op rhs, placed at the left operand's position.
-  ExprId binary(char op, ExprId lhs, ExprId rhs) {
+  std::optional<ExprId> binary(char op, ExprId lhs, ExprId rhs) {
     Expr node;
     node.kind = ExprKind::Binary;
     node.line = nodes[lhs].line;
@@ -280,7 +294,9 @@ struct Parser {
       ++pos;
       const std::optional<ExprId> rhs = unary();
       if (!rhs) return std::nullopt;
-      lhs = binary(op, *lhs, *rhs);
+      const std::optional<ExprId> node = binary(op, *lhs, *rhs);
+      if (!node) return std::nullopt;
+      lhs = *node;
     }
   }
 
@@ -296,7 +312,9 @@ struct Parser {
       ++pos;
       const std::optional<ExprId> rhs = term();
       if (!rhs) return std::nullopt;
-      lhs = binary(op, *lhs, *rhs);
+      const std::optional<ExprId> node = binary(op, *lhs, *rhs);
+      if (!node) return std::nullopt;
+      lhs = *node;
     }
   }
 };
@@ -307,7 +325,7 @@ struct Parser {
 std::optional<ExprId> parse_expression(std::span<const Token> tokens, std::size_t& pos,
                                        std::vector<Expr>& nodes,
                                        std::vector<Diagnostic>& diagnostics) {
-  Parser parser{tokens, pos, nodes, diagnostics};
+  Parser parser{tokens, pos, nodes, diagnostics, 0, nodes.size()};
   return parser.expression();
 }
 
