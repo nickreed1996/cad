@@ -158,6 +158,8 @@ cad_add_test(geom_bounds SOURCES unit/geom/bounds_test.cpp
              REQUIRES src/cad/geom/bounds.hpp)
 cad_add_test(topo_handle SOURCES unit/topo/handle_test.cpp
              REQUIRES src/cad/topo/handle.hpp)
+cad_add_test(topo_body SOURCES unit/topo/body_test.cpp
+             REQUIRES src/cad/topo/body.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
