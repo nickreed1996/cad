@@ -190,3 +190,20 @@ else()
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
   set_tests_properties(cli_cad_fmt PROPERTIES LABELS pending)
 endif()
+
+# --- Documentation examples (T-048) ------------------------------------------------------------
+# Every ```part block in docs/lang/grammar.md must already be canonical and every ```part-source
+# block must parse, checked with the built `cad` (M4: "cad fmt round-trips every example").
+if(TARGET cad AND EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-048.md")
+  add_test(NAME docs_grammar_examples
+           COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                   "-DDOC=${PROJECT_SOURCE_DIR}/docs/lang/grammar.md"
+                   "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/docs_grammar_examples_work"
+                   "-DLAUNCHER=${cad_cli_launcher}"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_grammar_examples.cmake")
+else()
+  add_test(NAME docs_grammar_examples
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: docs_grammar_examples needs the cad program and agent-notes/T-048.md"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(docs_grammar_examples PROPERTIES LABELS pending)
+endif()
