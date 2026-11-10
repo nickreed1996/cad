@@ -118,6 +118,10 @@ cad_add_test(math_roots SOURCES unit/math/roots_test.cpp
 cad_add_test(math_dense SOURCES unit/math/dense_test.cpp
              REQUIRES src/cad/math/dense.hpp)
 
+# --- geom --------------------------------------------------------------------------------------
+cad_add_test(geom_plane SOURCES unit/geom/plane_test.cpp
+             REQUIRES src/cad/geom/plane.hpp)
+
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
              REQUIRES src/cad/lang/ast.hpp src/cad/lang/ast.cpp)
