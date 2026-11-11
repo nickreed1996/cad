@@ -101,7 +101,9 @@ CAD_TEST(owner_field_disagrees) {
   {
     t::Body b = topo_test::tetrahedron(kTol);
     t::at(b, t::LoopId{2}).face = t::FaceId{1};  // listed by face 2
-    CAD_CHECK(only(b, {{O, LO, 2}}));
+    std::vector<Defect> d;  // directly: T7 (later) also finds face 2 joined to nothing
+    t::check_owners(b, d);
+    CAD_CHECK(same(d, {{O, LO, 2}}));
   }
   {
     t::Body b = two_shells();
