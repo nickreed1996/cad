@@ -333,7 +333,8 @@ inline std::optional<SemvResult> semv(Body& b, EdgeId e, cad::math::Point3 p) {
 
   at(b, e).v1 = vertex;
 
-  // n1 next to c1. Its neighbour is still the one read above — nothing written so far has touched it.
+  // n1 next to c1. Only the new records and e.v1 have been written so far, so c1's links are the
+  // ones it had before semv.
   if (!co1.reversed) {
     const CoedgeId nx = at(b, c1).next;
     at(b, n1).prev = c1;
