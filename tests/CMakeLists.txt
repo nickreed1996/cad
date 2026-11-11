@@ -260,3 +260,6 @@ else()
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
   set_tests_properties(docs_grammar_examples PROPERTIES LABELS pending)
 endif()
+
+cad_add_test(ops_prism_topology SOURCES unit/ops/prism_topology_test.cpp
+             REQUIRES src/cad/ops/prism.hpp)
