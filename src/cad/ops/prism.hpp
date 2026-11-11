@@ -46,13 +46,14 @@
 // Why the error order is fixed. too_few_points, bad_tolerance, not_finite, degenerate_base,
 // not_planar, flat, clockwise, in that order and once each. An input can break several rules at once,
 // and a caller or a test that only gets one reason must always get the same one. The size and
-// tolerance checks come first because everything after them divides by tol and indexes base[0], and
-// the finiteness check before the rest because those comparisons would say nothing about a NaN.
+// tolerance checks come first because everything after them indexes base[0] and compares against tol,
+// and the finiteness check before the rest because a later check fed a NaN or an infinity would
+// report a geometric reason (degenerate, not planar) for what is really bad input.
 //
 // Why each check is strict or inclusive where it is. Every tolerance test is written with ! around
 // the comparison it wants to pass, so a NaN fails it rather than passing by being unordered.
-//   - bad_tolerance: !(isfinite(tol) && tol > 0.0). tol is a divisor and a bound, so NaN, an infinite
-//     tol and tol <= 0 are all refused; the smallest positive denormal is accepted.
+//   - bad_tolerance: !(isfinite(tol) && tol > 0.0). tol bounds every later comparison, so NaN, an
+//     infinite tol and tol <= 0 are all refused; the smallest positive denormal is accepted.
 //   - degenerate_base (edges): an edge of exactly tol is refused (strict) because a vertex pair that
 //     close is not distinguishable from one vertex at this tolerance.
 //   - degenerate_base (area): normalized is inclusive, so |N| of exactly tol * tol is refused too.
@@ -62,9 +63,9 @@
 //     an edge of exactly tol.
 //
 // The fan normal, and why it is summed from P0 in that order. N = sum over k = 1 .. n-2 of
-// cross(Pk - P0, P(k+1) - P0), accumulated in that order: the triangles of the fan all share P0, so
-// one vertex repeated in the fan adds nothing, and a fixed order and fixed operands give the same bits
-// in every build (D-004). |N| is twice the base's area, so comparing it with tol * tol compares twice
+// cross(Pk - P0, P(k+1) - P0), accumulated in that order: summing differences from one point keeps
+// the operands small when the base sits far from the origin (a sum of cross(Pk, P(k+1)) would cancel
+// large terms), and a fixed order and fixed operands give the same bits in every build (D-004). |N| is twice the base's area, so comparing it with tol * tol compares twice
 // the area with the square of the tolerance: what is left is a sliver too thin to put a normal on, or
 // a row of points that is not a face at all.
 //
@@ -214,7 +215,7 @@ inline PrismBuild make_prism(const std::vector<cad::math::Point3>& base, cad::ma
   const auto fail = [](PrismError e) { return PrismBuild{e, cad::topo::Body{}}; };
   const std::size_t n = base.size();
 
-  // 1 and 2. Size and tolerance first: the checks below divide by tol and index base[0].
+  // 1 and 2. Size and tolerance first: the checks below index base[0] and compare against tol.
   if (n < 3)
     return fail(PrismError::too_few_points);
   if (!(std::isfinite(tol) && tol > 0.0))
