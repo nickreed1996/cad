@@ -24,8 +24,8 @@ work for it.
 - At most 4 runs at once, each with a different task ID; set AGENTS to the number running at once.
 - Slot locks are per project (~/src/.tasks/<project>/slots). Do not run agents for this project and
   battle-bots-poker at the same time: they would collide on model slots.
-- Prefix template: after a change to QWEN.md, Qwen Code or its settings, the model, or the llama.cpp
-  build, run tools/local-agent/prefix_template.py build and commit
+- Prefix template: after a change to QWEN.md or AGENTS.md (both are loaded into the agent's system
+  message), Qwen Code or its settings, the model, or the llama.cpp build, run tools/local-agent/prefix_template.py build and commit
   tools/local-agent/prefix-template.json. A run that prints "template reused 0" ran cold; don't
   compare its time with template runs.
 - Do not change llama-server settings without telling Nick.
