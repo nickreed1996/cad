@@ -1,7 +1,8 @@
 // euler_inverse.hpp — the inverse Euler operators: each one undoes a single operator of
 // cad/topo/euler.hpp, for an operation that tries a construction step and backs out of it, and for
 // the history/undo machinery later. The full list of inverses is in
-// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev is the first of them.
+// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev and kef are the first
+// two of them.
 //
 // kev (kill edge and vertex) removes the spur edge mev added and the vertex at its free end. Count
 // change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0, so the count identity is unchanged and a body that
@@ -25,17 +26,54 @@
 // isolated-vertex loop again: `first` invalid and `vertex` = kept, which is what it held before mev
 // gave it the two coedges.
 //
+// kef (kill edge and face) removes an edge that separates two faces plus the face on its partner
+// coedge's side, merging that face's loop into the loop on the other side. Count change: ΔE −1,
+// ΔF −1, ΔL −1; ΔV, ΔS and ΔG are 0, so a body that was topologically valid is valid again once kef
+// returns.
+//
+// Why the face that dies is p's. For an edge mef made, e.coedge is mef's n1, which mef leaves in the
+// old loop, so p is n2, the coedge of the new loop of the new face: p's face dies, c's lives.
+//
+// Why fc != fp is required. An edge with the same face on both sides is a spur or a bridge, which kev
+// or kemr removes, and merging a loop into itself is not a face merge.
+//
+// Why fp must have exactly one loop. Its other loops would have to move to fc; that is not needed
+// yet.
+//
+// The merged ring. It reads cp, pn, ..., pp, cn, ..., cp: c's ring with c dropped and p's ring with p
+// dropped, joined at both ends. When c is alone in its ring its side contributes nothing, and the
+// same for p alone; then only the other ring loses its one coedge.
+//
+// Why p's ring is relabelled before the relink. The walk has to stop at p, and after the relink the
+// merged ring no longer ends there.
+//
+// The loop's `first`. It names a coedge of the loop, and c is now dead, so where it names c it moves
+// to cn — the coedge that followed c, alive and in this loop — or to pn when c is alone, the coedge
+// after p that c's ring just joined. When the two rings are c and p alone the merged loop holds no
+// live coedge, so it becomes an isolated-vertex loop again: `first` invalid and `vertex` the vertex c
+// starts at, which is what it held before mef gave it the two coedges. Where `first` names any other
+// coedge it stays.
+//
+// After mef, kef does not put the old loop's `first` back where it was before mef: mef does not
+// record that value, so it ends up on the successor of the killed coedge, still a coedge of the same
+// ring.
+//
+// The face list. fp leaves its shell's list of faces along the same `next` chain that built it,
+// whether or not fp was the head of that list.
+//
 // Append-only (docs/decisions/D-009). A killed record keeps its slot and every field but `alive`, and
 // slots are never reused. kev sets alive = false on the edge, its two coedges and the tip, and changes
-// no other field of those four.
+// no other field of those four. kef sets alive = false on the edge, its two coedges, the killed face
+// and the killed loop, and changes no other field of those five.
 //
-// kev appends nothing, so no record moves and nothing is allocated: there is no reallocation hazard,
-// and every record is read and written through `at`. Complexity O(1).
+// Neither operator appends anything, so no record moves and nothing is allocated: there is no
+// reallocation hazard, and every record is read and written through `at`. Complexity: kev O(1), kef
+// O(length of p's ring + length of the shell's face list).
 //
-// Thread safety: kev writes b. No other access to b may overlap the call.
+// Thread safety: both operators write b. No other access to b may overlap the call.
 //
-// Precondition: b has no topological defect (check_topology is empty), so the coedges of the edge and
-// the loop and vertices they name are all in range.
+// Precondition: b has no topological defect (check_topology is empty), so the edges, coedges, loops,
+// faces, shells and vertices they name are all in range.
 //
 // Only <optional> and cad/topo/body.hpp.
 #pragma once
@@ -109,6 +147,115 @@ inline std::optional<KevResult> kev(Body& b, EdgeId e) {
   at(b, p).alive = false;
   at(b, tip).alive = false;
   return KevResult{tip, kept, loop};
+}
+
+// The entities kef touched.
+struct KefResult {
+  FaceId face;       // the face killed: the one p's loop belongs to
+  FaceId kept;       // the face c's loop belongs to, still alive
+  LoopId loop;       // the loop killed (p's loop)
+  LoopId kept_loop;  // c's loop, which now holds the merged ring
+};
+
+// Kill edge e and the face on its partner coedge's side, merging the two loops: the inverse of mef.
+// Count change: ΔE −1, ΔF −1, ΔL −1; ΔV, ΔS and ΔG are 0.
+// With c = at(b, e).coedge, p = at(b, c).partner, lc = at(b, c).loop, lp = at(b, p).loop,
+// fc = at(b, lc).face, fp = at(b, lp).face.
+// Preconditions, checked in this order; if one fails, return std::nullopt and change nothing:
+//   1. in_range(b, e) and at(b, e).alive;
+//   2. fc != fp (an edge with one face on both sides is a bridge or a spur: kemr or kev, not kef);
+//   3. fp has exactly one loop: at(b, fp).first_loop == lp and at(b, lp).next is invalid.
+// Read before any change: cp = at(b, c).prev, cn = at(b, c).next, pp = at(b, p).prev,
+// pn = at(b, p).next.
+// Steps:
+//   1. Walk p's ring from pn along next until reaching p (p itself excluded), setting each coedge's
+//      loop to lc. (Before any relinking; nothing when p is alone, pn == p.)
+//   2. Relink, by case:
+//      - c alone and p alone (cn == c and pn == p): at(b, lc).first = CoedgeId{} and
+//        at(b, lc).vertex = start(b, c) (an isolated-vertex loop again).
+//      - p alone only: at(b, cp).next = cn; at(b, cn).prev = cp; if at(b, lc).first == c, it
+//        becomes cn.
+//      - c alone only: at(b, pp).next = pn; at(b, pn).prev = pp; at(b, lc).first = pn.
+//      - neither alone: at(b, cp).next = pn; at(b, pn).prev = cp; at(b, pp).next = cn;
+//        at(b, cn).prev = pp; if at(b, lc).first == c, it becomes cn.
+//   3. Take fp out of its shell's face list: s = at(b, fp).shell; if at(b, s).first_face == fp,
+//      at(b, s).first_face = at(b, fp).next; otherwise walk from at(b, s).first_face along next to
+//      the face f with at(b, f).next == fp and set at(b, f).next = at(b, fp).next.
+//   4. Set alive = false on e, c, p, fp and lp. No other field of those five changes (D-009).
+//   Nothing is appended. Return KefResult{fp, fc, lp, lc}.
+// After mef(b, loop, a, z) returns r, kef(b, r.edge) kills r.face and r.loop and restores every
+// field mef changed except the old loop's `first`: mef set it to n1, and kef moves it to n1's
+// successor (zn, or an when a == z), a coedge of the same ring; where it was before mef is not
+// recorded anywhere. For mef on an isolated-vertex loop the body is restored exactly.
+// Precondition: b has no topological defect (check_topology is empty).
+inline std::optional<KefResult> kef(Body& b, EdgeId e) {
+  if (!in_range(b, e) || !at(b, e).alive)
+    return std::nullopt;
+  const CoedgeId c = at(b, e).coedge;
+  const CoedgeId p = at(b, c).partner;
+  const LoopId lc = at(b, c).loop;
+  const LoopId lp = at(b, p).loop;
+  const FaceId fc = at(b, lc).face;
+  const FaceId fp = at(b, lp).face;
+  if (fc == fp)
+    return std::nullopt;
+  if (at(b, fp).first_loop != lp || at(b, lp).next.valid())
+    return std::nullopt;
+
+  const CoedgeId cp = at(b, c).prev;
+  const CoedgeId cn = at(b, c).next;
+  const CoedgeId pp = at(b, p).prev;
+  const CoedgeId pn = at(b, p).next;
+  const VertexId kept = start(b, c);
+
+  // p's ring moves to lc while the ring still ends at p.
+  for (CoedgeId x = pn; x != p; x = at(b, x).next)
+    at(b, x).loop = lc;
+
+  // The merged ring reads cp, pn, ..., pp, cn, ..., cp; a coedge alone in its ring contributes
+  // nothing to it.
+  const bool c_alone = (cn == c);
+  const bool p_alone = (pn == p);
+  if (c_alone && p_alone) {
+    at(b, lc).first = CoedgeId{};
+    at(b, lc).vertex = kept;
+  } else if (p_alone) {
+    at(b, cp).next = cn;
+    at(b, cn).prev = cp;
+    if (at(b, lc).first == c)
+      at(b, lc).first = cn;
+  } else if (c_alone) {
+    at(b, pp).next = pn;
+    at(b, pn).prev = pp;
+    at(b, lc).first = pn;
+  } else {
+    at(b, cp).next = pn;
+    at(b, pn).prev = cp;
+    at(b, pp).next = cn;
+    at(b, cn).prev = pp;
+    if (at(b, lc).first == c)
+      at(b, lc).first = cn;
+  }
+
+  // fp leaves the face list of its shell.
+  const ShellId s = at(b, fp).shell;
+  if (at(b, s).first_face == fp) {
+    at(b, s).first_face = at(b, fp).next;
+  } else {
+    for (FaceId f = at(b, s).first_face; f.valid(); f = at(b, f).next) {
+      if (at(b, f).next != fp)
+        continue;
+      at(b, f).next = at(b, fp).next;
+      break;
+    }
+  }
+
+  at(b, e).alive = false;
+  at(b, c).alive = false;
+  at(b, p).alive = false;
+  at(b, fp).alive = false;
+  at(b, lp).alive = false;
+  return KefResult{fp, fc, lp, lc};
 }
 
 }  // namespace cad::topo
