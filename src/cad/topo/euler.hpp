@@ -1,5 +1,5 @@
-// euler.hpp — the first five Euler operators, mvfs, mev, mef, semv and kemr: how a body is built one
-// step at a time (M3).
+// euler.hpp — the first six Euler operators, mvfs, mev, mef, semv, kemr and kfmrh: how a body is
+// built one step at a time (M3).
 //
 // What an Euler operator is. Each one edits a body under construction and states its count change
 // (ΔV, ΔE, ΔF, ΔL, ΔS, ΔG). The changes keep V − E + 2F − L − 2S + 2G at the value it already had, so
@@ -8,7 +8,7 @@
 // (cad/topo/validate.hpp) passing after each step. The full table, the later operators and the
 // inverses are in docs/algorithms/brep-validity-and-euler.md, section "Euler operators".
 //
-// The four here:
+// The six here:
 //   mvfs(p)              ΔV +1, ΔF +1, ΔL +1, ΔS +1: a lump, a shell, a face and an isolated-vertex
 //                                              loop at a new vertex at p — the start of every body
 //   mev(loop, after, p)  ΔV +1, ΔE +1: a new vertex at p and a spur edge to it from an existing
@@ -21,11 +21,16 @@
 //   kemr(c)              ΔE −1, ΔL +1: kill the edge of coedge c, whose two coedges lie in the same
 //                                              loop, splitting that loop into two loops of the same
 //                                              face
+//   kfmrh(keep, kill)    ΔF −1, ΔG +1: kill the face `kill`, which has exactly one loop and lies in
+//                                              `keep`'s shell, and make that loop the last loop of
+//                                              `keep`, a hole
 // With mvfs, mev and mef a polyhedron without holes can be built entirely: a triangle is mvfs, mev,
 // mev, mef, and a tetrahedron adds one mev and two mef. semv adds the vertex a later edge starts or
 // ends on — where a circle's seam meets another face, or where a slot's end meets a face edge. kemr
 // gives a face a second loop — a hole, as in the cylinder of the note's worked example — and removes
-// a spur.
+// a spur. kfmrh gives the body a through hole: a prism swept down from a square in the top face ends
+// on the bottom face, and kfmrh merges the prism's end face into the bottom as a hole loop, raising
+// the shell's genus by one.
 //
 // Topology only. A new edge gets no curve (CurveKind::none with t0 = t1 = 0.0) and the face mvfs
 // makes no surface (SurfaceKind::none); the mef face copies the surface reference and sense of the
@@ -34,20 +39,23 @@
 //
 // Append-only (docs/decisions/D-009). Each operator appends its new records, so creation order is
 // entity order and each new record's handle is its array's size before the append; then it links
-// them. Nothing here reuses a slot. `kemr` is the one operator that kills records: the edge and its
-// two coedges keep their slots and every other field, with only `alive` set false.
+// them. Nothing here reuses a slot. `kemr` and `kfmrh` are the two operators that kill records: in
+// `kemr` the edge and its two coedges keep their slots and every other field, with only `alive` set
+// false; `kfmrh` appends nothing at all and kills one face the same way, keeping its fields.
 //
-// Failure. `mev`, `mef`, `semv` and `kemr` check their preconditions first: if one fails it returns
-// std::nullopt and the body is exactly as it was, with nothing appended and no link changed. `mvfs`
-// always succeeds.
+// Failure. `mev`, `mef`, `semv`, `kemr` and `kfmrh` check their preconditions first: if one fails it
+// returns std::nullopt and the body is exactly as it was, with nothing appended and no link changed.
+// `mvfs` always succeeds.
 //
 // The reallocation hazard. `add` appends to a std::vector, so a reference handed back by `at` before
-// an `add` of the same entity kind dangles once that add reallocates. All five copy the fields they
-// need into locals before appending and call `at` again afterwards: `mev` reads the coedge it
-// relinks first, `mef` reads the old face before appending the new one and the old loop before
-// appending the new one, `semv` reads the edge and both of its coedges before appending anything and
-// reads every link it relinks through `at` afterwards, `kemr` reads both coedges, their loop's face
-// and next and both ends before appending the new loop. None is noexcept: a vector may allocate.
+// an `add` of the same entity kind dangles once that add reallocates. The five that append copy the
+// fields they need into locals before appending and call `at` again afterwards: `mev` reads the
+// coedge it relinks first, `mef` reads the old face before appending the new one and the old loop
+// before appending the new one, `semv` reads the edge and both of its coedges before appending
+// anything and reads every link it relinks through `at` afterwards, `kemr` reads both coedges, their
+// loop's face and next and both ends before appending the new loop. `kfmrh` has no such hazard: it
+// appends nothing, so no record moves, and it reads and writes every record through `at`. None is
+// noexcept: a vector may allocate.
 //
 // Only <optional>, cad/math/point3.hpp and cad/topo/body.hpp.
 #pragma once
@@ -456,6 +464,76 @@ inline std::optional<KemrResult> kemr(Body& b, CoedgeId c) {
     }
   }
   return KemrResult{new_loop};
+}
+
+// The loop kfmrh moved.
+struct KfmrhResult {
+  LoopId loop;  // the killed face's loop, now a loop of keep
+};
+
+// Kill face `kill`, which has exactly one loop l, and move l to another face of the same shell,
+// `keep`, where it becomes a hole loop: this is the step that gives a body a through hole, when the
+// end face of a prism is merged into the face the prism landed on. Count change: ΔF −1, ΔG +1; ΔV,
+// ΔE, ΔL and ΔS are 0. The genus of the shell rises by one, so its V − E + 2F − L drops by 2
+// (check_topology's T8 allows any even value at most 2).
+// Preconditions, checked in this order; if one fails, return std::nullopt and change nothing:
+//   in_range(b, keep); at(b, keep).alive; in_range(b, kill); at(b, kill).alive; keep != kill;
+//   at(b, kill).shell == at(b, keep).shell; l = at(b, kill).first_loop is valid; at(b, l).next is
+//   not valid (kill has exactly one loop).
+// Unchecked: b has no T1 to T6 defect, so the face and loop lists end where they should and l names a
+// loop of b.
+// Steps, in this order, with s = at(b, kill).shell:
+//   1. Take kill out of s's face list: if at(b, s).first_face == kill, s.first_face = kill.next;
+//      otherwise walk the list from s.first_face to the face f with f.next == kill and set
+//      f.next = kill.next.
+//   2. Mark kill dead (alive = false). No other field of kill changes (D-009: dead records keep their
+//      fields, so kill.first_loop still names l and kill.next is unchanged).
+//   3. l.face = keep. If keep has no loops (keep.first_loop not valid), keep.first_loop = l;
+//      otherwise walk keep's loop list to its last loop x (x.next not valid) and set x.next = l.
+//      l.next is already not valid (it was kill's only loop).
+// l goes at the end of keep's list because it is a hole: the loops already there, the outer one
+// first, keep their places. No coedge changes: a coedge reaches its face through its loop, and l is
+// the same loop with the same coedges.
+// Nothing is appended, so no reference is invalidated by a reallocation; every record is read and
+// written through `at`.
+// Return KfmrhResult{l}.
+inline std::optional<KfmrhResult> kfmrh(Body& b, FaceId keep, FaceId kill) {
+  if (!in_range(b, keep) || !at(b, keep).alive)
+    return std::nullopt;
+  if (!in_range(b, kill) || !at(b, kill).alive)
+    return std::nullopt;
+  if (keep == kill)
+    return std::nullopt;
+  const ShellId s = at(b, kill).shell;
+  if (s != at(b, keep).shell)
+    return std::nullopt;
+  const LoopId l = at(b, kill).first_loop;
+  if (!l.valid() || at(b, l).next.valid())
+    return std::nullopt;
+
+  const FaceId kill_next = at(b, kill).next;
+  if (at(b, s).first_face == kill) {
+    at(b, s).first_face = kill_next;
+  } else {
+    for (FaceId f = at(b, s).first_face;; f = at(b, f).next) {
+      if (at(b, f).next == kill) {
+        at(b, f).next = kill_next;
+        break;
+      }
+    }
+  }
+  at(b, kill).alive = false;
+
+  at(b, l).face = keep;
+  if (!at(b, keep).first_loop.valid()) {
+    at(b, keep).first_loop = l;
+  } else {
+    LoopId x = at(b, keep).first_loop;
+    while (at(b, x).next.valid())
+      x = at(b, x).next;
+    at(b, x).next = l;
+  }
+  return KfmrhResult{l};
 }
 
 }  // namespace cad::topo
