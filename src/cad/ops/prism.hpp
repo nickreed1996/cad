@@ -36,7 +36,7 @@
 // prism_topology is topology only: surfaces and curves are left unassigned (SurfaceKind::none,
 // CurveKind::none). Its precondition is n >= 3, which it checks. That the base is a simple polygon,
 // anticlockwise seen from +height, and that height is not parallel to it, are unchecked there because
-// the topology does not depend on them; make_prism checks all but the simple polygon.
+// the topology does not depend on them; make_prism checks all of them, the simple polygon in step 6b.
 //
 // What make_prism adds. First the input checks, which report one PrismError for the first rule that
 // applied, then the geometry that turns the skeleton into a solid: one plane per face, added in face
@@ -44,11 +44,15 @@
 // check_geometry.
 //
 // Why the error order is fixed. too_few_points, bad_tolerance, not_finite, degenerate_base,
-// not_planar, flat, clockwise, in that order and once each. An input can break several rules at once,
-// and a caller or a test that only gets one reason must always get the same one. The size and
-// tolerance checks come first because everything after them indexes base[0] and compares against tol,
-// and the finiteness check before the rest because a later check fed a NaN or an infinity would
-// report a geometric reason (degenerate, not planar) for what is really bad input.
+// not_planar, self_intersecting, flat, clockwise, in that order and once each. An input can break
+// several rules at once, and a caller or a test that only gets one reason must always get the same
+// one. The size and tolerance checks come first because everything after them indexes base[0] and
+// compares against tol, and the finiteness check before the rest because a later check fed a NaN or an
+// infinity would report a geometric reason (degenerate, not planar) for what is really bad input.
+// self_intersecting sits after not_planar because the projection needs a normal and a planar base
+// (steps 5 and 6) to mean anything, and before flat and clockwise because a crossing base should be
+// reported as crossing even when the height is also flat or against the turning direction: its turning
+// direction is not well defined.
 //
 // Why each check is strict or inclusive where it is. Every tolerance test is written with ! around
 // the comparison it wants to pass, so a NaN fails it rather than passing by being unordered.
@@ -83,11 +87,23 @@
 // Tolerances. make_prism sets none of them itself: every vertex and edge gets tol = b.tol from the
 // Euler operators prism_topology calls, and make_prism passes its tol straight through as b.tol.
 //
-// Unchecked by make_prism too: that the base is a simple polygon. A self-crossing base gives a body
-// that passes check_topology and check_geometry but is not a solid.
+// The simple-polygon check (step 6b) and its projection. The base is projected onto the plane through
+// P0 with normal nhat — the plane the base is within tol of after step 6 — and tested by
+// cad::math::first_self_intersection. project is an orthogonal projection, so for a planar base it
+// keeps which edges cross. The 2D test is exact on the coordinates it is given, but the projection
+// itself rounds: a base whose edges only just meet or only just miss, within the rounding of the
+// projection, may be classified either way. Edges that come within tol of each other without meeting
+// are not rejected; a later check may add that. On success and for every other error PrismBuild
+// reports no pair.
 //
-// Complexity: make_prism's checks are O(n), then prism_topology (below), then O(n) to add the n + 2
-// planes and 3n lines.
+// What PrismBuild::crossing holds. When error == self_intersecting, the first pair of base edges that
+// cross or touch, as first_self_intersection reports it — edge k from base[k] to base[(k + 1) % n],
+// the smaller index first — so a caller can say which two edges of the profile to blame. {0, 0}
+// otherwise.
+//
+// Complexity: make_prism's checks are O(n) up to step 6, O(n²) for the simple-polygon check
+// (first_self_intersection) plus one allocation of n points, then prism_topology (below), then O(n) to
+// add the n + 2 planes and 3n lines.
 //
 // Complexity of prism_topology: O(n) operator calls. Each is O(1) except mef, whose relink walks the
 // coedges that move to the new loop; that walk is O(n) here, so O(n²) for the whole prism — fine for
@@ -95,11 +111,12 @@
 //
 // Thread safety: both build and return a new Body; nothing shared, no global state.
 //
-// Only <cmath>, <cstddef>, <cstdint>, <optional>, <utility>, <vector>, cad/geom/line.hpp,
-// cad/geom/plane.hpp, cad/math/point3.hpp, cad/math/vec3.hpp, cad/topo/body.hpp and
-// cad/topo/euler.hpp.
+// Only <array>, <cmath>, <cstddef>, <cstdint>, <optional>, <utility>, <vector>, cad/geom/line.hpp,
+// cad/geom/plane.hpp, cad/math/point2.hpp, cad/math/point3.hpp, cad/math/polygon2.hpp,
+// cad/math/vec3.hpp, cad/topo/body.hpp and cad/topo/euler.hpp.
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -109,7 +126,9 @@
 
 #include "cad/geom/line.hpp"
 #include "cad/geom/plane.hpp"
+#include "cad/math/point2.hpp"
 #include "cad/math/point3.hpp"
+#include "cad/math/polygon2.hpp"
 #include "cad/math/vec3.hpp"
 #include "cad/topo/body.hpp"
 #include "cad/topo/euler.hpp"
@@ -186,15 +205,18 @@ enum class PrismError : std::uint8_t {
   degenerate_base, // an edge of the base (closing edge included) is not longer than tol, or the
                    // base has (almost) no area: see step 5
   not_planar,      // a base point is more than tol from the base plane
+  self_intersecting, // two edges of the base cross or touch: see step 6b
   flat,            // the height's component along the base normal is not more than tol
   clockwise,       // the base turns clockwise seen from the side height points to
 };
 
 // The result of make_prism: on success error == none and body is the prism; otherwise body is an
-// empty Body (default-constructed: no entities, no geometry).
+// empty Body (default-constructed: no entities, no geometry). crossing is the first pair of base edges
+// that cross or touch, as step 6b reports it, when error == self_intersecting; {0, 0} otherwise.
 struct PrismBuild {
   PrismError error = PrismError::none;
   cad::topo::Body body;
+  cad::math::EdgePair crossing{};
 };
 
 // The solid prism over base (P0 .. P(n-1)) swept by height, with tolerance tol.
@@ -207,12 +229,14 @@ struct PrismBuild {
 // the first rule that applied, checked in the order of the PrismError enumerators, and body is empty.
 //
 // The planes and lines are the fixed formulas in this function's body, so the same input gives the
-// same bits in every build (D-004). Unchecked: that the base is a simple polygon (no edge crosses
-// another); a self-crossing base gives a body that passes check_topology and check_geometry but is
-// not a solid. Not noexcept: the body's vectors may allocate.
+// same bits in every build (D-004). The base must be a simple polygon: step 6b projects it onto the
+// base plane and reports self_intersecting and the offending pair in crossing when two edges cross or
+// touch. Not noexcept: the body's vectors may allocate.
 inline PrismBuild make_prism(const std::vector<cad::math::Point3>& base, cad::math::Vec3 height,
                              double tol) {
-  const auto fail = [](PrismError e) { return PrismBuild{e, cad::topo::Body{}}; };
+  const auto fail = [](PrismError e) {
+    return PrismBuild{e, cad::topo::Body{}, cad::math::EdgePair{}};
+  };
   const std::size_t n = base.size();
 
   // 1 and 2. Size and tolerance first: the checks below index base[0] and compare against tol.
@@ -246,6 +270,21 @@ inline PrismBuild make_prism(const std::vector<cad::math::Point3>& base, cad::ma
   for (std::size_t k = 1; k < n; ++k)
     if (!(std::fabs(cad::math::dot(base[k] - base[0], *nhat)) <= tol))
       return fail(PrismError::not_planar);
+
+  // 6b. The base must be a simple polygon. Project it orthogonally onto the plane through P0 with
+  // normal nhat and ask the exact 2D test; a pair means two base edges cross or touch. The frame
+  // succeeds after steps 4 to 6: nhat is unit length (step 5), and P1 - P0 is longer than tol (step 4)
+  // while its component along nhat is at most tol (step 6), so the part make_plane keeps after removing
+  // that component is not zero.
+  const cad::geom::Plane frame = *cad::geom::make_plane(base[0], *nhat, base[1] - base[0], 0.0);
+  std::vector<cad::math::Point2> uv;
+  uv.reserve(n);
+  for (const cad::math::Point3& p : base) {
+    const std::array<double, 2> c = cad::geom::project(frame, p);
+    uv.push_back(cad::math::Point2{c[0], c[1]});
+  }
+  if (const std::optional<cad::math::EdgePair> x = cad::math::first_self_intersection(uv); x)
+    return PrismBuild{PrismError::self_intersecting, cad::topo::Body{}, *x};
 
   // 7. The height must leave the base plane, and along nhat — nhat points to the side the base turns
   // anticlockwise about, so h > 0 is the anticlockwise case prism_topology requires.
@@ -289,7 +328,7 @@ inline PrismBuild make_prism(const std::vector<cad::math::Point3>& base, cad::ma
   }
 
   // 11. Done.
-  return {PrismError::none, std::move(b)};
+  return {PrismError::none, std::move(b), cad::math::EdgePair{}};
 }
 
 }  // namespace cad::ops
