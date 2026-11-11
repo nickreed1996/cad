@@ -5,7 +5,9 @@
 //
 // The rules live in docs/algorithms/brep-validity-and-euler.md, section "Validity" — read that for
 // what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner), T5 (manifold), T6 (owner),
-// T7 (connected) and T8 (euler) are implemented — all the topological checks.
+// T7 (connected) and T8 (euler) are implemented — all the topological checks. This header does not
+// read any geometry. The four codes after euler — kinds, range, ends and on_face — are the geometric
+// checks G4, G1, G2 and G3, and live in cad/topo/validate_geometry.hpp.
 //
 // What T2 catches: a next/prev pair that no longer point at each other, a coedge whose `next` is in
 // another loop, a ring that does not come back to its loop's `first`, and a ring that misses coedges
@@ -88,7 +90,9 @@ namespace cad::topo {
 
 // Which rule a defect breaks (docs/algorithms/brep-validity-and-euler.md). handle, ring and chain are
 // in use; the rest are declared now so the order of codes is fixed.
-enum class DefectCode : std::uint8_t { handle, ring, chain, partner, manifold, owner, connected, euler };
+enum class DefectCode : std::uint8_t {
+  handle, ring, chain, partner, manifold, owner, connected, euler, kinds, range, ends, on_face
+};
 
 // Which kind of entity a defect is about. body: the Body itself (index 0).
 enum class EntityKind : std::uint8_t { vertex, edge, coedge, loop, face, shell, lump, body };
