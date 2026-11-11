@@ -1,11 +1,11 @@
-// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T7 (M3).
+// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T8 (M3).
 //
 // What it is for. Every modeling operation's tests run this on the body the operation produced, so a
 // broken body is caught where it is made instead of several operations later.
 //
 // The rules live in docs/algorithms/brep-validity-and-euler.md, section "Validity" — read that for
-// what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner), T5 (manifold), T6 (owner)
-// and T7 (connected) are implemented; euler is declared now so the order of the list is fixed.
+// what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner), T5 (manifold), T6 (owner),
+// T7 (connected) and T8 (euler) are implemented — all the topological checks.
 //
 // What T2 catches: a next/prev pair that no longer point at each other, a coedge whose `next` is in
 // another loop, a ring that does not come back to its loop's `first`, and a ring that misses coedges
@@ -22,23 +22,28 @@
 // face of another shell, and a shell made of two or more pieces that share no edge — including a face
 // with no loops, which has no coedges and so connects to nothing. A partner that crosses into another
 // shell joins nothing: faces connected only through a face of another shell are not connected, because
-// that face is not part of this shell, so it cannot be the shared boundary that joins them.
+// that face is not part of this shell, so it cannot be the shared boundary that joins them. What T8
+// catches: counts that no local rule sees, such as a stray loop that should not be there, or a face
+// that should have been two. A shell is skipped when one of its faces has no loops or lies on a torus:
+// such a face need not be a disk with holes, and the formula does not apply to that shell. The value
+// must be even and at most 2 because x = 2(1 - G), where G is the number of handles and G >= 0: 2 for a
+// sphere-like shell, 0 for a torus-like one, -2 for two handles.
 //
 // Order of the result. Defects come out by check, then by entity kind (vertex, edge, coedge, loop,
 // face, shell, lump, body), then by ascending index within a kind. Each (code, kind, index) triple
 // appears at most once: T1 reports a live entity once however many of its handle fields are bad, T2
 // a broken coedge once and a loop whose ring fails once, T7 a crossing coedge once and a shell left
-// in pieces once. A valid body gives an empty list.
+// in pieces once, T8 a shell once. A valid body gives an empty list.
 //
-// Why the checks are ordered, and why T2 to T7 may follow handles freely. check_topology runs T2 to
-// T7 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
+// Why the checks are ordered, and why T2 to T8 may follow handles freely. check_topology runs T2 to
+// T8 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
 // that passed T1, every handle those checks follow names a live record: `next`, `prev` and `loop` of
 // a live coedge, `first` of a live loop, `coedge` of a live edge, `partner` of a live coedge, `edge`
 // of a live coedge, `face` of a live loop, `first_loop` of a live face, `shell` of a live face,
 // `first_face` of a live shell, `first_shell` of a live lump, the body's `first_lump`, and the `next`
 // of a live loop, face, shell and lump. They do no range checks of their own. Called directly,
-// check_rings, check_chains, check_partners, check_manifold, check_owners and check_connected have
-// the same precondition: on a body that fails T1 they may follow a bad handle.
+// check_rings, check_chains, check_partners, check_manifold, check_owners, check_connected and
+// check_euler have the same precondition: on a body that fails T1 they may follow a bad handle.
 //
 // Why the ring walk is bounded. A broken `next` chain can circle forever without reaching the loop's
 // `first`, so the walk from `first` stops after N steps, N = b.coedges.size(). A ring through `first`
@@ -60,16 +65,20 @@
 // vector indexed by edge and one over the edges; no walks. T6 adds four walks over the loops, faces,
 // shells and lumps, which visit each entity once for a valid body. T7 adds a pass over the coedges and
 // one over the faces with a union-find; path halving without union by rank is O(n log n) at worst and
-// near linear in practice. For a broken body each walk stops after at most N steps, so the cost is
-// bounded by N per loop: O(L*N) in the loop count, and by the array size plus one per face, shell and
-// lump for T6.
+// near linear in practice. T8 adds passes over the faces, loops and edges and a sort of at most 2E + L
+// (shell, vertex) pairs, so O(n log n) for it. For a broken body each walk stops after at most N
+// steps, so the cost is bounded by N per loop: O(L*N) in the loop count, and by the array size plus
+// one per face, shell and lump for T6.
 //
 // Thread safety: reads the body only, so concurrent checks of the same body are safe.
 //
-// Only <cstdint> and <vector>, cad/topo/body.hpp and cad/topo/handle.hpp.
+// The includes are <algorithm>, <cstdint>, <utility> and <vector>, plus cad/topo/body.hpp and
+// cad/topo/handle.hpp.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "cad/topo/body.hpp"
@@ -471,10 +480,74 @@ inline void check_connected(const Body& b, std::vector<Defect>& out) {
   }
 }
 
+// Check T8, the Euler check, appending one Defect{euler, shell, s} for each live shell s that is not
+// skipped and whose value x = V - E + 2F - L is more than 2 or odd. In: b, the body to check; out,
+// appended to and not cleared. Shells are visited in ascending index order; dead entities are skipped.
+// The counts are per shell: F is the live faces whose `shell` is s; L the live loops whose face's
+// `shell` is s; E the live edges whose `coedge`'s loop's face's `shell` is s; V the distinct vertices
+// used in s, collected as one (shell, vertex) pair for each of `v0` and `v1` of every edge counted in
+// E and one for the `vertex` of every loop counted in L that has a valid `vertex` (an
+// isolated-vertex loop), then sorted and deduplicated, so a vertex used many times counts once and a
+// vertex shared by two shells counts in each. A shell is skipped when one of its live faces has an
+// invalid `first_loop` (a full sphere: a face with no loops) or lies on a torus: such a face need not
+// be a disk with holes, and the formula does not apply. x = 2(1 - G), where the genus G is the number
+// of handles, so G >= 0 makes x even and at most 2: 2 for a sphere-like shell, 0 for a torus-like one,
+// -2 for two handles. Precondition: b has no T1 defect, since a live edge's `coedge`, a live loop's
+// `face` and a live face's `shell` are followed unchecked. Reads b only. Passes over the faces, loops
+// and edges, plus a sort of at most 2E + L pairs: O(n log n).
+inline void check_euler(const Body& b, std::vector<Defect>& out) {
+  const std::size_t n = b.shells.size();
+  std::vector<std::int64_t> faces(n, 0), loops(n, 0), edges(n, 0), verts(n, 0);
+  std::vector<bool> skipped(n, false);
+  for (const Face& f : b.faces) {
+    if (!f.alive) {
+      continue;
+    }
+    ++faces[f.shell.index];
+    if (!f.first_loop.valid() || f.surface.kind == SurfaceKind::torus) {
+      skipped[f.shell.index] = true;
+    }
+  }
+  std::vector<std::pair<std::uint32_t, std::uint32_t>> used;
+  for (const Loop& l : b.loops) {
+    if (!l.alive) {
+      continue;
+    }
+    const std::uint32_t s = at(b, l.face).shell.index;
+    ++loops[s];
+    if (l.vertex.valid()) {
+      used.emplace_back(s, l.vertex.index);
+    }
+  }
+  for (const Edge& e : b.edges) {
+    if (!e.alive) {
+      continue;
+    }
+    const std::uint32_t s = at(b, at(b, at(b, e.coedge).loop).face).shell.index;
+    ++edges[s];
+    used.emplace_back(s, e.v0.index);
+    used.emplace_back(s, e.v1.index);
+  }
+  std::sort(used.begin(), used.end());
+  used.erase(std::unique(used.begin(), used.end()), used.end());
+  for (const auto& p : used) {
+    ++verts[p.first];
+  }
+  for (std::size_t s = 0; s < n; ++s) {
+    if (!b.shells[s].alive || skipped[s]) {
+      continue;
+    }
+    const std::int64_t x = verts[s] - edges[s] + 2 * faces[s] - loops[s];
+    if (x > 2 || x % 2 != 0) {
+      out.push_back(Defect{DefectCode::euler, EntityKind::shell, static_cast<std::uint32_t>(s)});
+    }
+  }
+}
+
 // All topological checks in order: check_handles, and only when it found nothing, check_rings,
-// check_chains, check_partners, check_manifold, check_owners and check_connected in that order (each
-// later check runs whatever the earlier ones found) — T2 to T7 follow the handles T1 proved good.
-// Returns the defects; empty when valid.
+// check_chains, check_partners, check_manifold, check_owners, check_connected and check_euler in that
+// order (each later check runs whatever the earlier ones found) — T2 to T8 follow the handles T1
+// proved good. Returns the defects; empty when valid.
 inline std::vector<Defect> check_topology(const Body& b) {
   std::vector<Defect> out;
   check_handles(b, out);
@@ -485,6 +558,7 @@ inline std::vector<Defect> check_topology(const Body& b) {
     check_manifold(b, out);
     check_owners(b, out);
     check_connected(b, out);
+    check_euler(b, out);
   }
   return out;
 }
