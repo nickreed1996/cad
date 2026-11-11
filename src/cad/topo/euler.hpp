@@ -1,5 +1,5 @@
-// euler.hpp — the first three Euler operators, mvfs, mev and mef: how a body is built one step at a
-// time (M3).
+// euler.hpp — the first four Euler operators, mvfs, mev, mef and semv: how a body is built one step
+// at a time (M3).
 //
 // What an Euler operator is. Each one edits a body under construction and states its count change
 // (ΔV, ΔE, ΔF, ΔL, ΔS, ΔG). The changes keep V − E + 2F − L − 2S + 2G at the value it already had, so
@@ -8,15 +8,19 @@
 // (cad/topo/validate.hpp) passing after each step. The full table, the later operators and the
 // inverses are in docs/algorithms/brep-validity-and-euler.md, section "Euler operators".
 //
-// The three here:
+// The four here:
 //   mvfs(p)              ΔV +1, ΔF +1, ΔL +1, ΔS +1: a lump, a shell, a face and an isolated-vertex
 //                                              loop at a new vertex at p — the start of every body
 //   mev(loop, after, p)  ΔV +1, ΔE +1: a new vertex at p and a spur edge to it from an existing
 //                                              vertex of `loop`, used by two coedges
 //   mef(loop, a, z)      ΔE +1, ΔF +1, ΔL +1: a new edge from end(a) to end(z) across `loop`,
 //                                              splitting the loop and its face in two
-// With these three a polyhedron without holes can be built entirely: a triangle is mvfs, mev, mev,
-// mef, and a tetrahedron adds one mev and two mef.
+//   semv(e, p)           ΔV +1, ΔE +1: a new vertex at p in the middle of an existing edge, which
+//                                              becomes two edges; the two faces on either side of e
+//                                              keep their loops, one coedge longer each
+// With mvfs, mev and mef a polyhedron without holes can be built entirely: a triangle is mvfs, mev,
+// mev, mef, and a tetrahedron adds one mev and two mef. semv adds the vertex a later edge starts or
+// ends on — where a circle's seam meets another face, or where a slot's end meets a face edge.
 //
 // Topology only. A new edge gets no curve (CurveKind::none with t0 = t1 = 0.0) and the face mvfs
 // makes no surface (SurfaceKind::none); the mef face copies the surface reference and sense of the
@@ -27,14 +31,16 @@
 // entity order and each new record's handle is its array's size before the append; then it links
 // them. Nothing here reuses a slot or marks an entity dead.
 //
-// Failure. `mev` and `mef` check their preconditions first: if one fails it returns std::nullopt and
-// the body is exactly as it was, with nothing appended and no link changed. `mvfs` always succeeds.
+// Failure. `mev`, `mef` and `semv` check their preconditions first: if one fails it returns
+// std::nullopt and the body is exactly as it was, with nothing appended and no link changed. `mvfs`
+// always succeeds.
 //
 // The reallocation hazard. `add` appends to a std::vector, so a reference handed back by `at` before
-// an `add` of the same entity kind dangles once that add reallocates. All three copy the fields they
+// an `add` of the same entity kind dangles once that add reallocates. All four copy the fields they
 // need into locals before appending and call `at` again afterwards: `mev` reads the coedge it
 // relinks first, `mef` reads the old face before appending the new one and the old loop before
-// appending the new one. None is noexcept: a vector may allocate.
+// appending the new one, `semv` reads the edge and both of its coedges before appending anything and
+// reads every link it relinks through `at` afterwards. None is noexcept: a vector may allocate.
 //
 // Only <optional>, cad/math/point3.hpp and cad/topo/body.hpp.
 #pragma once
@@ -269,6 +275,94 @@ inline std::optional<MefResult> mef(Body& b, LoopId loop, CoedgeId a, CoedgeId z
       at(b, c).loop = new_loop;
   }
   return MefResult{edge, n1, n2, face, new_loop};
+}
+
+// The entities semv made.
+struct SemvResult {
+  VertexId vertex;
+  EdgeId edge;   // the new edge, from the new vertex to e's old v1
+  CoedgeId n1;   // the new edge's coedge next to e.coedge
+  CoedgeId n2;   // the new edge's coedge next to e.coedge's partner
+};
+
+// Split edge e at a new vertex V at p: e now runs from its v0 to V and a new edge E2 runs from V to
+// e's old v1. Count change: ΔV +1, ΔE +1; ΔF, ΔL, ΔS and ΔG are 0.
+// Preconditions, checked; if one fails, return std::nullopt and change nothing:
+//   in_range(b, e) and at(b, e).alive.
+// Unchecked: b has no T1 to T5 defect, so e has exactly two live coedges, partners of each other, one
+// of them reversed.
+// Let c1 = at(b, e).coedge, c2 = at(b, c1).partner and v1 = the old at(b, e).v1.
+// Appends, in this order: vertex V, edge E2, coedge n1, coedge n2. Fields:
+//   V:  point = p, tol = b.tol
+//   E2: curve = CurveRef{} (none), t0 = 0.0, t1 = 0.0, v0 = V, v1 = v1, coedge = n1, tol = b.tol
+//   n1: edge = E2, loop = c1's loop, reversed = c1's reversed, partner = n2
+//   n2: edge = E2, loop = c2's loop, reversed = c2's reversed, partner = n1
+// Then e.v1 = V. e keeps its curve, t0 and t1: topology only — the caller assigns geometry to both
+// edges afterwards.
+// Linking: insert n1 next to c1, then n2 next to c2. Inserting y next to x puts y on the side of x
+// where the new vertex is now: a forward x runs v0 -> v1 and stops at V, so the new edge follows it;
+// a reversed x runs v1 -> v0 and starts at V, so the new edge precedes it.
+//   - x not reversed: nx = at(b, x).next; y.prev = x; y.next = nx; x.next = y; nx.prev = y.
+//   - x reversed: pv = at(b, x).prev; y.next = x; y.prev = pv; pv.next = y; x.prev = y.
+// (A ring of one coedge works too: nx == x, or pv == x.) Every coedge still meets the next one at a
+// vertex: the forward use reads v0 -> V -> v1 as x, y, the reversed use v1 -> V -> v0 as y, x.
+// The first insertion is finished before any link is read for the second: at a spur's tip
+// (c1.next == c2, or c2.next == c1) both go into the same gap, so the second has to read the link the
+// first wrote. (Either order then gives the same ring; the order is fixed so the code reads one way.)
+// The reallocation hazard again: the edge and its two coedges are copied into locals before the four
+// appends, and every link is read and written through `at` afterwards.
+inline std::optional<SemvResult> semv(Body& b, EdgeId e, cad::math::Point3 p) {
+  if (!in_range(b, e) || !at(b, e).alive)
+    return std::nullopt;
+
+  // Everything read out of a record has to be read before the appends below, any of which may
+  // reallocate that record's array.
+  const CoedgeId c1 = at(b, e).coedge;
+  const CoedgeId c2 = at(b, c1).partner;
+  const VertexId v1 = at(b, e).v1;
+  const Coedge co1 = at(b, c1);
+  const Coedge co2 = at(b, c2);
+  const double tol = b.tol;
+
+  const VertexId vertex = add(b, Vertex{p, tol, true});
+  const CoedgeId n1 = make_handle<CoedgeTag>(b.coedges.size());
+  const CoedgeId n2 = make_handle<CoedgeTag>(b.coedges.size() + 1);
+  const EdgeId edge = add(b, Edge{CurveRef{}, 0.0, 0.0, vertex, v1, n1, tol, true});
+  add(b, Coedge{edge, co1.loop, CoedgeId{}, CoedgeId{}, n2, co1.reversed, true});
+  add(b, Coedge{edge, co2.loop, CoedgeId{}, CoedgeId{}, n1, co2.reversed, true});
+
+  at(b, e).v1 = vertex;
+
+  // n1 next to c1. Its neighbour is still the one read above — nothing written so far has touched it.
+  if (!co1.reversed) {
+    const CoedgeId nx = at(b, c1).next;
+    at(b, n1).prev = c1;
+    at(b, n1).next = nx;
+    at(b, c1).next = n1;
+    at(b, nx).prev = n1;
+  } else {
+    const CoedgeId pv = at(b, c1).prev;
+    at(b, n1).next = c1;
+    at(b, n1).prev = pv;
+    at(b, pv).next = n1;
+    at(b, c1).prev = n1;
+  }
+  // n2 next to c2, with its neighbour read only now: the insertion above wrote into c2's gap when the
+  // two coedges of e are each other's next or prev (the tip of a spur).
+  if (!co2.reversed) {
+    const CoedgeId nx = at(b, c2).next;
+    at(b, n2).prev = c2;
+    at(b, n2).next = nx;
+    at(b, c2).next = n2;
+    at(b, nx).prev = n2;
+  } else {
+    const CoedgeId pv = at(b, c2).prev;
+    at(b, n2).next = c2;
+    at(b, n2).prev = pv;
+    at(b, pv).next = n2;
+    at(b, c2).prev = n2;
+  }
+  return SemvResult{vertex, edge, n1, n2};
 }
 
 }  // namespace cad::topo
