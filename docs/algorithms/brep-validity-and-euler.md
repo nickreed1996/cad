@@ -30,7 +30,7 @@ they can follow handles freely; every walk is bounded by the size of the array i
 | T3 chain | `end(c) == start(c.next)` for every coedge |
 | T4 partner | `c.partner != c`, `c.partner.partner == c`, `c.partner.edge == c.edge`, `c.partner.reversed != c.reversed`; `edge.coedge` is one of the edge's two coedges and its `edge` is that edge |
 | T5 manifold | every live edge is used by exactly two live coedges |
-| T6 owner | every loop listed by a face has `face` equal to that face, every face listed by a shell has `shell` equal to it, every shell listed by a lump has `lump` equal to it; every live loop, face and shell is listed by exactly one owner |
+| T6 owner | every loop listed by a face has `face` equal to that face, every face listed by a shell has `shell` equal to it, every shell listed by a lump has `lump` equal to it; every live loop, face, shell and lump is listed exactly once (lumps by the body's `first_lump` list) |
 | T7 connected | the faces of a shell are connected through partners, and a coedge's partner lies in a face of the same shell |
 | T8 Euler | per shell, V − E + 2F − L = 2(1 − G) for some integer G ≥ 0: the value is even and at most 2. Skipped for a shell with a face that has no loops (a full sphere or torus) or with a torus face, where faces need not be disks with holes |
 
