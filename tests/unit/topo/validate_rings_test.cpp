@@ -4,7 +4,7 @@
 // - valid bodies (tetrahedron, cube, empty, a body whose one loop holds every coedge, two one-coedge
 //   loops on a closed edge, an isolated-vertex loop) give no defects;
 // - planted defects give exactly the expected list, in order (check, then kind, then index);
-// - T2 and T3 run only when T1 found nothing; check_rings and check_chains append.
+// - check_topology runs T2 and T3 only when T1 found nothing; check_rings and check_chains append.
 //
 // Tetrahedron coedges (fixture, faces {0,2,1}, {0,1,3}, {0,3,2}, {1,2,3}): loop 0 = coedges 0 (0->2),
 // 1 (2->1), 2 (1->0); loop 1 = 3 (0->1), 4 (1->3), 5 (3->0); loop 2 = 6 (0->3), 7 (3->2), 8 (2->0);
@@ -51,7 +51,19 @@ bool same(const std::vector<Defect>& d, const Want& want) {
   return ok;
 }
 
-bool only(const t::Body& b, const Want& want) { return same(t::check_topology(b), want); }
+// T1, then (if T1 found nothing) T2 and T3 only: some bodies here (one_ring, whose coedges are their
+// own partners) are valid up to T3 but not for the later checks that check_topology also runs.
+std::vector<Defect> t1_to_t3(const t::Body& b) {
+  std::vector<Defect> out;
+  t::check_handles(b, out);
+  if (out.empty()) {
+    t::check_rings(b, out);
+    t::check_chains(b, out);
+  }
+  return out;
+}
+
+bool only(const t::Body& b, const Want& want) { return same(t1_to_t3(b), want); }
 
 t::Coedge& co(t::Body& b, std::uint32_t i) { return t::at(b, t::CoedgeId{i}); }
 
@@ -114,6 +126,9 @@ CAD_TEST(next_skips_a_coedge) {
   t::Body b = topo_test::tetrahedron(kTol);
   co(b, 0).next = t::CoedgeId{2};
   CAD_CHECK(only(b, {{R, CO, 0}, {R, CO, 1}, {R, LO, 0}, {C, CO, 0}}));
+  // check_topology runs T3 even though T2 found defects (partners and edges are untouched, so no
+  // later check adds anything).
+  CAD_CHECK(same(t::check_topology(b), {{R, CO, 0}, {R, CO, 1}, {R, LO, 0}, {C, CO, 0}}));
 }
 
 CAD_TEST(next_into_another_loop) {
@@ -229,7 +244,7 @@ CAD_TEST(runs_only_after_t1) {
   t::Body b = topo_test::tetrahedron(kTol);
   co(b, 0).next = t::CoedgeId{1000};
   co(b, 5).reversed = true;
-  CAD_CHECK(only(b, {{H, CO, 0}}));
+  CAD_CHECK(same(t::check_topology(b), {{H, CO, 0}}));
 }
 
 CAD_TEST(appends) {
