@@ -66,3 +66,4 @@ T-064,2026-11-11,M,1,pass,none,5459,Line-torus passed round 1; timed out just af
 T-065,2026-11-11,M,1,pass,none,5401,Mef code passed round 1 but timed out before notes; supervisor wrote notes and removed a stray ctest log
 T-066,2026-11-11,M,1,pass,none,5401,timed out after commit; supervisor wrote notes and fixed a complexity comment
 T-067,2026-11-11,M,1,pass,none,5401,timed out after commit; supervisor wrote notes and fixed one comment
+T-069,2026-11-11,M,1,pass,none,7201,timed out at 7200 s after commit; supervisor wrote notes
