@@ -18,9 +18,12 @@
 // when it lands on a midpoint whose computed value is exactly 0. In the first case the returned
 // double is the end whose |p| is smaller, so the answer is the closer of the two neighbours of the
 // root as far as the computed values can tell. The roots at the breakpoints themselves are
-// reported when their value is exactly 0; add's rule (skip an x that does not exceed the last root
-// already found) is what keeps a root that is a breakpoint of two neighbouring pieces, or a
-// multiple root where the derivative also vanishes, in the output once instead of twice.
+// reported when their value is exactly 0, and such a root is added once: the piece before it has no
+// strict sign change (a 0 value is neither below nor above 0), so that piece adds nothing and only
+// the check of the breakpoint's own value reports it. add's rule (skip an x that does not exceed
+// the last root already found) matters for a different case: a bisection result that equals a
+// neighbouring breakpoint, or the result of the next piece, which can only happen when roots lie
+// within an ulp of a critical point.
 //
 // Known limit. A root of even multiplicity where the computed value is not exactly 0 can be
 // missed. Such a root does not change the sign of the polynomial: the values on both sides have
@@ -111,19 +114,20 @@ inline PolyRoots poly_roots_in(const std::array<double, 5>& c, int degree, doubl
   if (degree == 0) return out;
 
   std::array<double, 5> d{0.0, 0.0, 0.0, 0.0, 0.0};  // the derivative
-  for (int k = 0; k < degree; ++k) d[k] = static_cast<double>(k + 1) * c[k + 1];
+  const std::size_t nd = static_cast<std::size_t>(degree);
+  for (std::size_t k = 0; k < nd; ++k) d[k] = static_cast<double>(k + 1) * c[k + 1];
   const PolyRoots crit = poly_roots_in(d, degree - 1, lo, hi);
 
   std::array<double, 5> b{lo, 0.0, 0.0, 0.0, hi};  // breakpoints: at most 1 + (degree - 1) + 1
-  int nb = 1;
-  for (int i = 0; i < crit.count; ++i) {
+  std::size_t nb = 1;
+  for (std::size_t i = 0; i < static_cast<std::size_t>(crit.count); ++i) {
     const double x = crit.roots[i];
     if (lo < x && x < hi) b[nb++] = x;
   }
   b[nb++] = hi;
 
   std::array<double, 5> pv{0.0, 0.0, 0.0, 0.0, 0.0};
-  for (int i = 0; i < nb; ++i) pv[i] = poly_eval(c, degree, b[i]);
+  for (std::size_t i = 0; i < nb; ++i) pv[i] = poly_eval(c, degree, b[i]);
 
   double* const found = out.roots.data();
   const auto add = [&](double x) {  // ascending and distinct, at most `degree` of them
@@ -133,7 +137,7 @@ inline PolyRoots poly_roots_in(const std::array<double, 5>& c, int degree, doubl
     ++out.count;
   };
 
-  for (int i = 0; i < nb - 1; ++i) {
+  for (std::size_t i = 0; i + 1 < nb; ++i) {
     if (!(pv[i] < 0.0) && !(pv[i] > 0.0)) {
       add(b[i]);
     } else if ((pv[i] < 0.0 && pv[i + 1] > 0.0) || (pv[i] > 0.0 && pv[i + 1] < 0.0)) {
