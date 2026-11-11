@@ -53,7 +53,7 @@ std::vector<t::Defect> range(const t::Body& b) {
 
 // A body with one closed edge 0 at vertex 0 (mvfs, then mef from the isolated vertex, built by hand
 // here so this test needs only body.hpp): two faces on the plane z = 0, the edge on curve c with
-// t0 = 0.25 and t1 = 0.25 + kTwoPi.
+// t0 = 0.25 and t1 = 0.25 + kTwoPi, its vertex the curve's point at t0.
 t::Body closed_edge(bool ellipse) {
   t::Body b;
   b.tol = kTol;
@@ -67,7 +67,7 @@ t::Body closed_edge(bool ellipse) {
   t::add(b, t::Face{s, true, t::ShellId{0}, t::LoopId{1}, t::FaceId{}, true});
   t::add(b, t::Loop{t::FaceId{0}, t::CoedgeId{0}, t::VertexId{}, t::LoopId{}, true});
   t::add(b, t::Loop{t::FaceId{1}, t::CoedgeId{1}, t::VertexId{}, t::LoopId{}, true});
-  t::add(b, t::Vertex{Point3{1, 0, 0}, kTol, true});
+  t::add(b, t::Vertex{t::curve_point(b, c, 0.25), kTol, true});  // on the curve at t0, for G2
   t::add(b, t::Edge{c, 0.25, 0.25 + cad::geom::kTwoPi, t::VertexId{0}, t::VertexId{0}, t::CoedgeId{0}, kTol, true});
   t::add(b, t::Coedge{t::EdgeId{0}, t::LoopId{0}, t::CoedgeId{0}, t::CoedgeId{0}, t::CoedgeId{1}, false, true});
   t::add(b, t::Coedge{t::EdgeId{0}, t::LoopId{1}, t::CoedgeId{1}, t::CoedgeId{1}, t::CoedgeId{0}, true, true});
