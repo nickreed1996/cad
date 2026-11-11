@@ -33,7 +33,7 @@
 // Holes and voids need no special case. A hole loop of a face turns the opposite way to that face's
 // outer ring, so its fan subtracts the area it bounds; the faces of an inner (void) shell run the
 // other way round as a whole, so their shells subtract their volume. Both fall out of the orientation
-// convention, and the tests cover a face whose two rings were joined by kfmrh.
+// convention, and the tests cover a face that kfmrh gave a second loop.
 //
 // Precondition. b has no topological defect (check_topology in cad/topo/validate.hpp is empty) and
 // each face's vertices lie on its plane (check_geometry in cad/topo/validate_geometry.hpp is empty);
@@ -42,9 +42,10 @@
 // cad/topo (cad/topo/body.hpp, "Reading and writing a record").
 //
 // Reproducibility (D-004). The face and loop order is index and `next` order, and the terms are added
-// strictly in that order. Each term is built from subtractions, cad::math::dot, cad::math::cross and
-// + only — all correctly rounded or exact — so the result is bit-identical in every build, at any
-// optimisation level, and independent of thread count (this function runs on one thread).
+// strictly in that order. Each term is a fixed sequence of IEEE subtractions, multiplications and
+// additions (cad::math::dot and cad::math::cross, each operation correctly rounded, no fused
+// multiply-add under the project's -ffp-contract=off), so the result is bit-identical in every build,
+// at any optimisation level, and independent of thread count (this function runs on one thread).
 //
 // Cost: O(V + coedges) — every live face, loop and coedge once.
 //
