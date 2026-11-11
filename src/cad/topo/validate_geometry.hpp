@@ -1,12 +1,11 @@
 // validate_geometry.hpp — the geometric half of the B-rep validity checker: checks G4 (kinds),
-// G1 (range) and G2 (ends) (T-071, T-072).
+// G1 (range), G2 (ends) and G3 (on face) (T-071, T-072, T-074).
 //
 // What it is for. validate.hpp checks the topology and never reads a surface or a curve; this header
 // checks the geometry of a body whose topology may still be wrong. Every modeling operation's tests
 // run check_topology on the body it produced and then check_geometry, so a broken reference or a bad
 // parameter range is caught where it is made. The rules are in
-// docs/algorithms/brep-validity-and-euler.md, section "Geometric checks"; G3 (on face) comes in a
-// later task and appends to this header.
+// docs/algorithms/brep-validity-and-euler.md, section "Geometric checks".
 //
 // What G4 (kinds) checks and catches: every live face's SurfaceRef and every live edge's CurveRef
 // names a slot this body has — in_range is false for kind none, for an index at or past the end of
@@ -52,22 +51,60 @@
 // reference or range is already a defect. detail::range_bad holds G1's test on a single edge so G2
 // skips exactly the edges G1 reports, and each problem still comes out once.
 //
-// Order of the result: G4, then G1, then G2; within G4 faces before edges; ascending index within a
-// check and kind. Each (code, kind, index) appears at most once — G4 reports a face or edge once
-// however many fields are wrong, G1 an edge once however many faults its range has, G2 an edge once
-// however many of its ends are off. A valid body gives an empty list.
+// What G3 (on face) checks and catches: for every live edge whose curve is in range and whose range
+// passed G1, sampled points of its curve lie within the edge's own tolerance of the surface of each of
+// its two faces. It catches a face whose surface was moved or replaced without the edges on it, an
+// edge given the wrong curve, and a curve that bulges off a face between its ends.
+//
+// Why the sample count and placement are fixed. The samples are the kOnFaceIntervals + 1 points
+// t = t0 + (t1 - t0) * (j / kOnFaceIntervals) for j = 0 .. kOnFaceIntervals, and both the count and
+// the formula are constants, not parameters. The defect list is part of every operation's
+// reproducible result (D-004), so which points get measured is part of it too: another count samples
+// other points and could flip an edge that only just leaves a face.
+//
+// Why both ends are among the samples. An end can be off a face's surface while its vertex sits
+// exactly on the curve, and G2 never reads a face, so it passes such an edge. Interior samples are
+// needed too: a circle or an ellipse can leave a face between two ends that lie on it. For a line on
+// a plane the distance is linear in t and the ends would do, but one rule for every kind is simpler.
+//
+// What 8 intervals are and are not. Over a full turn the samples are 45 degrees apart, so G3 catches
+// a construction error — a surface moved, a curve of the wrong radius — while a curve that leaves a
+// face only between two adjacent samples passes. It is a test for mistakes, not a proof that every
+// point of the edge is on the face.
+//
+// Why the tolerance is the edge's own. G3 measures an edge's curve against the surfaces of the faces
+// it separates, and no vertex is involved, so neither the body's tolerance nor a vertex's is used;
+// Edge::tol is what the record says about this curve's distance from those surfaces
+// (cad/topo/body.hpp). As in G2 the test is written !(d <= tol), so a distance of exactly the edge's
+// tolerance passes and a NaN distance is a defect; the tests put a NaN in a plane normal, a line
+// direction and a cylinder radius.
+//
+// Why G3 skips the edges G4 or G1 report, and what it does about a face that fails G4. The same
+// reasons as G2: no curve in range, or no range anyone agreed on. A face whose own surface reference
+// fails G4 is skipped on its own — there is no surface here to measure against, and indexing past the
+// end of that kind's array is undefined — while the edge is still checked against its other face, so
+// an edge between one face with no surface and one moved face is still reported.
+//
+// Order of the result: G4, then G1, then G2, then G3; within G4 faces before edges; ascending index
+// within a check and kind. Each (code, kind, index) appears at most once — G4 reports a face or edge
+// once however many fields are wrong, G1 an edge once however many faults its range has, G2 an edge
+// once however many of its ends are off, G3 an edge once however many samples or faces are off. A
+// valid body gives an empty list.
 //
 // Precondition: b has no T1 defect. G4 and G1 read only each live face and edge record and compare
-// handles, never follow one, but G2 follows each live edge's v0 and v1 unchecked; on a body that
-// fails T1 those may not name a live vertex. Call check_topology first.
+// handles, never follow one, but G2 follows each live edge's v0 and v1, and G3 its coedge, that
+// coedge's partner, their loops and those loops' faces, all unchecked; on a body that fails T1 those
+// may not name a live record. Call check_topology first.
 //
-// Complexity: one pass over the faces and three over the edges, O(F + E) with no allocation beyond
-// the result; G2 evaluates two curve points for each edge it checks. Thread safety: reads the body
-// only, so concurrent checks of the same body are safe.
+// Complexity: one pass over the faces and four over the edges, O(F + E) with no allocation beyond the
+// result; G2 evaluates two curve points for each edge it checks, G3 up to 2 × 9 curve evaluations and
+// surface distances for each edge it samples (9 samples against each of its two faces, stopping at
+// the first sample off). Thread safety: reads the body only, so concurrent checks of the same body
+// are safe.
 //
 // The includes are <cmath>, <cstdint> and <vector>, cad/geom/circle.hpp for cad::geom::kTwoPi,
 // cad/math/point3.hpp for cad::math::distance, cad/topo/body.hpp, cad/topo/geometry.hpp for
-// in_range and curve_point and cad/topo/validate.hpp for Defect.
+// in_range, curve_point and surface_distance and cad/topo/validate.hpp for Defect.
 #pragma once
 
 #include <cmath>
@@ -160,15 +197,59 @@ inline void check_ends(const Body& b, std::vector<Defect>& out) {
   }
 }
 
-// The geometric checks: the empty list, then check_kinds, then check_range, then check_ends, in that
-// order. Does not run the topological checks — call check_topology first, and note this needs b to
-// have no T1 defect, since check_ends follows each live edge's v0 and v1. G3 will be appended by a
-// later task. Reads only.
+// The number of equal parameter intervals G3 samples an edge at: the samples are the
+// kOnFaceIntervals + 1 points from t0 to t1 inclusive.
+inline constexpr int kOnFaceIntervals = 8;
+
+// Check G3: append Defect{on_face, edge, i} once for each live edge i, ascending, that passes G4 and
+// G1 — in_range(b, e.curve) and !detail::range_bad(e); an edge failing either is reported by that
+// check only — and whose curve leaves the surface of one of its two faces. The faces are
+// at(b, at(b, at(b, e.coedge).loop).face) then the face of that coedge's partner's loop (the same
+// face twice for a seam or a spur); a face whose surface is not in_range(b, surface) is skipped and
+// the edge still checked against its other face. For each face kept, the 9 points
+// t = e.t0 + (e.t1 - e.t0) * (j / kOnFaceIntervals) for j = 0 .. kOnFaceIntervals are measured with
+// surface_distance(b, s, curve_point(b, e.curve, t)) against the edge's own tolerance e.tol — not the
+// body's and not a vertex's — and the edge is bad when !(d <= e.tol) for any of them, so a distance
+// of exactly e.tol passes and a NaN distance is a defect. Sampling stops at the first sample off. In:
+// b, the body, and out, appended to and not cleared. A dead edge is skipped. Precondition: b has no
+// T1 defect, since each live edge's coedge, its partner, their loops and their faces are followed
+// unchecked. Reads only.
+inline void check_on_face(const Body& b, std::vector<Defect>& out) {
+  for (std::size_t i = 0; i < b.edges.size(); ++i) {
+    const Edge& e = b.edges[i];
+    if (!e.alive) continue;
+    if (!in_range(b, e.curve) || detail::range_bad(e)) continue;
+    const Coedge& c = at(b, e.coedge);
+    const SurfaceRef surf[2] = {at(b, at(b, c.loop).face).surface,
+                                at(b, at(b, at(b, c.partner).loop).face).surface};
+    bool bad = false;
+    for (int k = 0; k < 2 && !bad; ++k) {
+      if (!in_range(b, surf[k])) continue;
+      for (int j = 0; j <= kOnFaceIntervals; ++j) {
+        const double t = e.t0 + (e.t1 - e.t0) * (static_cast<double>(j) /
+                                                 static_cast<double>(kOnFaceIntervals));
+        const double d = surface_distance(b, surf[k], curve_point(b, e.curve, t));
+        if (!(d <= e.tol)) {
+          bad = true;
+          break;
+        }
+      }
+    }
+    if (bad)
+      out.push_back(Defect{DefectCode::on_face, EntityKind::edge, static_cast<std::uint32_t>(i)});
+  }
+}
+
+// The geometric checks: the empty list, then check_kinds, then check_range, then check_ends, then
+// check_on_face, in that order. Does not run the topological checks — call check_topology first, and
+// note this needs b to have no T1 defect, since check_ends follows each live edge's v0 and v1 and
+// check_on_face its coedge, partner, loops and faces. Reads only.
 inline std::vector<Defect> check_geometry(const Body& b) {
   std::vector<Defect> out;
   check_kinds(b, out);
   check_range(b, out);
   check_ends(b, out);
+  check_on_face(b, out);
   return out;
 }
 
