@@ -273,8 +273,9 @@ inline PrismBuild make_prism(const std::vector<cad::math::Point3>& base, cad::ma
 
   // 6b. The base must be a simple polygon. Project it orthogonally onto the plane through P0 with
   // normal nhat and ask the exact 2D test; a pair means two base edges cross or touch. The frame
-  // succeeds after steps 4 to 6: nhat is unit length and x0 = P1 - P0 is longer than tol (step 4) and
-  // perpendicular to nhat up to rounding.
+  // succeeds after steps 4 to 6: nhat is unit length (step 5), and P1 - P0 is longer than tol (step 4)
+  // while its component along nhat is at most tol (step 6), so the part make_plane keeps after removing
+  // that component is not zero.
   const cad::geom::Plane frame = *cad::geom::make_plane(base[0], *nhat, base[1] - base[0], 0.0);
   std::vector<cad::math::Point2> uv;
   uv.reserve(n);
