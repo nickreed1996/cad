@@ -88,8 +88,9 @@
 
 namespace cad::topo {
 
-// Which rule a defect breaks (docs/algorithms/brep-validity-and-euler.md). handle, ring and chain are
-// in use; the rest are declared now so the order of codes is fixed.
+// Which rule a defect breaks (docs/algorithms/brep-validity-and-euler.md). handle to euler are the
+// topological checks T1 to T8 (this header); kinds, range, ends and on_face the geometric checks G4,
+// G1, G2 and G3 (cad/topo/validate_geometry.hpp). The order is fixed: it is the order of the result.
 enum class DefectCode : std::uint8_t {
   handle, ring, chain, partner, manifold, owner, connected, euler, kinds, range, ends, on_face
 };

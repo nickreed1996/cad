@@ -68,3 +68,4 @@ T-066,2026-11-11,M,1,pass,none,5401,timed out after commit; supervisor wrote not
 T-067,2026-11-11,M,1,pass,none,5401,timed out after commit; supervisor wrote notes and fixed one comment
 T-069,2026-11-11,M,1,pass,none,7201,timed out at 7200 s after commit; supervisor wrote notes
 T-068,2026-11-11,M,2,pass,docs,9516,round 1 timed out with code done but header docs missing; round 2 did docs and notes
+T-071,2026-11-11,M,1,pass,none,3332,first run in a while to finish in time with notes
