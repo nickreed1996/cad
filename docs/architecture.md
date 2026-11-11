@@ -17,7 +17,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 | 3 | `sketch` | 2D sketch geometry and the constraint solver (SPEC §4.2) | not started |
 | 3 | `topo` | B-rep: bodies, shells, faces, loops, edges, vertices, by handle; validity checks; Euler operators; history records (D-003) | typed handles (T-054), entity records and Body with add/at/in_range (T-055), validity checker T1 handle check (T-056), T2 ring and T3 chain (T-060), T4 partner and T5 manifold (T-061), T6 owner (T-063), T7 connected (T-066), T8 euler (T-068), geometric checks G4 kinds and G1 range (T-071), G2 ends (T-072), G3 on face (T-074), geometry lookup by reference (T-058), Euler operators mvfs and mev (T-062), mef (T-065), semv (T-067), kemr (T-069), kfmrh (T-070) |
 | 4 | `naming` | Generative names from operation history: roles, splits, merges, patterns (SPEC §3) | not started |
-| 5 | `ops` | Modeling operations: extrude, revolve, pocket, hole, face mill, booleans, fillets, chamfers, patterns | prism topology from the Euler operators (T-073) |
+| 5 | `ops` | Modeling operations: extrude, revolve, pocket, hole, face mill, booleans, fillets, chamfers, patterns | prism topology from the Euler operators (T-073), make_prism with input checks, planes and lines (T-075) |
 | 5 | `mesh` | Tessellation of B-rep for display and STL/3MF | not started |
 | 6 | `model` | Part/assembly model: syntax tree → operation graph → incremental build; parameters and units | not started |
 | 7 | `check` | Design rules and manufacturing checks (SPEC §5) | not started |
