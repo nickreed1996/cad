@@ -59,9 +59,10 @@
 // pass over the edges and one over the coedges, T5 a pass over the coedges that counts uses into a
 // vector indexed by edge and one over the edges; no walks. T6 adds four walks over the loops, faces,
 // shells and lumps, which visit each entity once for a valid body. T7 adds a pass over the coedges and
-// one over the faces; union-find with path halving is close to linear. For a broken body each walk
-// stops after at most N steps, so the cost is bounded by N per loop: O(L*N) in the loop count, and by
-// the array size plus one per face, shell and lump for T6.
+// one over the faces with a union-find; path halving without union by rank is O(n log n) at worst and
+// near linear in practice. For a broken body each walk stops after at most N steps, so the cost is
+// bounded by N per loop: O(L*N) in the loop count, and by the array size plus one per face, shell and
+// lump for T6.
 //
 // Thread safety: reads the body only, so concurrent checks of the same body are safe.
 //
@@ -411,8 +412,9 @@ inline void check_owners(const Body& b, std::vector<Defect>& out) {
 // face of another are not connected, since that other face is not part of this shell. A face with no
 // loops has no coedges, so it joins nothing and is connected only when it is the shell's only face.
 // Precondition: b has no T1 defect, since a live coedge's `loop` and `partner`, that partner's own
-// `loop`, a loop's `face` and a face's `shell` are followed unchecked. Reads b only. Linear: one pass
-// over the coedges and one over the faces, the union-find with path halving being close to linear.
+// `loop`, a loop's `face` and a face's `shell` are followed unchecked. Reads b only. One pass over the
+// coedges and one over the faces; the union-find (path halving, no union by rank) makes it
+// O(n log n) at worst.
 inline void check_connected(const Body& b, std::vector<Defect>& out) {
   std::vector<bool> crossing(b.coedges.size(), false);
   for (std::size_t i = 0; i < b.coedges.size(); ++i) {
