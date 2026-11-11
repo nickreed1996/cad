@@ -1,11 +1,11 @@
-// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T5 (M3).
+// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T6 (M3).
 //
 // What it is for. Every modeling operation's tests run this on the body the operation produced, so a
 // broken body is caught where it is made instead of several operations later.
 //
 // The rules live in docs/algorithms/brep-validity-and-euler.md, section "Validity" — read that for
-// what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner) and T5 (manifold) are
-// implemented; the other codes are declared now so the order of the list is fixed.
+// what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner), T5 (manifold) and T6 (owner)
+// are implemented; the other codes are declared now so the order of the list is fixed.
 //
 // What T2 catches: a next/prev pair that no longer point at each other, a coedge whose `next` is in
 // another loop, a ring that does not come back to its loop's `first`, and a ring that misses coedges
@@ -16,25 +16,33 @@
 // partner on another edge, or a partner that runs the same way as its coedge; and an edge whose
 // `coedge` belongs to another edge. What T5 catches: an edge used once, or three or more times —
 // not manifold. Together they make every edge the boundary between exactly two face sides, which is
-// what the edge names of SPEC 3.1.2 rely on.
+// what the edge names of SPEC 3.1.2 rely on. What T6 catches: a loop, face or shell whose owner field
+// (`face`, `shell`, `lump`) disagrees with the list it is in; an entity in no list at all, in two
+// lists, or twice in one; and a list that cycles.
 //
 // Order of the result. Defects come out by check, then by entity kind (vertex, edge, coedge, loop,
 // face, shell, lump, body), then by ascending index within a kind. Each (code, kind, index) triple
 // appears at most once: T1 reports a live entity once however many of its handle fields are bad, T2
 // a broken coedge once and a loop whose ring fails once. A valid body gives an empty list.
 //
-// Why the checks are ordered, and why T2 to T5 may follow handles freely. check_topology runs T2 to
-// T5 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
+// Why the checks are ordered, and why T2 to T6 may follow handles freely. check_topology runs T2 to
+// T6 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
 // that passed T1, every handle those checks follow names a live record: `next`, `prev` and `loop` of
 // a live coedge, `first` of a live loop, `coedge` of a live edge, `partner` of a live coedge, `edge`
-// of a live coedge. They do no range checks of their own. Called directly, check_rings, check_chains,
-// check_partners and check_manifold have the same precondition: on a body that fails T1 they may
-// follow a bad handle.
+// of a live coedge, `first_loop` of a live face, `first_face` of a live shell, `first_shell` of a live
+// lump, the body's `first_lump`, and the `next` of a live loop, face, shell and lump. They do no range
+// checks of their own. Called directly, check_rings, check_chains, check_partners, check_manifold and
+// check_owners have the same precondition: on a body that fails T1 they may follow a bad handle.
 //
 // Why the ring walk is bounded. A broken `next` chain can circle forever without reaching the loop's
 // `first`, so the walk from `first` stops after N steps, N = b.coedges.size(). A ring through `first`
 // has at most N coedges, so a walk that is not back at `first` after N steps never will be: it has
 // entered a cycle that does not contain `first`.
+//
+// Why the owner walks are bounded. The four lists of T6 can cycle the same way, so a walk stops at an
+// invalid handle or after size + 1 visits, size = the size of the array it walks. A list of that array
+// holds at most `size` distinct entities, so the walk that reaches the bound visited one entity twice,
+// and the count it recorded is what reports the duplicate.
 //
 // Dead entities (alive == false) are not checked. A killed record keeps its slot until `compact` and
 // its fields may point anywhere; a live entity whose field points at a dead one is a defect. A dead
@@ -43,8 +51,10 @@
 // Complexity: linear for a valid body — one pass over each array, plus the ring walks, which together
 // visit each coedge once because every coedge of a valid body lies in exactly one ring. T4 adds a
 // pass over the edges and one over the coedges, T5 a pass over the coedges that counts uses into a
-// vector indexed by edge and one over the edges; no walks. For a broken body each walk stops after at
-// most N steps, so the cost is bounded by N per loop: O(L*N) in the loop count.
+// vector indexed by edge and one over the edges; no walks. T6 adds four walks over the loops, faces,
+// shells and lumps, which visit each entity once for a valid body. For a broken body each walk stops
+// after at most N steps, so the cost is bounded by N per loop: O(L*N) in the loop count, and by the
+// array size plus one per face, shell and lump for T6.
 //
 // Thread safety: reads the body only, so concurrent checks of the same body are safe.
 //
@@ -130,6 +140,39 @@ inline void check_kind(const Body& b, const std::vector<Record>& a, EntityKind k
   for (std::size_t i = 0; i < a.size(); ++i) {
     if (a[i].alive && has_bad_handle(b, a[i])) {
       out.push_back(Defect{DefectCode::handle, kind, static_cast<std::uint32_t>(i)});
+    }
+  }
+}
+
+// Walks one list of one array: from `first` through the member `next_link`, adding 1 to listed[i] for
+// every visit of record i and setting bad[i] when wrong_owner(visited record) is true. Stops at an
+// invalid handle or after a.size() + 1 visits: a list of this array that has not ended by then visited
+// some record twice, and that visit is what makes its count more than 1. `first` and every handle the
+// walk follows must name a slot of `a` (the precondition of check_owners). Reads a only.
+template <class Record, class NextId, class WrongOwner>
+inline void walk_list(const std::vector<Record>& a, NextId first, NextId Record::*next_link,
+                      std::vector<std::uint32_t>& listed, std::vector<bool>& bad,
+                      WrongOwner wrong_owner) {
+  const std::size_t limit = a.size() + 1;
+  std::size_t visits = 0;
+  for (NextId h = first; h.valid() && visits < limit; h = a[h.index].*next_link) {
+    ++listed[h.index];
+    if (wrong_owner(a[h.index])) {
+      bad[h.index] = true;
+    }
+    ++visits;
+  }
+}
+
+// Appends {owner, kind, i} for each live record of one array marked bad — by an owner field that
+// disagrees with the list it was visited in, or by a listed count that is not 1 — in ascending index
+// order, at most once per record.
+template <class Record>
+inline void report_owners(const std::vector<Record>& a, const std::vector<std::uint32_t>& listed,
+                          const std::vector<bool>& bad, EntityKind kind, std::vector<Defect>& out) {
+  for (std::size_t i = 0; i < a.size(); ++i) {
+    if (a[i].alive && (bad[i] || listed[i] != 1u)) {
+      out.push_back(Defect{DefectCode::owner, kind, static_cast<std::uint32_t>(i)});
     }
   }
 }
@@ -280,10 +323,66 @@ inline void check_manifold(const Body& b, std::vector<Defect>& out) {
   }
 }
 
+// Check T6, the owner check, walking the four ownership lists of b: for each live face the loops from
+// its `first_loop` through Loop::next, for each live shell the faces from its `first_face` through
+// Face::next, for each live lump the shells from its `first_shell` through Shell::next, and the lumps
+// from b.first_lump through Lump::next. In: b, the body to check; out, appended to and not cleared.
+// Each visit adds 1 to that entity's listed count; a visited loop whose `face` is not the face walked,
+// a face whose `shell` is not the shell walked, or a shell whose `lump` is not the lump walked, is
+// marked bad (lumps have no owner field). After the walks a live entity whose count is not 1 is marked
+// bad too. Appends one Defect{owner, kind, i} for each live entity marked bad: loops, then faces, then
+// shells, then lumps, ascending index within a kind, at most once per entity. Faces, shells and lumps
+// are walked in ascending index order; dead entities start no walk and are not checked. A walk stops
+// at an invalid handle or after (size of the array it walks) + 1 visits, the bound that ends a list
+// that cycles. Precondition: b has no T1 defect, since every handle walked (a live face's
+// `first_loop`, a live shell's `first_face`, a live lump's `first_shell`, b.first_lump, and the `next`
+// links between them) is followed unchecked. Reads b only. Linear: each walk is bounded, and for a
+// valid body every loop, face, shell and lump is visited once.
+inline void check_owners(const Body& b, std::vector<Defect>& out) {
+  std::vector<std::uint32_t> listed_loops(b.loops.size(), 0u);
+  std::vector<std::uint32_t> listed_faces(b.faces.size(), 0u);
+  std::vector<std::uint32_t> listed_shells(b.shells.size(), 0u);
+  std::vector<std::uint32_t> listed_lumps(b.lumps.size(), 0u);
+  std::vector<bool> bad_loops(b.loops.size(), false);
+  std::vector<bool> bad_faces(b.faces.size(), false);
+  std::vector<bool> bad_shells(b.shells.size(), false);
+  std::vector<bool> bad_lumps(b.lumps.size(), false);
+  for (std::size_t j = 0; j < b.faces.size(); ++j) {
+    if (!b.faces[j].alive) {
+      continue;
+    }
+    const FaceId owner{static_cast<std::uint32_t>(j)};
+    detail::walk_list(b.loops, b.faces[j].first_loop, &Loop::next, listed_loops, bad_loops,
+                      [owner](const Loop& l) { return l.face != owner; });
+  }
+  for (std::size_t j = 0; j < b.shells.size(); ++j) {
+    if (!b.shells[j].alive) {
+      continue;
+    }
+    const ShellId owner{static_cast<std::uint32_t>(j)};
+    detail::walk_list(b.faces, b.shells[j].first_face, &Face::next, listed_faces, bad_faces,
+                      [owner](const Face& f) { return f.shell != owner; });
+  }
+  for (std::size_t j = 0; j < b.lumps.size(); ++j) {
+    if (!b.lumps[j].alive) {
+      continue;
+    }
+    const LumpId owner{static_cast<std::uint32_t>(j)};
+    detail::walk_list(b.shells, b.lumps[j].first_shell, &Shell::next, listed_shells, bad_shells,
+                      [owner](const Shell& s) { return s.lump != owner; });
+  }
+  detail::walk_list(b.lumps, b.first_lump, &Lump::next, listed_lumps, bad_lumps,
+                    [](const Lump&) { return false; });
+  detail::report_owners(b.loops, listed_loops, bad_loops, EntityKind::loop, out);
+  detail::report_owners(b.faces, listed_faces, bad_faces, EntityKind::face, out);
+  detail::report_owners(b.shells, listed_shells, bad_shells, EntityKind::shell, out);
+  detail::report_owners(b.lumps, listed_lumps, bad_lumps, EntityKind::lump, out);
+}
+
 // All topological checks in order: check_handles, and only when it found nothing, check_rings,
-// check_chains, check_partners and check_manifold in that order (each later check runs whatever the
-// earlier ones found) — T2 to T5 follow the handles T1 proved good. Returns the defects; empty when
-// valid.
+// check_chains, check_partners, check_manifold and check_owners in that order (each later check runs
+// whatever the earlier ones found) — T2 to T6 follow the handles T1 proved good. Returns the defects;
+// empty when valid.
 inline std::vector<Defect> check_topology(const Body& b) {
   std::vector<Defect> out;
   check_handles(b, out);
@@ -292,6 +391,7 @@ inline std::vector<Defect> check_topology(const Body& b) {
     check_chains(b, out);
     check_partners(b, out);
     check_manifold(b, out);
+    check_owners(b, out);
   }
   return out;
 }
