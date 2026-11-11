@@ -19,7 +19,7 @@
 #include "cad/topo/validate_geometry.hpp"
 #include "cad/topo/volume.hpp"
 #include "cad_test.hpp"
-#include "polyhedron_fixture.hpp"
+#include "../topo/polyhedron_fixture.hpp"
 
 #include <array>
 #include <cmath>
