@@ -52,8 +52,9 @@
 // involved, and the iteration cap only bounds a loop that would otherwise have stopped by itself.
 //
 // Preconditions: e as make_ellipse builds it (a >= b > 0, both finite) with an orthonormal frame, and
-// q finite. A NaN coordinate of q fails every comparison with 0.0 it reaches, so a NaN in v sends the
-// query down the y1 == 0 branch and a NaN in u down the y0 == 0 branch, and neither sign is flipped.
+// q finite. A NaN coordinate of q makes both u and v NaN (each is a dot product with all three
+// coordinates of q - origin). Every comparison with 0.0 then fails: the major-axis branch is taken,
+// numer0 < denom0 is false, no sign is flipped, and project returns 0 (the vertex (a, 0)), not NaN.
 // No error bounds are proven here.
 #pragma once
 

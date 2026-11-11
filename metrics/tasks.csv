@@ -53,3 +53,4 @@ T-052,2026-11-10,S,1,pass,none,5401,cold run (template reused 0); hit the timeou
 T-048,2026-11-10,M,3,pass,timeout;timeout,16204,rounds 1-2 timed out with no edits; round 3 correct but failed review on a supervisor checker bug ([ in CMake lists); supervisor reworded two sentences
 T-054,2026-11-10,S,1,pass,none,2503,first topo header; comments unchanged
 T-053,2026-11-10,S,1,pass,none,5521,hit the timeout after committing; supervisor corrected the NaN paragraph for segment_box
+T-057,2026-11-10,M,1,pass,none,5402,Timed out after committing code; supervisor wrote notes and corrected the NaN comment
