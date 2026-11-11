@@ -1,5 +1,5 @@
-// euler.hpp — the first four Euler operators, mvfs, mev, mef and semv: how a body is built one step
-// at a time (M3).
+// euler.hpp — the first five Euler operators, mvfs, mev, mef, semv and kemr: how a body is built one
+// step at a time (M3).
 //
 // What an Euler operator is. Each one edits a body under construction and states its count change
 // (ΔV, ΔE, ΔF, ΔL, ΔS, ΔG). The changes keep V − E + 2F − L − 2S + 2G at the value it already had, so
@@ -18,9 +18,14 @@
 //   semv(e, p)           ΔV +1, ΔE +1: a new vertex at p in the middle of an existing edge, which
 //                                              becomes two edges; the two faces on either side of e
 //                                              keep their loops, one coedge longer each
+//   kemr(c)              ΔE −1, ΔL +1: kill the edge of coedge c, whose two coedges lie in the same
+//                                              loop, splitting that loop into two loops of the same
+//                                              face
 // With mvfs, mev and mef a polyhedron without holes can be built entirely: a triangle is mvfs, mev,
 // mev, mef, and a tetrahedron adds one mev and two mef. semv adds the vertex a later edge starts or
-// ends on — where a circle's seam meets another face, or where a slot's end meets a face edge.
+// ends on — where a circle's seam meets another face, or where a slot's end meets a face edge. kemr
+// gives a face a second loop — a hole, as in the cylinder of the note's worked example — and removes
+// a spur.
 //
 // Topology only. A new edge gets no curve (CurveKind::none with t0 = t1 = 0.0) and the face mvfs
 // makes no surface (SurfaceKind::none); the mef face copies the surface reference and sense of the
@@ -29,18 +34,20 @@
 //
 // Append-only (docs/decisions/D-009). Each operator appends its new records, so creation order is
 // entity order and each new record's handle is its array's size before the append; then it links
-// them. Nothing here reuses a slot or marks an entity dead.
+// them. Nothing here reuses a slot. `kemr` is the one operator that kills records: the edge and its
+// two coedges keep their slots and every other field, with only `alive` set false.
 //
-// Failure. `mev`, `mef` and `semv` check their preconditions first: if one fails it returns
+// Failure. `mev`, `mef`, `semv` and `kemr` check their preconditions first: if one fails it returns
 // std::nullopt and the body is exactly as it was, with nothing appended and no link changed. `mvfs`
 // always succeeds.
 //
 // The reallocation hazard. `add` appends to a std::vector, so a reference handed back by `at` before
-// an `add` of the same entity kind dangles once that add reallocates. All four copy the fields they
+// an `add` of the same entity kind dangles once that add reallocates. All five copy the fields they
 // need into locals before appending and call `at` again afterwards: `mev` reads the coedge it
 // relinks first, `mef` reads the old face before appending the new one and the old loop before
 // appending the new one, `semv` reads the edge and both of its coedges before appending anything and
-// reads every link it relinks through `at` afterwards. None is noexcept: a vector may allocate.
+// reads every link it relinks through `at` afterwards, `kemr` reads both coedges, their loop's face
+// and next and both ends before appending the new loop. None is noexcept: a vector may allocate.
 //
 // Only <optional>, cad/math/point3.hpp and cad/topo/body.hpp.
 #pragma once
@@ -364,6 +371,91 @@ inline std::optional<SemvResult> semv(Body& b, EdgeId e, cad::math::Point3 p) {
     at(b, c2).prev = n2;
   }
   return SemvResult{vertex, edge, n1, n2};
+}
+
+// The entity kemr made.
+struct KemrResult {
+  LoopId loop;  // the new loop
+};
+
+// Kill the edge of coedge c, whose partner p lies in the same loop l as c, splitting l into two loops
+// of the same face: this is how a face gets a hole loop, and how a spur is removed. Count change:
+// ΔE −1, ΔL +1; ΔV, ΔF, ΔS and ΔG are 0.
+// Preconditions, checked in this order; if one fails, return std::nullopt and change nothing:
+//   in_range(b, c); at(b, c).alive; at(b, p).loop == at(b, c).loop, where p = at(b, c).partner.
+// Unchecked: b has no T1 to T5 defect, so p is a live coedge of the same edge.
+// Everything below is read before the loop is appended, since that append may reallocate b.loops:
+// p, l = c's loop, e = c's edge, cn = c.next, cp = c.prev, pn = p.next, pp = p.prev, f = l's face,
+// ln = l's next, vc = end(b, c), vp = end(b, p).
+// The two parts of l's ring once c and p are gone:
+//   part A = cn ... pp (stays in l); empty when cn == p.
+//   part B = pn ... cp (goes to the new loop); empty when pn == c.
+// Steps, in this order:
+//   1. Append one loop NL: face = f, first = (B empty ? CoedgeId{} : pn),
+//      vertex = (B empty ? vp : VertexId{}), next = ln, alive = true.
+//   2. l.next = NL, so the new loop joins the face's loop list right after the loop it was split off:
+//      the face still lists l first, then NL, then the loops that were already after l.
+//   3. Mark e, c and p dead (alive = false). No other field of the three changes: a dead record keeps
+//      its links, its curve and its tolerance, and its slot is never reused or cleared (D-009).
+//   4. Part A: if empty, l.first = CoedgeId{} and l.vertex = vc, making l the isolated-vertex loop at
+//      the end of c. Otherwise l.first = cn, cn.prev = pp, pp.next = cn.
+//      l.first is reset either way, because it may name c or p, both of which are now dead.
+//   5. Part B: if not empty, pn.prev = cp, cp.next = pn, and walk the ring from pn to cp (following
+//      next) setting each coedge's loop to NL. If it is empty, NL is the isolated-vertex loop of
+//      step 1, at the end of p.
+// A part is empty when the killed edge is a spur at that end of the ring (c.next == p, or
+// p.next == c): the loop then holds no coedge and holds the far end of the spur instead.
+// Return KemrResult{NL}.
+inline std::optional<KemrResult> kemr(Body& b, CoedgeId c) {
+  if (!in_range(b, c) || !at(b, c).alive)
+    return std::nullopt;
+  const Coedge co = at(b, c);
+  const CoedgeId p = co.partner;
+  if (at(b, p).loop != co.loop)
+    return std::nullopt;
+
+  // Everything read out of a record has to be read before the loop is appended below, which may
+  // reallocate b.loops.
+  const LoopId loop = co.loop;
+  const EdgeId edge = co.edge;
+  const CoedgeId cn = co.next;
+  const CoedgeId cp = co.prev;
+  const Coedge po = at(b, p);
+  const CoedgeId pn = po.next;
+  const CoedgeId pp = po.prev;
+  const FaceId face = at(b, loop).face;
+  const LoopId loop_next = at(b, loop).next;
+  const VertexId vc = end(b, c);
+  const VertexId vp = end(b, p);
+
+  const bool part_a_empty = (cn == p);
+  const bool part_b_empty = (pn == c);
+  const LoopId new_loop = add(b, Loop{face, part_b_empty ? CoedgeId{} : pn,
+                                      part_b_empty ? vp : VertexId{}, loop_next, true});
+
+  at(b, loop).next = new_loop;
+  at(b, edge).alive = false;
+  at(b, c).alive = false;
+  at(b, p).alive = false;
+
+  if (part_a_empty) {
+    at(b, loop).first = CoedgeId{};
+    at(b, loop).vertex = vc;
+  } else {
+    at(b, loop).first = cn;
+    at(b, cn).prev = pp;
+    at(b, pp).next = cn;
+  }
+  if (!part_b_empty) {
+    at(b, pn).prev = cp;
+    at(b, cp).next = pn;
+    for (CoedgeId x = pn;; x = at(b, x).next) {
+      at(b, x).loop = new_loop;
+      if (x == cp)
+        break;
+    }
+  }
+  return KemrResult{new_loop};
 }
 
 }  // namespace cad::topo
