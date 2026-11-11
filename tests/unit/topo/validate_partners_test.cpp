@@ -50,7 +50,14 @@ bool same(const std::vector<Defect>& d, const Want& want) {
   return ok;
 }
 
-bool only(const t::Body& b, const Want& want) { return same(t::check_topology(b), want); }
+// check_topology's defects from T5 and before: the later checks also object to many of the
+// broken bodies here (a correct cascade), and their own tests pin that.
+bool only(const t::Body& b, const Want& want) {
+  std::vector<Defect> d;
+  for (const Defect& x : t::check_topology(b))
+    if (static_cast<int>(x.code) <= static_cast<int>(DefectCode::manifold)) d.push_back(x);
+  return same(d, want);
+}
 
 t::Coedge& co(t::Body& b, std::uint32_t i) { return t::at(b, t::CoedgeId{i}); }
 

@@ -1,11 +1,11 @@
-// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T6 (M3).
+// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T7 (M3).
 //
 // What it is for. Every modeling operation's tests run this on the body the operation produced, so a
 // broken body is caught where it is made instead of several operations later.
 //
 // The rules live in docs/algorithms/brep-validity-and-euler.md, section "Validity" — read that for
-// what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner), T5 (manifold) and T6 (owner)
-// are implemented; the other codes are declared now so the order of the list is fixed.
+// what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner), T5 (manifold), T6 (owner)
+// and T7 (connected) are implemented; euler is declared now so the order of the list is fixed.
 //
 // What T2 catches: a next/prev pair that no longer point at each other, a coedge whose `next` is in
 // another loop, a ring that does not come back to its loop's `first`, and a ring that misses coedges
@@ -18,21 +18,27 @@
 // not manifold. Together they make every edge the boundary between exactly two face sides, which is
 // what the edge names of SPEC 3.1.2 rely on. What T6 catches: a loop, face or shell whose owner field
 // (`face`, `shell`, `lump`) disagrees with the list it is in; an entity in no list at all, in two
-// lists, or twice in one; and a list that cycles.
+// lists, or twice in one; and a list that cycles. What T7 catches: a coedge whose partner lies in a
+// face of another shell, and a shell made of two or more pieces that share no edge — including a face
+// with no loops, which has no coedges and so connects to nothing. A partner that crosses into another
+// shell joins nothing: faces connected only through a face of another shell are not connected, because
+// that face is not part of this shell, so it cannot be the shared boundary that joins them.
 //
 // Order of the result. Defects come out by check, then by entity kind (vertex, edge, coedge, loop,
 // face, shell, lump, body), then by ascending index within a kind. Each (code, kind, index) triple
 // appears at most once: T1 reports a live entity once however many of its handle fields are bad, T2
-// a broken coedge once and a loop whose ring fails once. A valid body gives an empty list.
+// a broken coedge once and a loop whose ring fails once, T7 a crossing coedge once and a shell left
+// in pieces once. A valid body gives an empty list.
 //
-// Why the checks are ordered, and why T2 to T6 may follow handles freely. check_topology runs T2 to
-// T6 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
+// Why the checks are ordered, and why T2 to T7 may follow handles freely. check_topology runs T2 to
+// T7 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
 // that passed T1, every handle those checks follow names a live record: `next`, `prev` and `loop` of
 // a live coedge, `first` of a live loop, `coedge` of a live edge, `partner` of a live coedge, `edge`
-// of a live coedge, `first_loop` of a live face, `first_face` of a live shell, `first_shell` of a live
-// lump, the body's `first_lump`, and the `next` of a live loop, face, shell and lump. They do no range
-// checks of their own. Called directly, check_rings, check_chains, check_partners, check_manifold and
-// check_owners have the same precondition: on a body that fails T1 they may follow a bad handle.
+// of a live coedge, `face` of a live loop, `first_loop` of a live face, `shell` of a live face,
+// `first_face` of a live shell, `first_shell` of a live lump, the body's `first_lump`, and the `next`
+// of a live loop, face, shell and lump. They do no range checks of their own. Called directly,
+// check_rings, check_chains, check_partners, check_manifold, check_owners and check_connected have
+// the same precondition: on a body that fails T1 they may follow a bad handle.
 //
 // Why the ring walk is bounded. A broken `next` chain can circle forever without reaching the loop's
 // `first`, so the walk from `first` stops after N steps, N = b.coedges.size(). A ring through `first`
@@ -52,9 +58,11 @@
 // visit each coedge once because every coedge of a valid body lies in exactly one ring. T4 adds a
 // pass over the edges and one over the coedges, T5 a pass over the coedges that counts uses into a
 // vector indexed by edge and one over the edges; no walks. T6 adds four walks over the loops, faces,
-// shells and lumps, which visit each entity once for a valid body. For a broken body each walk stops
-// after at most N steps, so the cost is bounded by N per loop: O(L*N) in the loop count, and by the
-// array size plus one per face, shell and lump for T6.
+// shells and lumps, which visit each entity once for a valid body. T7 adds a pass over the coedges and
+// one over the faces with a union-find; path halving without union by rank is O(n log n) at worst and
+// near linear in practice. For a broken body each walk stops after at most N steps, so the cost is
+// bounded by N per loop: O(L*N) in the loop count, and by the array size plus one per face, shell and
+// lump for T6.
 //
 // Thread safety: reads the body only, so concurrent checks of the same body are safe.
 //
@@ -175,6 +183,18 @@ inline void report_owners(const std::vector<Record>& a, const std::vector<std::u
       out.push_back(Defect{DefectCode::owner, kind, static_cast<std::uint32_t>(i)});
     }
   }
+}
+
+// The root of x in the union-find of T7: the parent chain walked up to the node that is its own
+// parent. Path halving — each visited node is made to point at its own grandparent on the way up —
+// keeps the tree shallow. `parent` must have a slot for x; the union rule of check_connected keeps
+// every parent below the array size, so the chain always ends. Writes parent.
+inline std::uint32_t uf_root(std::vector<std::uint32_t>& parent, std::uint32_t x) {
+  while (parent[x] != x) {
+    parent[x] = parent[parent[x]];
+    x = parent[x];
+  }
+  return x;
 }
 
 }  // namespace detail
@@ -379,10 +399,82 @@ inline void check_owners(const Body& b, std::vector<Defect>& out) {
   detail::report_owners(b.lumps, listed_lumps, bad_lumps, EntityKind::lump, out);
 }
 
+// Check T7, the connected check, appending first one Defect{connected, coedge, i} for each live
+// coedge i whose partner lies in a face of another shell, then one Defect{connected, shell, s} for
+// each live shell s whose faces are not all joined through partners. In: b, the body to check; out,
+// appended to and not cleared. Coedges are visited in ascending index order, then shells in ascending
+// index order; dead entities are skipped, and each entity is reported at most once. A coedge's face is
+// `face` of its loop — the field, not the face that lists the loop — and its partner's face the same
+// way. Joined components come from union-find: a structure that starts with every face its own group
+// and merges the two groups of each pair known to be neighbours, here the two faces of each non-crossing
+// pair of partners, so two faces end in one group exactly when a chain of shared edges links them.
+// A partner that crosses into another shell joins nothing: faces of one shell connected only through a
+// face of another are not connected, since that other face is not part of this shell. A face with no
+// loops has no coedges, so it joins nothing and is connected only when it is the shell's only face.
+// Precondition: b has no T1 defect, since a live coedge's `loop` and `partner`, that partner's own
+// `loop`, a loop's `face` and a face's `shell` are followed unchecked. Reads b only. One pass over the
+// coedges and one over the faces; the union-find (path halving, no union by rank) makes it
+// O(n log n) at worst.
+inline void check_connected(const Body& b, std::vector<Defect>& out) {
+  std::vector<bool> crossing(b.coedges.size(), false);
+  for (std::size_t i = 0; i < b.coedges.size(); ++i) {
+    const Coedge& c = b.coedges[i];
+    if (!c.alive) {
+      continue;
+    }
+    const FaceId mine = at(b, c.loop).face;
+    const FaceId theirs = at(b, at(b, c.partner).loop).face;
+    if (at(b, mine).shell != at(b, theirs).shell) {
+      crossing[i] = true;
+    }
+  }
+  std::vector<std::uint32_t> parent(b.faces.size());
+  for (std::size_t i = 0; i < b.faces.size(); ++i) {
+    parent[i] = static_cast<std::uint32_t>(i);
+  }
+  for (std::size_t i = 0; i < b.coedges.size(); ++i) {
+    const Coedge& c = b.coedges[i];
+    if (!c.alive || crossing[i]) {
+      continue;
+    }
+    const std::uint32_t rx = detail::uf_root(parent, at(b, c.loop).face.index);
+    const std::uint32_t ry = detail::uf_root(parent, at(b, at(b, c.partner).loop).face.index);
+    if (rx != ry) {
+      parent[(rx > ry) ? rx : ry] = (rx < ry) ? rx : ry;
+    }
+  }
+  std::vector<std::uint32_t> shell_root(b.shells.size(), 0u);
+  std::vector<bool> seen_shell(b.shells.size(), false);
+  std::vector<bool> bad_shell(b.shells.size(), false);
+  for (std::size_t j = 0; j < b.faces.size(); ++j) {
+    if (!b.faces[j].alive) {
+      continue;
+    }
+    const std::uint32_t s = b.faces[j].shell.index;
+    const std::uint32_t r = detail::uf_root(parent, static_cast<std::uint32_t>(j));
+    if (!seen_shell[s]) {
+      seen_shell[s] = true;
+      shell_root[s] = r;
+    } else if (shell_root[s] != r) {
+      bad_shell[s] = true;
+    }
+  }
+  for (std::size_t i = 0; i < b.coedges.size(); ++i) {
+    if (b.coedges[i].alive && crossing[i]) {
+      out.push_back(Defect{DefectCode::connected, EntityKind::coedge, static_cast<std::uint32_t>(i)});
+    }
+  }
+  for (std::size_t s = 0; s < b.shells.size(); ++s) {
+    if (b.shells[s].alive && bad_shell[s]) {
+      out.push_back(Defect{DefectCode::connected, EntityKind::shell, static_cast<std::uint32_t>(s)});
+    }
+  }
+}
+
 // All topological checks in order: check_handles, and only when it found nothing, check_rings,
-// check_chains, check_partners, check_manifold and check_owners in that order (each later check runs
-// whatever the earlier ones found) — T2 to T6 follow the handles T1 proved good. Returns the defects;
-// empty when valid.
+// check_chains, check_partners, check_manifold, check_owners and check_connected in that order (each
+// later check runs whatever the earlier ones found) — T2 to T7 follow the handles T1 proved good.
+// Returns the defects; empty when valid.
 inline std::vector<Defect> check_topology(const Body& b) {
   std::vector<Defect> out;
   check_handles(b, out);
@@ -392,6 +484,7 @@ inline std::vector<Defect> check_topology(const Body& b) {
     check_partners(b, out);
     check_manifold(b, out);
     check_owners(b, out);
+    check_connected(b, out);
   }
   return out;
 }
