@@ -177,6 +177,8 @@ cad_add_test(topo_validate_owners SOURCES unit/topo/validate_owners_test.cpp
              REQUIRES src/cad/topo/validate.hpp agent-notes/T-063.md)
 cad_add_test(topo_validate_connected SOURCES unit/topo/validate_connected_test.cpp
              REQUIRES src/cad/topo/validate.hpp agent-notes/T-066.md)
+cad_add_test(topo_validate_euler SOURCES unit/topo/validate_euler_test.cpp
+             REQUIRES src/cad/topo/validate.hpp agent-notes/T-068.md)
 cad_add_test(topo_geometry SOURCES unit/topo/geometry_test.cpp
              REQUIRES src/cad/topo/geometry.hpp)
 cad_add_test(topo_euler_mev SOURCES unit/topo/euler_mev_test.cpp
