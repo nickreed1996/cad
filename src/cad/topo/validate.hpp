@@ -1,27 +1,35 @@
-// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T3 (M3).
+// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T5 (M3).
 //
 // What it is for. Every modeling operation's tests run this on the body the operation produced, so a
 // broken body is caught where it is made instead of several operations later.
 //
 // The rules live in docs/algorithms/brep-validity-and-euler.md, section "Validity" — read that for
-// what each code means. T1 (handle), T2 (ring) and T3 (chain) are implemented; the other codes are
-// declared now so the order of the list is fixed.
+// what each code means. T1 (handle), T2 (ring), T3 (chain), T4 (partner) and T5 (manifold) are
+// implemented; the other codes are declared now so the order of the list is fixed.
 //
 // What T2 catches: a next/prev pair that no longer point at each other, a coedge whose `next` is in
 // another loop, a ring that does not come back to its loop's `first`, and a ring that misses coedges
 // that name that loop (or runs through coedges that name another). What T3 catches: a gap between two
 // consecutive coedges, where one ends at a vertex the next does not start at.
 //
+// What T4 catches: a partner that is the coedge itself, a partner that does not point back, a
+// partner on another edge, or a partner that runs the same way as its coedge; and an edge whose
+// `coedge` belongs to another edge. What T5 catches: an edge used once, or three or more times —
+// not manifold. Together they make every edge the boundary between exactly two face sides, which is
+// what the edge names of SPEC 3.1.2 rely on.
+//
 // Order of the result. Defects come out by check, then by entity kind (vertex, edge, coedge, loop,
 // face, shell, lump, body), then by ascending index within a kind. Each (code, kind, index) triple
 // appears at most once: T1 reports a live entity once however many of its handle fields are bad, T2
 // a broken coedge once and a loop whose ring fails once. A valid body gives an empty list.
 //
-// Why the checks are ordered, and why T2 and T3 may follow handles freely. check_topology runs T2 and
-// T3 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body that
-// passed T1, every handle T2 or T3 follows names a live record: `next`, `prev` and `loop` of a live
-// coedge, `first` of a live loop. They do no range checks of their own. Called directly, check_rings
-// and check_chains have the same precondition: on a body that fails T1 they may follow a bad handle.
+// Why the checks are ordered, and why T2 to T5 may follow handles freely. check_topology runs T2 to
+// T5 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
+// that passed T1, every handle those checks follow names a live record: `next`, `prev` and `loop` of
+// a live coedge, `first` of a live loop, `coedge` of a live edge, `partner` of a live coedge, `edge`
+// of a live coedge. They do no range checks of their own. Called directly, check_rings, check_chains,
+// check_partners and check_manifold have the same precondition: on a body that fails T1 they may
+// follow a bad handle.
 //
 // Why the ring walk is bounded. A broken `next` chain can circle forever without reaching the loop's
 // `first`, so the walk from `first` stops after N steps, N = b.coedges.size(). A ring through `first`
@@ -33,9 +41,10 @@
 // coedge is not counted in its loop's ring either.
 //
 // Complexity: linear for a valid body — one pass over each array, plus the ring walks, which together
-// visit each coedge once because every coedge of a valid body lies in exactly one ring. For a broken
-// body each walk stops after at most N steps, so the cost is bounded by N per loop: O(L*N) in the
-// loop count.
+// visit each coedge once because every coedge of a valid body lies in exactly one ring. T4 adds a
+// pass over the edges and one over the coedges, T5 a pass over the coedges that counts uses into a
+// vector indexed by edge and one over the edges; no walks. For a broken body each walk stops after at
+// most N steps, so the cost is bounded by N per loop: O(L*N) in the loop count.
 //
 // Thread safety: reads the body only, so concurrent checks of the same body are safe.
 //
@@ -221,15 +230,68 @@ inline void check_chains(const Body& b, std::vector<Defect>& out) {
   }
 }
 
-// All topological checks in order: check_handles, and only when it found nothing, check_rings and
-// then check_chains (T3 runs whether or not T2 found anything) — T2 and T3 follow the handles T1
-// proved good. Returns the defects; empty when valid.
+// Check T4, the partner check, appending first one Defect{partner, edge, e} for each live edge e
+// whose `coedge` is not a use of e — at(b, e.coedge).edge != e — then one Defect{partner, coedge, i}
+// for each live coedge i whose partner p = at(b, c.partner) fails any of: c.partner != i,
+// p.partner == i, p.edge == c.edge, p.reversed != c.reversed. In: b, the body to check; out, appended
+// to and not cleared. Edges are visited in ascending index order, then coedges in ascending index
+// order; dead entities are skipped. Together the two rules make each edge the boundary between
+// exactly two face sides running opposite ways. Precondition: b has no T1 defect, since every handle
+// read here (a live edge's `coedge`, a live coedge's `partner`) is followed unchecked. Reads b only.
+// Linear: one pass over the edges and one over the coedges, with no walk.
+inline void check_partners(const Body& b, std::vector<Defect>& out) {
+  for (std::size_t e = 0; e < b.edges.size(); ++e) {
+    const EdgeId self{static_cast<std::uint32_t>(e)};
+    if (b.edges[e].alive && at(b, b.edges[e].coedge).edge != self) {
+      out.push_back(Defect{DefectCode::partner, EntityKind::edge, self.index});
+    }
+  }
+  for (std::size_t i = 0; i < b.coedges.size(); ++i) {
+    const Coedge& c = b.coedges[i];
+    if (!c.alive) {
+      continue;
+    }
+    const Coedge& p = at(b, c.partner);
+    const CoedgeId self{static_cast<std::uint32_t>(i)};
+    if (c.partner == self || p.partner != self || p.edge != c.edge || p.reversed == c.reversed) {
+      out.push_back(Defect{DefectCode::partner, EntityKind::coedge, self.index});
+    }
+  }
+}
+
+// Check T5, the manifold check, appending one Defect{manifold, edge, e} for each live edge e whose
+// number of live coedges with `edge` equal to e is not 2. In: b, the body to check; out, appended to
+// and not cleared. Edges are visited in ascending index order; dead edges and dead coedges do not
+// count and are not checked. An edge used once borders one face, one used three or more times
+// borders more than two: not manifold. Precondition: b has no T1 defect, since a live coedge's
+// `edge` indexes the count array unchecked. Reads b only. Linear: one pass over the coedges to
+// count, one over the edges.
+inline void check_manifold(const Body& b, std::vector<Defect>& out) {
+  std::vector<std::uint32_t> count(b.edges.size(), 0u);
+  for (const Coedge& c : b.coedges) {
+    if (c.alive) {
+      ++count[c.edge.index];
+    }
+  }
+  for (std::size_t e = 0; e < b.edges.size(); ++e) {
+    if (b.edges[e].alive && count[e] != 2u) {
+      out.push_back(Defect{DefectCode::manifold, EntityKind::edge, static_cast<std::uint32_t>(e)});
+    }
+  }
+}
+
+// All topological checks in order: check_handles, and only when it found nothing, check_rings,
+// check_chains, check_partners and check_manifold in that order (each later check runs whatever the
+// earlier ones found) — T2 to T5 follow the handles T1 proved good. Returns the defects; empty when
+// valid.
 inline std::vector<Defect> check_topology(const Body& b) {
   std::vector<Defect> out;
   check_handles(b, out);
   if (out.empty()) {
     check_rings(b, out);
     check_chains(b, out);
+    check_partners(b, out);
+    check_manifold(b, out);
   }
   return out;
 }
