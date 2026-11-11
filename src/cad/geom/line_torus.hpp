@@ -44,7 +44,7 @@
 // length. l.dir need not be unit. A hit may be negative, which puts it behind the origin.
 //
 // Reproducibility. No trigonometry is used: only + - * / and std::sqrt, which are exact or correctly
-// rounded, plus cad::math::poly_roots_in, which uses only those operations itself. Every expression
+// rounded, plus cad::math::poly_roots_in, which uses only those and std::fabs (exact). Every expression
 // is evaluated in the order written in the function body, so a given line and torus give
 // bit-identical hits in every build (docs/decisions/D-004).
 //
