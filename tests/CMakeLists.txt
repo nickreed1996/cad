@@ -169,8 +169,12 @@ cad_add_test(topo_validate_handles SOURCES unit/topo/validate_handles_test.cpp
 # T-060 extends validate.hpp, which already exists; its notes file marks the extension as done.
 cad_add_test(topo_validate_rings SOURCES unit/topo/validate_rings_test.cpp
              REQUIRES src/cad/topo/validate.hpp agent-notes/T-060.md)
+cad_add_test(topo_validate_partners SOURCES unit/topo/validate_partners_test.cpp
+             REQUIRES src/cad/topo/validate.hpp agent-notes/T-061.md)
 cad_add_test(topo_geometry SOURCES unit/topo/geometry_test.cpp
              REQUIRES src/cad/topo/geometry.hpp)
+cad_add_test(topo_euler_mev SOURCES unit/topo/euler_mev_test.cpp
+             REQUIRES src/cad/topo/euler.hpp)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp

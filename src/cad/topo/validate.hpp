@@ -1,25 +1,41 @@
-// validate.hpp — the B-rep validity checker: the defect list and check T1, the handle check (M3).
+// validate.hpp — the B-rep validity checker: the defect list and checks T1 to T3 (M3).
 //
 // What it is for. Every modeling operation's tests run this on the body the operation produced, so a
 // broken body is caught where it is made instead of several operations later.
 //
 // The rules live in docs/algorithms/brep-validity-and-euler.md, section "Validity" — read that for
-// what each code means. Only T1 (handle) is implemented so far; the other codes are declared now so
-// the order of the list is fixed.
+// what each code means. T1 (handle), T2 (ring) and T3 (chain) are implemented; the other codes are
+// declared now so the order of the list is fixed.
+//
+// What T2 catches: a next/prev pair that no longer point at each other, a coedge whose `next` is in
+// another loop, a ring that does not come back to its loop's `first`, and a ring that misses coedges
+// that name that loop (or runs through coedges that name another). What T3 catches: a gap between two
+// consecutive coedges, where one ends at a vertex the next does not start at.
 //
 // Order of the result. Defects come out by check, then by entity kind (vertex, edge, coedge, loop,
 // face, shell, lump, body), then by ascending index within a kind. Each (code, kind, index) triple
-// appears at most once: T1 reports a live entity once however many of its handle fields are bad. A
-// valid body gives an empty list, and nothing here follows a handle out of range.
+// appears at most once: T1 reports a live entity once however many of its handle fields are bad, T2
+// a broken coedge once and a loop whose ring fails once. A valid body gives an empty list.
 //
-// Why the checks are ordered. T1 tests every handle stored in a live entity, so T2 and the checks
-// after it may run only on a body that passed T1: they then follow handles freely without range
-// checks of their own.
+// Why the checks are ordered, and why T2 and T3 may follow handles freely. check_topology runs T2 and
+// T3 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body that
+// passed T1, every handle T2 or T3 follows names a live record: `next`, `prev` and `loop` of a live
+// coedge, `first` of a live loop. They do no range checks of their own. Called directly, check_rings
+// and check_chains have the same precondition: on a body that fails T1 they may follow a bad handle.
+//
+// Why the ring walk is bounded. A broken `next` chain can circle forever without reaching the loop's
+// `first`, so the walk from `first` stops after N steps, N = b.coedges.size(). A ring through `first`
+// has at most N coedges, so a walk that is not back at `first` after N steps never will be: it has
+// entered a cycle that does not contain `first`.
 //
 // Dead entities (alive == false) are not checked. A killed record keeps its slot until `compact` and
-// its fields may point anywhere; a live entity whose field points at a dead one is a defect.
+// its fields may point anywhere; a live entity whose field points at a dead one is a defect. A dead
+// coedge is not counted in its loop's ring either.
 //
-// Complexity: linear in the number of entities — one pass over each array, O(1) per record.
+// Complexity: linear for a valid body — one pass over each array, plus the ring walks, which together
+// visit each coedge once because every coedge of a valid body lies in exactly one ring. For a broken
+// body each walk stops after at most N steps, so the cost is bounded by N per loop: O(L*N) in the
+// loop count.
 //
 // Thread safety: reads the body only, so concurrent checks of the same body are safe.
 //
@@ -34,8 +50,8 @@
 
 namespace cad::topo {
 
-// Which rule a defect breaks (docs/algorithms/brep-validity-and-euler.md). Only handle is used so
-// far; the rest are declared now so the order of codes is fixed.
+// Which rule a defect breaks (docs/algorithms/brep-validity-and-euler.md). handle, ring and chain are
+// in use; the rest are declared now so the order of codes is fixed.
 enum class DefectCode : std::uint8_t { handle, ring, chain, partner, manifold, owner, connected, euler };
 
 // Which kind of entity a defect is about. body: the Body itself (index 0).
@@ -131,10 +147,90 @@ inline void check_handles(const Body& b, std::vector<Defect>& out) {
   }
 }
 
-// All topological checks in order. For now: check_handles. Returns the defects; empty when valid.
+// Check T2, the ring check, appending first one Defect{ring, coedge, i} for each live coedge i with
+// any of: at(b, c.next).prev != i, at(b, c.prev).next != i, at(b, c.next).loop != c.loop; then one
+// Defect{ring, loop, j} for each live loop j whose ring fails. In: b, the body to check; out,
+// appended to and not cleared. Coedges are visited in ascending index order, then loops in ascending
+// index order; dead entities are skipped. A loop's count is the number of live coedges whose `loop`
+// is it. A loop whose `first` is invalid (an isolated-vertex loop) fails when its count is not 0;
+// otherwise the walk below runs from `first` through `next`, stopping when it returns to `first` or
+// after N steps (N = b.coedges.size(), the bound that ends a chain that never returns), and the loop
+// passes when it came back to `first`, every coedge it visited names this loop, and the step count
+// equals the count — so a ring of fewer coedges than the loop owns, or one that runs through another
+// loop's coedges, fails. Precondition: b has no T1 defect, since the walk follows `next` unchecked.
+// Reads b only. Linear for a valid body; at most N steps per loop otherwise.
+inline void check_rings(const Body& b, std::vector<Defect>& out) {
+  for (std::size_t i = 0; i < b.coedges.size(); ++i) {
+    const Coedge& c = b.coedges[i];
+    const CoedgeId self{static_cast<std::uint32_t>(i)};
+    if (c.alive && (at(b, c.next).prev != self || at(b, c.prev).next != self ||
+                    at(b, c.next).loop != c.loop)) {
+      out.push_back(Defect{DefectCode::ring, EntityKind::coedge, self.index});
+    }
+  }
+  std::vector<std::uint32_t> count(b.loops.size(), 0u);
+  for (const Coedge& c : b.coedges) {
+    if (c.alive) {
+      ++count[c.loop.index];
+    }
+  }
+  const std::size_t n = b.coedges.size();
+  for (std::size_t j = 0; j < b.loops.size(); ++j) {
+    const Loop& l = b.loops[j];
+    if (!l.alive) {
+      continue;
+    }
+    bool bad = false;
+    if (!l.first.valid()) {
+      bad = count[j] != 0u;
+    } else {
+      const LoopId owner{static_cast<std::uint32_t>(j)};
+      CoedgeId c = l.first;
+      std::size_t steps = 0;
+      bool same = true;
+      do {
+        if (at(b, c).loop != owner) {
+          same = false;
+        }
+        ++steps;
+        c = at(b, c).next;
+      } while (c != l.first && steps != n);
+      bad = !(c == l.first && same && steps == static_cast<std::size_t>(count[j]));
+    }
+    if (bad) {
+      out.push_back(Defect{DefectCode::ring, EntityKind::loop, static_cast<std::uint32_t>(j)});
+    }
+  }
+}
+
+// Check T3, the chain check, appending one Defect{chain, coedge, i} for each live coedge i where
+// end(b, i) != start(b, at(b, i).next) — consecutive coedges of the ring that do not meet at a
+// vertex. In: b, the body to check; out, appended to and not cleared. Coedges are visited in
+// ascending index order; dead entities are skipped. Precondition: b has no T1 defect, and coedge i
+// and i's `next` are live, which is what `start` and `end` need for their edge. Reads b only. Linear
+// in the coedge count.
+inline void check_chains(const Body& b, std::vector<Defect>& out) {
+  for (std::size_t i = 0; i < b.coedges.size(); ++i) {
+    if (!b.coedges[i].alive) {
+      continue;
+    }
+    const CoedgeId self{static_cast<std::uint32_t>(i)};
+    if (end(b, self) != start(b, at(b, self).next)) {
+      out.push_back(Defect{DefectCode::chain, EntityKind::coedge, self.index});
+    }
+  }
+}
+
+// All topological checks in order: check_handles, and only when it found nothing, check_rings and
+// then check_chains (T3 runs whether or not T2 found anything) — T2 and T3 follow the handles T1
+// proved good. Returns the defects; empty when valid.
 inline std::vector<Defect> check_topology(const Body& b) {
   std::vector<Defect> out;
   check_handles(b, out);
+  if (out.empty()) {
+    check_rings(b, out);
+    check_chains(b, out);
+  }
   return out;
 }
 

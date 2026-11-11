@@ -56,3 +56,5 @@ T-053,2026-11-10,S,1,pass,none,5521,hit the timeout after committing; supervisor
 T-057,2026-11-10,M,1,pass,none,5402,Timed out after committing code; supervisor wrote notes and corrected the NaN comment
 T-055,2026-11-10,M,1,pass,none,5521,Body records and add/at/in_range/start/end first round; unchanged at merge
 T-056,2026-11-10,M,1,pass,none,3351,T1 handle check first round within the timeout; unchanged at merge
+T-058,2026-11-10,S,1,pass,none,4358,Geometry lookup switch first round within the timeout; unchanged at merge
+T-060,2026-11-10,M,1,pass,none,5401,Ring and chain checks first round; timed out after committing; supervisor reworded two header sentences

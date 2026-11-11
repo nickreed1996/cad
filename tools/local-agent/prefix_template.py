@@ -56,7 +56,10 @@ def setup_values():
     return {"model_path": props["model_path"], "model_ftype": props["model_ftype"],
             "llama_build": props["build_info"], "image_id": image,
             "settings_sha256": sha((SANDBOX / "settings.json").read_bytes()),
-            "qwen_md_sha256": sha((REPO / "QWEN.md").read_bytes())}
+            "qwen_md_sha256": sha((REPO / "QWEN.md").read_bytes()),
+            # Qwen Code loads AGENTS.md into the system message too (after QWEN.md), so an edit to it
+            # changes the prefix (found 2026-11-10: every run after the 13:05 AGENTS.md edit ran cold).
+            "agents_md_sha256": sha((REPO / "AGENTS.md").read_bytes())}
 
 
 class Capture(http.server.BaseHTTPRequestHandler):
