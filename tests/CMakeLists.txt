@@ -187,6 +187,8 @@ cad_add_test(topo_euler_mef SOURCES unit/topo/euler_mef_test.cpp
              REQUIRES src/cad/topo/euler.hpp agent-notes/T-065.md)
 cad_add_test(topo_euler_semv SOURCES unit/topo/euler_semv_test.cpp
              REQUIRES src/cad/topo/euler.hpp agent-notes/T-067.md)
+cad_add_test(topo_euler_kemr SOURCES unit/topo/euler_kemr_test.cpp
+             REQUIRES src/cad/topo/euler.hpp agent-notes/T-069.md)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
