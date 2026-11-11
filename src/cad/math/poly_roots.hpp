@@ -114,8 +114,12 @@ inline PolyRoots poly_roots_in(const std::array<double, 5>& c, int degree, doubl
   if (degree == 0) return out;
 
   std::array<double, 5> d{0.0, 0.0, 0.0, 0.0, 0.0};  // the derivative
-  const std::size_t nd = static_cast<std::size_t>(degree);
-  for (std::size_t k = 0; k < nd; ++k) d[k] = static_cast<double>(k + 1) * c[k + 1];
+  // The counter is an int compared with degree. Casting degree to std::size_t for the bound makes
+  // the -O3 build warn: it considers a call with a negative degree, which valid input never gives,
+  // where that bound is huge and the reads of c run past the end of the array.
+  for (int k = 0; k < degree; ++k)
+    d[static_cast<std::size_t>(k)] =
+        static_cast<double>(k + 1) * c[static_cast<std::size_t>(k + 1)];
   const PolyRoots crit = poly_roots_in(d, degree - 1, lo, hi);
 
   std::array<double, 5> b{lo, 0.0, 0.0, 0.0, hi};  // breakpoints: at most 1 + (degree - 1) + 1
