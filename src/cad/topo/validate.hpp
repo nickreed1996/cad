@@ -20,12 +20,13 @@
 // Why the checks are ordered, and why T2 and T3 may follow handles freely. check_topology runs T2 and
 // T3 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body that
 // passed T1, every handle T2 or T3 follows names a live record: `next`, `prev` and `loop` of a live
-// coedge, `first` of a live loop. They do no range checks of their own. Called on a body that failed
-// T1, check_rings and check_chains have that same precondition and are not expected to hold.
+// coedge, `first` of a live loop. They do no range checks of their own. Called directly, check_rings
+// and check_chains have the same precondition: on a body that fails T1 they may follow a bad handle.
 //
 // Why the ring walk is bounded. A broken `next` chain can circle forever without reaching the loop's
-// `first`, so the walk from `first` stops after N steps, N = b.coedges.size(): a walk of N+1 coedges
-// would repeat one, and a chain that repeats cannot come back to `first` as a ring does.
+// `first`, so the walk from `first` stops after N steps, N = b.coedges.size(). A ring through `first`
+// has at most N coedges, so a walk that is not back at `first` after N steps never will be: it has
+// entered a cycle that does not contain `first`.
 //
 // Dead entities (alive == false) are not checked. A killed record keeps its slot until `compact` and
 // its fields may point anywhere; a live entity whose field points at a dead one is a defect. A dead
