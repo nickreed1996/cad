@@ -1,5 +1,6 @@
-// prism.hpp — prism_topology: the topology of a prism over an n-sided base, built from the Euler
-// operators of cad/topo/euler.hpp (T-073, first file of the `ops` module).
+// prism.hpp — prism_topology and make_prism: the prism over an n-sided base, its topology built from
+// the Euler operators of cad/topo/euler.hpp (T-073) and its geometry added by make_prism (T-075;
+// first file of the `ops` module).
 //
 // The `ops` module holds the modeling operations: the calls that make and edit bodies, on top of the
 // geometry (geom), the boundary representation and its Euler operators (topo) and naming
@@ -32,26 +33,82 @@
 // vertex n + k at Pk + height, exactly; each face's ring runs anticlockwise seen from outside when
 // the base runs anticlockwise seen from the side the height points to.
 //
-// Preconditions: n >= 3, which is checked. Unchecked: that the base is a simple polygon, anticlockwise
-// seen from +height, and that height is not parallel to it — topology does not depend on these, the
-// geometry task will check them.
+// prism_topology is topology only: surfaces and curves are left unassigned (SurfaceKind::none,
+// CurveKind::none). Its precondition is n >= 3, which it checks. That the base is a simple polygon,
+// anticlockwise seen from +height, and that height is not parallel to it, are unchecked there because
+// the topology does not depend on them; make_prism checks all but the simple polygon.
 //
-// Topology only. Surfaces and curves are left unassigned (SurfaceKind::none, CurveKind::none);
-// make_prism in a later task puts a plane on each face and a line on each edge.
+// What make_prism adds. First the input checks, which report one PrismError for the first rule that
+// applied, then the geometry that turns the skeleton into a solid: one plane per face, added in face
+// order, and one line per edge, added in edge order, so the result passes check_topology and
+// check_geometry.
 //
-// Complexity: O(n) operator calls. Each is O(1) except mef, whose relink walks the coedges that move
-// to the new loop; that walk is O(n) here, so O(n²) for the whole prism — fine for a base polygon.
+// Why the error order is fixed. too_few_points, bad_tolerance, not_finite, degenerate_base,
+// not_planar, flat, clockwise, in that order and once each. An input can break several rules at once,
+// and a caller or a test that only gets one reason must always get the same one. The size and
+// tolerance checks come first because everything after them indexes base[0] and compares against tol,
+// and the finiteness check before the rest because a later check fed a NaN or an infinity would
+// report a geometric reason (degenerate, not planar) for what is really bad input.
 //
-// Thread safety: builds and returns a new Body; nothing shared, no global state.
+// Why each check is strict or inclusive where it is. Every tolerance test is written with ! around
+// the comparison it wants to pass, so a NaN fails it rather than passing by being unordered.
+//   - bad_tolerance: !(isfinite(tol) && tol > 0.0). tol bounds every later comparison, so NaN, an
+//     infinite tol and tol <= 0 are all refused; the smallest positive denormal is accepted.
+//   - degenerate_base (edges): an edge of exactly tol is refused (strict) because a vertex pair that
+//     close is not distinguishable from one vertex at this tolerance.
+//   - degenerate_base (area): normalized is inclusive, so |N| of exactly tol * tol is refused too.
+//   - not_planar: a point at exactly tol from the base plane is accepted (inclusive) — the tolerance
+//     says how far a point may be from where it belongs, and that is as far as it may be.
+//   - flat: a height's component of exactly tol along the normal is refused (strict), same reason as
+//     an edge of exactly tol.
 //
-// Only <cstddef>, <optional>, <vector>, cad/math/point3.hpp, cad/math/vec3.hpp, cad/topo/body.hpp
-// and cad/topo/euler.hpp.
+// The fan normal, and why it is summed from P0 in that order. N = sum over k = 1 .. n-2 of
+// cross(Pk - P0, P(k+1) - P0), accumulated in that order: summing differences from one point keeps
+// the operands small when the base sits far from the origin (a sum of cross(Pk, P(k+1)) would cancel
+// large terms), and a fixed order and fixed operands give the same bits in every build (D-004). |N| is twice the base's area, so comparing it with tol * tol compares twice
+// the area with the square of the tolerance: what is left is a sliver too thin to put a normal on, or
+// a row of points that is not a face at all.
+//
+// Why each plane's normal points out of the solid, and why face.reversed therefore stays false. The
+// top's plane takes nhat, which the height's positive component along it shows is the side the
+// material is swept towards; the bottom takes -nhat. A side over base edge k -> k+1 is spanned by
+// d = P(k+1) - Pk and height, so cross(d, height) is its normal; for a base that is a simple polygon
+// turning anticlockwise about nhat, that points away from the base's interior. A reversed face would
+// negate an already outward normal and point it in.
+//
+// Why each line runs from v0 to v1 with t0 = 0 and t1 = length(v1 - v0). line_through normalizes, so
+// the curve's parameter is a distance along the edge measured from v0, the range is increasing with
+// t0 < t1 (G1), and point_at at t0 and t1 are the two vertex points (G2).
+//
+// Tolerances. make_prism sets none of them itself: every vertex and edge gets tol = b.tol from the
+// Euler operators prism_topology calls, and make_prism passes its tol straight through as b.tol.
+//
+// Unchecked by make_prism too: that the base is a simple polygon. A self-crossing base gives a body
+// that passes check_topology and check_geometry but is not a solid.
+//
+// Complexity: make_prism's checks are O(n), then prism_topology (below), then O(n) to add the n + 2
+// planes and 3n lines.
+//
+// Complexity of prism_topology: O(n) operator calls. Each is O(1) except mef, whose relink walks the
+// coedges that move to the new loop; that walk is O(n) here, so O(n²) for the whole prism — fine for
+// a base polygon.
+//
+// Thread safety: both build and return a new Body; nothing shared, no global state.
+//
+// Only <cmath>, <cstddef>, <cstdint>, <optional>, <utility>, <vector>, cad/geom/line.hpp,
+// cad/geom/plane.hpp, cad/math/point3.hpp, cad/math/vec3.hpp, cad/topo/body.hpp and
+// cad/topo/euler.hpp.
 #pragma once
 
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
+#include "cad/geom/line.hpp"
+#include "cad/geom/plane.hpp"
 #include "cad/math/point3.hpp"
 #include "cad/math/vec3.hpp"
 #include "cad/topo/body.hpp"
@@ -116,6 +173,123 @@ inline std::optional<cad::topo::Body> prism_topology(const std::vector<cad::math
     a = cad::topo::mef(b, l, a, u[(k + 1) % n])->n1;
 
   return b;
+}
+
+// Why make_prism refused its input, and what it checked first. The checks run in the order of the
+// enumerators (see make_prism), so for an input that breaks several rules the caller always gets the
+// same, single reason; a test can rely on which one is reported.
+enum class PrismError : std::uint8_t {
+  none,            // success
+  too_few_points,  // base.size() < 3
+  bad_tolerance,   // !(std::isfinite(tol) && tol > 0.0)
+  not_finite,      // a coordinate of height or of a base point is not finite (NaN or infinite)
+  degenerate_base, // an edge of the base (closing edge included) is not longer than tol, or the
+                   // base has (almost) no area: see step 5
+  not_planar,      // a base point is more than tol from the base plane
+  flat,            // the height's component along the base normal is not more than tol
+  clockwise,       // the base turns clockwise seen from the side height points to
+};
+
+// The result of make_prism: on success error == none and body is the prism; otherwise body is an
+// empty Body (default-constructed: no entities, no geometry).
+struct PrismBuild {
+  PrismError error = PrismError::none;
+  cad::topo::Body body;
+};
+
+// The solid prism over base (P0 .. P(n-1)) swept by height, with tolerance tol.
+//
+// Inputs: the base points in order around the polygon, the height vector (the displacement from a
+// base point to the point above it) and tol > 0, the body's linear tolerance, which every new vertex
+// and edge takes. On success body is the prism from prism_topology with tol = b.tol, one plane per
+// face in face order stored in b.faces[f].surface with face.reversed left false, and one line per
+// edge in edge order stored in e.curve with t0 = 0 and t1 the edge's length. On failure error names
+// the first rule that applied, checked in the order of the PrismError enumerators, and body is empty.
+//
+// The planes and lines are the fixed formulas in this function's body, so the same input gives the
+// same bits in every build (D-004). Unchecked: that the base is a simple polygon (no edge crosses
+// another); a self-crossing base gives a body that passes check_topology and check_geometry but is
+// not a solid. Not noexcept: the body's vectors may allocate.
+inline PrismBuild make_prism(const std::vector<cad::math::Point3>& base, cad::math::Vec3 height,
+                             double tol) {
+  const auto fail = [](PrismError e) { return PrismBuild{e, cad::topo::Body{}}; };
+  const std::size_t n = base.size();
+
+  // 1 and 2. Size and tolerance first: the checks below index base[0] and compare against tol.
+  if (n < 3)
+    return fail(PrismError::too_few_points);
+  if (!(std::isfinite(tol) && tol > 0.0))
+    return fail(PrismError::bad_tolerance);
+
+  // 3. Every coordinate finite. Written with ! and isfinite so a NaN or an infinite coordinate fails.
+  if (!(std::isfinite(height.x) && std::isfinite(height.y) && std::isfinite(height.z)))
+    return fail(PrismError::not_finite);
+  for (const cad::math::Point3& p : base)
+    if (!(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z)))
+      return fail(PrismError::not_finite);
+
+  // 4. Every edge of the base, the closing edge included, longer than tol (strict: exactly tol fails).
+  for (std::size_t k = 0; k < n; ++k)
+    if (!(cad::math::distance(base[k], base[(k + 1) % n]) > tol))
+      return fail(PrismError::degenerate_base);
+
+  // 5. The fan normal. |N| is twice the base's area, so a base that is a line or a sliver gives
+  // |N| <= tol * tol and no usable normal. The sum runs from P0 in this order so the bits are fixed.
+  cad::math::Vec3 N{0.0, 0.0, 0.0};
+  for (std::size_t k = 1; k + 1 < n; ++k)
+    N = N + cad::math::cross(base[k] - base[0], base[k + 1] - base[0]);
+  const std::optional<cad::math::Vec3> nhat = cad::math::normalized(N, tol * tol);
+  if (!nhat)
+    return fail(PrismError::degenerate_base);
+
+  // 6. Every base point within tol of the plane through P0 with normal nhat (inclusive).
+  for (std::size_t k = 1; k < n; ++k)
+    if (!(std::fabs(cad::math::dot(base[k] - base[0], *nhat)) <= tol))
+      return fail(PrismError::not_planar);
+
+  // 7. The height must leave the base plane, and along nhat — nhat points to the side the base turns
+  // anticlockwise about, so h > 0 is the anticlockwise case prism_topology requires.
+  const double h = cad::math::dot(height, *nhat);
+  if (!(std::fabs(h) > tol))
+    return fail(PrismError::flat);
+  if (h < 0.0)
+    return fail(PrismError::clockwise);
+
+  // 8. The skeleton. The operators give every vertex and edge tol = b.tol.
+  cad::topo::Body b = *prism_topology(base, height, tol);
+
+  // 9. One plane per face, its normal pointing out of the solid: the top along nhat, the bottom
+  // against it, a side along cross(d, height), which points away from the base's interior because
+  // the base turns anticlockwise about nhat. Every one succeeds after steps 4 to 7.
+  const cad::math::Vec3 x0 = base[1] - base[0];
+  for (std::size_t f = 0; f < b.faces.size(); ++f) {
+    cad::geom::Plane plane;
+    if (f == 0) {
+      plane = *cad::geom::make_plane(base[0] + height, *nhat, x0, 0.0);
+    } else if (f == 1) {
+      plane = *cad::geom::make_plane(base[0], -*nhat, x0, 0.0);
+    } else {
+      const std::size_t k = f - 2;
+      const cad::math::Vec3 d = base[(k + 1) % n] - base[k];
+      plane = *cad::geom::make_plane(base[k], cad::math::cross(d, height), d, 0.0);
+    }
+    const cad::topo::SurfaceRef ref = cad::topo::add_surface(b, plane);
+    b.faces[f].surface = ref;
+  }
+
+  // 10. One line per edge, from its v0 to its v1. line_through gives a unit direction, so t is
+  // distance along the edge and the range is [0, length].
+  for (cad::topo::Edge& e : b.edges) {
+    const cad::math::Point3 a = cad::topo::at(b, e.v0).point;
+    const cad::math::Point3 z = cad::topo::at(b, e.v1).point;
+    const cad::topo::CurveRef ref = cad::topo::add_curve(b, *cad::geom::line_through(a, z, 0.0));
+    e.curve = ref;
+    e.t0 = 0.0;
+    e.t1 = cad::math::length(z - a);
+  }
+
+  // 11. Done.
+  return {PrismError::none, std::move(b)};
 }
 
 }  // namespace cad::ops
