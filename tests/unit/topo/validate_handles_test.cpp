@@ -45,9 +45,12 @@ std::string show(const std::vector<Defect>& d) {
   return s;
 }
 
-// Exactly the defects listed, as handle defects, in this order.
+// check_handles gives exactly the defects listed, as handle defects, in this order. (check_handles,
+// not check_topology: some bodies here pass T1 but break later checks, which check_topology also runs
+// since T-060.)
 bool only(const t::Body& b, std::vector<std::pair<EntityKind, std::uint32_t>> want) {
-  const std::vector<Defect> d = t::check_topology(b);
+  std::vector<Defect> d;
+  t::check_handles(b, d);
   bool ok = d.size() == want.size();
   for (std::size_t i = 0; ok && i < d.size(); ++i)
     ok = d[i].code == DefectCode::handle && d[i].kind == want[i].first && d[i].index == want[i].second;

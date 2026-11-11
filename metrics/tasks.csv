@@ -54,3 +54,5 @@ T-048,2026-11-10,M,3,pass,timeout;timeout,16204,rounds 1-2 timed out with no edi
 T-054,2026-11-10,S,1,pass,none,2503,first topo header; comments unchanged
 T-053,2026-11-10,S,1,pass,none,5521,hit the timeout after committing; supervisor corrected the NaN paragraph for segment_box
 T-057,2026-11-10,M,1,pass,none,5402,Timed out after committing code; supervisor wrote notes and corrected the NaN comment
+T-055,2026-11-10,M,1,pass,none,5521,Body records and add/at/in_range/start/end first round; unchanged at merge
+T-056,2026-11-10,M,1,pass,none,3351,T1 handle check first round within the timeout; unchanged at merge
