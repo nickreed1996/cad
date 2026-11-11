@@ -160,6 +160,8 @@ cad_add_test(geom_bounds SOURCES unit/geom/bounds_test.cpp
              REQUIRES src/cad/geom/bounds.hpp)
 cad_add_test(geom_ellipse_project SOURCES unit/geom/ellipse_project_test.cpp
              REQUIRES src/cad/geom/ellipse_project.hpp)
+cad_add_test(geom_line_torus SOURCES unit/geom/line_torus_test.cpp
+             REQUIRES src/cad/geom/line_torus.hpp)
 cad_add_test(topo_handle SOURCES unit/topo/handle_test.cpp
              REQUIRES src/cad/topo/handle.hpp)
 cad_add_test(topo_body SOURCES unit/topo/body_test.cpp
