@@ -61,3 +61,4 @@ T-060,2026-11-10,M,1,pass,none,5401,Ring and chain checks first round; timed out
 T-061,2026-11-10,M,1,pass,none,3853,Partner and manifold checks first round within the timeout (cold start); unchanged at merge
 T-059,2026-11-10,M,3,pass,build-error;build-error,11864,Round 1 timed out with sign-conversion errors; round 2 hit a GCC -O3 aggressive-loop warning; round 3 fixed it
 T-062,2026-11-10,M,2,pass,no-change,5314,Round 1 ended its turn without a tool call; round 2 passed using the prefix template; one header sentence reworded
+T-063,2026-11-10,M,1,pass,none,5401,Owner check passed round 1; timed out just after committing code and notes; unchanged at merge
