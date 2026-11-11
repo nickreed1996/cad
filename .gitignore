@@ -1,2 +1,3 @@
 build/
 Testing/
+__pycache__/
