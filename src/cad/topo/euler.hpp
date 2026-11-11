@@ -18,8 +18,8 @@
 // (CurveKind::none with t0 = t1 = 0.0); the caller assigns the geometry afterwards. A new vertex or
 // edge takes the body's tolerance b.tol.
 //
-// Append-only (docs/decisions/D-009). Each operator appends its new records — which is also the
-// entity order, so the handles a result struct reports count up from 0 and never repeat — and links
+// Append-only (docs/decisions/D-009). Each operator appends its new records, so creation order is
+// entity order and each new record's handle is its array's size before the append; then it links
 // them. Nothing here reuses a slot or marks an entity dead.
 //
 // Failure. `mev` checks its preconditions first: if one fails it returns std::nullopt and the body is
