@@ -265,3 +265,5 @@ endif()
 
 cad_add_test(ops_prism_topology SOURCES unit/ops/prism_topology_test.cpp
              REQUIRES src/cad/ops/prism.hpp)
+cad_add_test(ops_make_prism SOURCES unit/ops/make_prism_test.cpp
+             REQUIRES src/cad/ops/prism.hpp agent-notes/T-075.md)
