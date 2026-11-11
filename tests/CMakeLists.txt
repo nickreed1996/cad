@@ -111,6 +111,8 @@ cad_add_test(math_segment2 SOURCES unit/math/segment2_test.cpp
              REQUIRES src/cad/math/segment2.hpp src/cad/math/predicates.hpp)
 cad_add_test(math_polygon2 SOURCES unit/math/polygon2_test.cpp
              REQUIRES src/cad/math/polygon2.hpp agent-notes/T-076.md)
+cad_add_test(mesh_ear_clip SOURCES unit/mesh/ear_clip_test.cpp
+             REQUIRES src/cad/mesh/ear_clip.hpp agent-notes/T-080.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
