@@ -22,23 +22,28 @@
 // face of another shell, and a shell made of two or more pieces that share no edge — including a face
 // with no loops, which has no coedges and so connects to nothing. A partner that crosses into another
 // shell joins nothing: faces connected only through a face of another shell are not connected, because
-// that face is not part of this shell, so it cannot be the shared boundary that joins them.
+// that face is not part of this shell, so it cannot be the shared boundary that joins them. What T8
+// catches: counts that no local rule sees, such as a stray loop that should not be there, or a face
+// that should have been two. A shell is skipped when one of its faces has no loops or lies on a torus:
+// such a face need not be a disk with holes, and the formula does not apply to that shell. The value
+// must be even and at most 2 because x = 2(1 - G), where G is the number of handles and G >= 0: 2 for a
+// sphere-like shell, 0 for a torus-like one, -2 for two handles.
 //
 // Order of the result. Defects come out by check, then by entity kind (vertex, edge, coedge, loop,
 // face, shell, lump, body), then by ascending index within a kind. Each (code, kind, index) triple
 // appears at most once: T1 reports a live entity once however many of its handle fields are bad, T2
 // a broken coedge once and a loop whose ring fails once, T7 a crossing coedge once and a shell left
-// in pieces once. A valid body gives an empty list.
+// in pieces once, T8 a shell once. A valid body gives an empty list.
 //
-// Why the checks are ordered, and why T2 to T7 may follow handles freely. check_topology runs T2 to
-// T7 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
+// Why the checks are ordered, and why T2 to T8 may follow handles freely. check_topology runs T2 to
+// T8 only when T1 found nothing, and T1 tests every handle stored in a live entity — so in a body
 // that passed T1, every handle those checks follow names a live record: `next`, `prev` and `loop` of
 // a live coedge, `first` of a live loop, `coedge` of a live edge, `partner` of a live coedge, `edge`
 // of a live coedge, `face` of a live loop, `first_loop` of a live face, `shell` of a live face,
 // `first_face` of a live shell, `first_shell` of a live lump, the body's `first_lump`, and the `next`
 // of a live loop, face, shell and lump. They do no range checks of their own. Called directly,
-// check_rings, check_chains, check_partners, check_manifold, check_owners and check_connected have
-// the same precondition: on a body that fails T1 they may follow a bad handle.
+// check_rings, check_chains, check_partners, check_manifold, check_owners, check_connected and
+// check_euler have the same precondition: on a body that fails T1 they may follow a bad handle.
 //
 // Why the ring walk is bounded. A broken `next` chain can circle forever without reaching the loop's
 // `first`, so the walk from `first` stops after N steps, N = b.coedges.size(). A ring through `first`
@@ -60,13 +65,15 @@
 // vector indexed by edge and one over the edges; no walks. T6 adds four walks over the loops, faces,
 // shells and lumps, which visit each entity once for a valid body. T7 adds a pass over the coedges and
 // one over the faces with a union-find; path halving without union by rank is O(n log n) at worst and
-// near linear in practice. For a broken body each walk stops after at most N steps, so the cost is
-// bounded by N per loop: O(L*N) in the loop count, and by the array size plus one per face, shell and
-// lump for T6.
+// near linear in practice. T8 adds passes over the faces, loops and edges and a sort of at most 2E + L
+// (shell, vertex) pairs, so O(n log n) for it. For a broken body each walk stops after at most N
+// steps, so the cost is bounded by N per loop: O(L*N) in the loop count, and by the array size plus
+// one per face, shell and lump for T6.
 //
 // Thread safety: reads the body only, so concurrent checks of the same body are safe.
 //
-// Only <cstdint> and <vector>, cad/topo/body.hpp and cad/topo/handle.hpp.
+// The includes are <algorithm>, <cstdint>, <utility> and <vector>, plus cad/topo/body.hpp and
+// cad/topo/handle.hpp.
 #pragma once
 
 #include <algorithm>
