@@ -276,6 +276,9 @@ cad_add_test(lang_format_comment_rule_a SOURCES unit/lang/format_comment_rule_a_
              REQUIRES agent-notes/T-047.md src/cad/lang/format.cpp)
 cad_add_test(lang_expr_format SOURCES unit/lang/expr_format_test.cpp
              REQUIRES src/cad/lang/expr_format.hpp src/cad/lang/expr_format.cpp src/cad/lang/expr_parser.cpp src/cad/lang/ast.cpp src/cad/lang/lexer.cpp)
+# T-106 changes existing files only (D-010: statement values): the test waits on the task's notes file.
+cad_add_test(lang_statement_value SOURCES unit/lang/statement_value_test.cpp
+             REQUIRES agent-notes/T-106.md src/cad/lang/parser.cpp src/cad/lang/format.cpp)
 
 # --- cli ---------------------------------------------------------------------------------------
 cad_add_test(cli_fmt SOURCES unit/cli/fmt_test.cpp

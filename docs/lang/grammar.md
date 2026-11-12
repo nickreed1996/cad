@@ -35,7 +35,7 @@ Rules:
 ## Syntax (EBNF)
 ```
 file        = { sep } statement { sep } EOF ;            (* exactly one top-level statement: part or assembly *)
-statement   = IDENT { argument } [ block ] ;
+statement   = IDENT { argument } [ "=" expression ] [ block ] ;   (* the value: D-010 *)
 block       = "{" { sep } [ statement { sep { sep } statement } { sep } ] "}" ;
 sep         = NEWLINE | ";" ;
 argument    = expression ;
@@ -50,14 +50,20 @@ path        = IDENT { "." IDENT | "[" expression "]" } ;  (* cable_slot.floor, m
 call_args   = "(" [ call_arg { "," call_arg } ] ")" ;
 call_arg    = [ IDENT ":" ] expression ;                  (* positional or named *)
 ```
-`&` and `=` are reserved for later use (edge selections and parameter assignment) and are rejected by
-the v0.1 parser if they appear.
+`&` is reserved for later use (edge selections) and is rejected by the parser if it appears.
+
+A statement may end in `= expression`, its **value** (D-010): `param wall = 2mm` is the statement
+`param` with the argument `wall` and the value `2mm`. At most one `=` per statement, after its
+arguments and before its block, followed by exactly one expression. The grammar does not say which
+statements may have a value; `cad/model` does (for now only `param`).
 
 Notes:
 - A statement's arguments end at the first `{`, separator, or `}`. So `setup top { access +Z }` is the
   statement `setup` with argument `top` and a block containing `access +Z`.
 - Juxtaposed arguments are separate: `type tapped "M5x0.8"` has two arguments, `tapped` and the string.
 - A tuple has at least two elements; `(x)` is just a parenthesized expression.
+- A value ends where an argument ends: `param a = 2 3` is an error at `3` (one expression only), and
+  `x = 1 = 2` is an error at the second `=`.
 
 ## Example
 ```part-source
@@ -90,7 +96,9 @@ examples, a `part-source` block is what an author may write and the `part` block
 
 ### Layout
 One statement per line, at two spaces of indentation per block level. A statement is its keyword, then
-each argument after one space, then its block; `;` is never written. A block with no items prints as
+each argument after one space, then ` = ` and its value if it has one (D-010), then its block; `;` is
+never written. The value is printed like an argument but is never wrapped for merging (the `= ` before
+it already separates it). A block with no items prints as
 ` {}`; a block with items prints `{` on the header line, the items one per line at depth + 1, and a
 closing `}` back at the statement's own depth. Lines are never wrapped, however long they get, and the
 file ends with exactly one newline.

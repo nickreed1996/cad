@@ -15,6 +15,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-007](D-007-mit-license.md) | MIT license | Accepted |
 | [D-008](D-008-line-surface-intersection-shift.md) | Line-surface intersections solve from the closest approach | Accepted |
 | [D-009](D-009-brep-layout-and-handles.md) | B-rep layout (coedges, no seams), typed handles, no slot reuse | Accepted |
+| [D-010](D-010-statement-value.md) | A statement may end in `= expression` (parameters) | Accepted |
 
 ## Template
 ```
