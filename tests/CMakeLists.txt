@@ -139,6 +139,8 @@ cad_add_test(io_threemf SOURCES unit/io/threemf_test.cpp
              REQUIRES src/cad/io/threemf.hpp agent-notes/T-095.md)
 cad_add_test(io_stl_read SOURCES unit/io/stl_read_test.cpp
              REQUIRES src/cad/io/stl_read.hpp agent-notes/T-099.md)
+cad_add_test(io_stl_read_ascii SOURCES unit/io/stl_read_ascii_test.cpp
+             REQUIRES src/cad/io/stl_read_ascii.hpp agent-notes/T-104.md)
 cad_add_test(io_obj SOURCES unit/io/obj_test.cpp
              REQUIRES src/cad/io/obj.hpp agent-notes/T-102.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
