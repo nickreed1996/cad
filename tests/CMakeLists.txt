@@ -115,6 +115,8 @@ cad_add_test(mesh_ear_clip SOURCES unit/mesh/ear_clip_test.cpp
              REQUIRES src/cad/mesh/ear_clip.hpp agent-notes/T-080.md)
 cad_add_test(mesh_ear_clip_bridged SOURCES unit/mesh/ear_clip_bridged_test.cpp
              REQUIRES src/cad/mesh/ear_clip.hpp agent-notes/T-087.md)
+cad_add_test(mesh_bridge_holes SOURCES unit/mesh/bridge_holes_test.cpp
+             REQUIRES src/cad/mesh/bridge_holes.hpp agent-notes/T-089.md)
 cad_add_test(mesh_body_mesh SOURCES unit/mesh/body_mesh_test.cpp
              REQUIRES src/cad/mesh/body_mesh.hpp agent-notes/T-081.md)
 cad_add_test(mesh_props SOURCES unit/mesh/mesh_props_test.cpp
