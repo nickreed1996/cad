@@ -1,8 +1,8 @@
 // euler_inverse.hpp — the inverse Euler operators: each one undoes a single operator of
 // cad/topo/euler.hpp, for an operation that tries a construction step and backs out of it, and for
 // the history/undo machinery later. The full list of inverses is in
-// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef, jekv, mfkrh and
-// mekr are the ones implemented so far.
+// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; all six of them are here:
+// kev, kef, jekv, mfkrh, mekr and kvfs.
 //
 // kev (kill edge and vertex) removes the spur edge mev added and the vertex at its free end. Count
 // change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0, so the count identity is unchanged and a body that
@@ -139,6 +139,22 @@
 // to a new loop, and the new loop goes right after keep. Where a or z was invalid the
 // isolated-vertex loop comes back in place of that part.
 //
+// kvfs (kill vertex, face and shell) takes the lump l out of the body's lump list and kills it with
+// the one shell, one face, one isolated-vertex loop and one vertex that lump holds: the inverse of
+// mvfs, and the last of the six inverses. Count change: ΔV −1, ΔF −1, ΔL −1, ΔS −1; ΔE and ΔG are 0.
+// V − E + 2F − L − 2S + 2G then changes by −1 + 2(−1) − (−1) − 2(−1) = 0, so the count identity is
+// unchanged and a body that was topologically valid is valid again once kvfs returns.
+//
+// Why the lump must hold exactly what mvfs made. kvfs kills one shell, one face, one loop and one
+// vertex and nothing else, so a lump with a second shell, face or loop, or with a loop that has
+// coedges, would leave those records and everything below them pointing at a dead lump. Removing
+// such a lump is a job for a later operation that kills a whole region, not for an Euler operator.
+//
+// The lump-list unlink. l leaves the list along the same `next` chain mvfs built it with, whether or
+// not l was the head: where l is b.first_lump the head moves to at(b, l).next, which is why the head
+// of the body's single lump goes invalid again. A lump is named by the list and by the `lump` field of
+// its shells; l's only shell s dies with it, so no live record is left naming l.
+//
 // Append-only (docs/decisions/D-009). A killed record keeps its slot and every field but `alive`, and
 // slots are never reused. kev sets alive = false on the edge, its two coedges and the tip, and changes
 // no other field of those four. kef sets alive = false on the edge, its two coedges, the killed face
@@ -148,9 +164,11 @@
 // nothing: no record loses `alive`, and the only fields of records that existed before it are the two
 // links that move l (the `next` of its predecessor in f's list, and l's own `next`), l's `face`, and
 // the `next` of the last face of s. mekr kills only kill: it sets alive = false on that one record and
-// changes no other field of it.
+// changes no other field of it. kvfs sets alive = false on the lump, shell, face, loop and vertex, and
+// changes no other field of those five; the only field of any other record it writes is the `next` of
+// the lump before l in the body's lump list, or b.first_lump itself.
 //
-// Three of the five operators append nothing, so no record moves and nothing is allocated: there is
+// Four of the six operators append nothing, so no record moves and nothing is allocated: there is
 // no reallocation hazard, and every record is read and written through `at`. mfkrh appends exactly
 // one face, and does so before the shell's face list is walked; it keeps no reference into b.faces
 // across the append, so the reallocation it may cause invalidates nothing. mekr appends an edge and
@@ -158,12 +176,13 @@
 // after them through `at`, so the reallocation they may cause invalidates nothing.
 // Complexity: kev O(1), kef O(length of p's ring + length of the shell's face list), jekv O(edges of
 // b) for the count of V's edge ends and O(1) for the rest, mfkrh O(loops of f + faces of s),
-// mekr O(length of kill's ring + loops of f).
+// mekr O(length of kill's ring + loops of f), kvfs O(lumps of b) for the walk to l's predecessor and
+// O(1) for the rest.
 //
-// Thread safety: all five operators write b. No other access to b may overlap the call.
+// Thread safety: all six operators write b. No other access to b may overlap the call.
 //
 // Precondition: b has no topological defect (check_topology is empty), so the edges, coedges, loops,
-// faces, shells and vertices they name are all in range.
+// faces, shells, lumps and vertices they name are all in range.
 //
 // Only <optional> and cad/topo/body.hpp.
 #pragma once
@@ -596,6 +615,74 @@ inline std::optional<MekrResult> mekr(Body& b, LoopId keep, CoedgeId a, LoopId k
   }
   at(b, kill).alive = false;
   return MekrResult{edge, n1, n2};
+}
+
+// The entities kvfs killed with the lump.
+struct KvfsResult {
+  ShellId shell;
+  FaceId face;
+  LoopId loop;
+  VertexId vertex;
+};
+
+// Kill lump l and the one shell, one face, one isolated-vertex loop and one vertex it holds: the
+// inverse of mvfs. Count change: ΔV −1, ΔF −1, ΔL −1, ΔS −1; ΔE and ΔG are 0. V − E + 2F − L − 2S +
+// 2G changes by −1 + 2(−1) − (−1) − 2(−1) = 0, so the count identity holds and a body that was
+// topologically valid is valid again once kvfs returns.
+// Preconditions, checked in this order; if one fails, return std::nullopt and change nothing:
+//   1. in_range(b, l) and at(b, l).alive;
+//   2. s = at(b, l).first_shell is valid and at(b, s).next is not (one shell, no voids);
+//   3. f = at(b, s).first_face is valid and at(b, f).next is not (one face);
+//   4. o = at(b, f).first_loop is valid and at(b, o).next is not (one loop);
+//   5. at(b, o).first is not valid and v = at(b, o).vertex is valid (an isolated-vertex loop: no
+//      edge).
+// Steps, in this order:
+//   1. Take l out of the body's lump list: if b.first_lump == l, set b.first_lump = at(b, l).next;
+//      otherwise walk from b.first_lump along next to the lump x with at(b, x).next == l, and set
+//      at(b, x).next = at(b, l).next.
+//   2. Set alive = false on l, s, f, o and v. No other field of those five records changes (D-009).
+//   Return KvfsResult{s, f, o, v}.
+// Nothing is appended. After mvfs(b, p) returns r, kvfs(b, r.lump) leaves every record that existed
+// before mvfs exactly as it was (b.first_lump too), and the five records mvfs appended dead.
+// Precondition: b has no topological defect (check_topology is empty), so the handles followed above
+// are in range.
+// Complexity O(lumps of b) for the walk; O(1) for the rest.
+inline std::optional<KvfsResult> kvfs(Body& b, LumpId l) {
+  if (!in_range(b, l) || !at(b, l).alive)
+    return std::nullopt;
+  const ShellId s = at(b, l).first_shell;
+  if (!s.valid() || at(b, s).next.valid())
+    return std::nullopt;
+  const FaceId f = at(b, s).first_face;
+  if (!f.valid() || at(b, f).next.valid())
+    return std::nullopt;
+  const LoopId o = at(b, f).first_loop;
+  if (!o.valid() || at(b, o).next.valid())
+    return std::nullopt;
+  if (at(b, o).first.valid())
+    return std::nullopt;
+  const VertexId v = at(b, o).vertex;
+  if (!v.valid())
+    return std::nullopt;
+
+  // l leaves the body's lump list by the same `next` chain that built it.
+  if (b.first_lump == l) {
+    b.first_lump = at(b, l).next;
+  } else {
+    for (LumpId x = b.first_lump; x.valid(); x = at(b, x).next) {
+      if (at(b, x).next != l)
+        continue;
+      at(b, x).next = at(b, l).next;
+      break;
+    }
+  }
+
+  at(b, l).alive = false;
+  at(b, s).alive = false;
+  at(b, f).alive = false;
+  at(b, o).alive = false;
+  at(b, v).alive = false;
+  return KvfsResult{s, f, o, v};
 }
 
 }  // namespace cad::topo
