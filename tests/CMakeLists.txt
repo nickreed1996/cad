@@ -36,7 +36,7 @@ function(cad_add_test name)
   if(missing)
     list(JOIN missing ", " missing_text)
     add_test(NAME ${name}
-             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: ${name} needs ${missing_text}"
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING (not a test failure): ${name} needs ${missing_text}. If those files are in your task's Scope, create them, then re-run cmake --preset (this choice is made at configure time). Otherwise ignore it."
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(${name} PROPERTIES LABELS pending)
   else()
