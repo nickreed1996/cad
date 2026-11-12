@@ -43,6 +43,14 @@
 // ear_clip's order, so the same body always gives the same mesh, in every build and at any thread
 // count (this function runs on one thread).
 //
+// The two maps back to the body. tri_face[i] is the face triangle i of mesh.tris was cut from,
+// point_vertex[p] the vertex point p of mesh.points is. They are filled in the same fixed order as the
+// mesh, one entry per triangle and per point, so the triangles of one face are contiguous and the faces
+// appear in ascending index order. The boolean design (docs/algorithms/booleans.md, step 1) decides
+// whether an edge of one body crosses a face of the other with exact tests against that face's
+// triangles, and needs the triangles grouped by face and the vertices they join; display and export get
+// the same from the other side — picking a triangle names a face.
+//
 // The error order. Within one face: not_planar_face is tested first, then bridge_failed on the
 // projected loops, then ear_clip_failed on the bridged ring. Faces are tested in index order and the
 // first failure returns at once, so whichever face fails first is reported whatever its reason.
@@ -93,23 +101,29 @@ enum class MeshError : std::uint8_t {
 };
 
 // The result of meshing a body: on success error == none, mesh is the mesh and face is FaceId{}
-// (invalid); otherwise mesh is empty (TriMesh{}) and face is the face that failed.
+// (invalid); otherwise mesh is empty (TriMesh{}), face is the face that failed and both maps are empty.
+// tri_face[i] is the face triangle i of mesh.tris came from and point_vertex[p] the vertex point p of
+// mesh.points is, so a triangle names a face and a point a vertex without searching the body.
 struct MeshBuild {
   MeshError error = MeshError::none;
   TriMesh mesh;
   cad::topo::FaceId face{};
+  std::vector<cad::topo::FaceId> tri_face;        // one per triangle of mesh.tris: the face it is from
+  std::vector<cad::topo::VertexId> point_vertex;  // one per point of mesh.points: the vertex it is
 };
 
 // The triangle mesh of a body whose faces are planar, each with one loop or with holes.
 // In: b, a body with no topological or geometric defect (see the file header). Reads b only.
 // Out: the mesh, or the first failure and the face that caused it (see the file header for both).
-// points is the point of every live vertex of b in vertex index order; tris is the triangles of every
-// live face in index order, each indexing points through the live-vertex slots. A face's loops are
-// projected to its plane in list order, the first as the outer ring and each further one as a hole,
+// points is the point of every live vertex of b in vertex index order, point_vertex the live vertex
+// handles in the same order; tris is the triangles of every live face in index order, each indexing
+// points through the live-vertex slots, and tri_face their face, one entry per triangle. A face's loops
+// are projected to its plane in list order, the first as the outer ring and each further one as a hole,
 // joined by bridge_holes and triangulated by ear_clip; a face with one loop is meshed as it was before
 // holes were supported. A face on a surface that is not a plane, a face whose projected loops
 // bridge_holes gives no ring for and a face whose bridged ring ear_clip cannot triangulate are all
-// reported, not meshed. Cost: O(sum of bridge_holes and ear_clip costs) plus O(V).
+// reported, not meshed. On failure both maps are empty, like the mesh. Cost: O(sum of bridge_holes and
+// ear_clip costs) plus O(V).
 inline MeshBuild mesh_polyhedron(const cad::topo::Body& b) {
   std::vector<std::uint32_t> slot(b.vertices.size(), 0);
   MeshBuild out{};
@@ -118,6 +132,7 @@ inline MeshBuild mesh_polyhedron(const cad::topo::Body& b) {
     if (!b.vertices[k].alive) continue;
     slot[k] = static_cast<std::uint32_t>(out.mesh.points.size());
     out.mesh.points.push_back(b.vertices[k].point);
+    out.point_vertex.push_back(cad::topo::make_handle<cad::topo::VertexTag>(k));
   }
 
   std::vector<cad::topo::VertexId> ring;
@@ -130,7 +145,7 @@ inline MeshBuild mesh_polyhedron(const cad::topo::Body& b) {
     if (!f.alive) continue;
     const cad::topo::FaceId fh = cad::topo::make_handle<cad::topo::FaceTag>(fi);
     if (f.surface.kind != cad::topo::SurfaceKind::plane) {
-      return MeshBuild{MeshError::not_planar_face, TriMesh{}, fh};
+      return MeshBuild{MeshError::not_planar_face, TriMesh{}, fh, {}, {}};
     }
     const cad::geom::Plane& pl = b.planes[f.surface.index];
     ring.clear();
@@ -155,7 +170,7 @@ inline MeshBuild mesh_polyhedron(const cad::topo::Body& b) {
     }
     const std::optional<std::vector<std::size_t>> idx = bridge_holes(outer, holes);
     if (!idx) {
-      return MeshBuild{MeshError::bridge_failed, TriMesh{}, fh};
+      return MeshBuild{MeshError::bridge_failed, TriMesh{}, fh, {}, {}};
     }
     // The points of the bridged ring, indexed the way bridge_holes indexes them: outer, then each hole.
     all = outer;
@@ -169,11 +184,12 @@ inline MeshBuild mesh_polyhedron(const cad::topo::Body& b) {
     }
     const std::optional<std::vector<TriIndex>> t = ear_clip(uv);
     if (!t) {
-      return MeshBuild{MeshError::ear_clip_failed, TriMesh{}, fh};
+      return MeshBuild{MeshError::ear_clip_failed, TriMesh{}, fh, {}, {}};
     }
     for (const TriIndex& x : *t) {
       out.mesh.tris.push_back(std::array<std::uint32_t, 3>{
           slot[ring[(*idx)[x.a]].index], slot[ring[(*idx)[x.b]].index], slot[ring[(*idx)[x.c]].index]});
+      out.tri_face.push_back(fh);
     }
   }
   out.error = MeshError::none;
