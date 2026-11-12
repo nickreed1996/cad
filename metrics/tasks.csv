@@ -89,3 +89,4 @@ T-087,2026-11-11,S,1,pass,none,4431,passed first round with complete notes
 T-088,2026-11-11,S,1,pass,none,4856,passed first round; supervisor corrected the round-trip paragraph
 T-089,2026-11-11,M,1,pass,none,6562,passed first round with complete notes
 T-091,2026-11-12,S,1,pass,none,5132,passed first round; plates with through holes now mesh closed
+T-090,2026-11-12,M,2,pass,timeout,12360,round 1 wrote correct code but timed out before notes and header; round 2 added both
