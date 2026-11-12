@@ -71,7 +71,7 @@ valid topologically.
 | `kfmrh(keep, kill)` | 0 0 −1 0 0 +1 | kill face `kill`, which has exactly one loop and lies in the same shell as `keep`; that loop becomes a loop (a hole) of `keep` |
 | `semv(e, p)` | +1 +1 0 0 0 0 | split edge `e` at a new vertex at `p`: `e` keeps `v0` to the new vertex, a new edge runs on to the old `v1`; each coedge of `e` gets a neighbour coedge for the new edge, in loop order |
 
-Their inverses (`kvfs`, `kev`, `kef`, `mekr`, `mfkrh`, `jekv`) come when an operation needs them.
+Their inverses (`kvfs`, `kev`, `kef`, `mekr`, `mfkrh`, `jekv`) are in `cad/topo/euler_inverse.hpp` (T-079 to T-094).
 
 ### mef in detail
 `a` and `b` are coedges of `loop` (they may be the same coedge), or both invalid when `loop` is an
