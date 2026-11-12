@@ -9,8 +9,8 @@
 // - a face made reversed (plane normal and y direction negated, reversed = true) gives the same mesh;
 // - dead vertices are left out of points and live unused ones kept, in index order; dead faces are
 //   skipped;
-// - the errors, with the failing face, in face order: not_planar_face, face_with_holes,
-//   ear_clip_failed.
+// - the errors, with the failing face, in face order: not_planar_face, ear_clip_failed (faces with
+//   holes: body_mesh_holes_test.cpp, T-091).
 #include "cad/mesh/body_mesh.hpp"
 #include "cad/mesh/ear_clip.hpp"
 #include "cad/ops/prism.hpp"
@@ -199,15 +199,6 @@ CAD_TEST(errors) {
     CAD_CHECK(r.mesh.points.empty() && r.mesh.tris.empty());
   }
   {
-    // kfmrh moves face 1's ring into face 0 as a second loop.
-    t::Body b = topo_test::cube(kTol);
-    CAD_REQUIRE(t::kfmrh(b, t::FaceId{0}, t::FaceId{1}).has_value());
-    const m::MeshBuild r = m::mesh_polyhedron(b);
-    CAD_CHECK(r.error == m::MeshError::face_with_holes);
-    CAD_CHECK(r.face == t::FaceId{0});
-    CAD_CHECK(r.mesh.points.empty() && r.mesh.tris.empty());
-  }
-  {
     // Face 2 marked reversed without turning its plane: its ring is clockwise in (u, -v), no ear.
     t::Body b = topo_test::cube(kTol);
     t::at(b, t::FaceId{2}).reversed = true;
@@ -227,7 +218,7 @@ CAD_TEST(errors) {
     CAD_CHECK(r.face == t::FaceId{3});
   }
   {
-    // Within one face: not planar is reported before holes.
+    // Within one face: not planar is reported before anything about its loops.
     t::Body b = topo_test::cube(kTol);
     CAD_REQUIRE(t::kfmrh(b, t::FaceId{0}, t::FaceId{1}).has_value());
     t::at(b, t::FaceId{0}).surface = t::SurfaceRef{t::SurfaceKind::cone, 0};

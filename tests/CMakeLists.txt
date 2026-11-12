@@ -119,6 +119,8 @@ cad_add_test(mesh_bridge_holes SOURCES unit/mesh/bridge_holes_test.cpp
              REQUIRES src/cad/mesh/bridge_holes.hpp agent-notes/T-089.md)
 cad_add_test(mesh_body_mesh SOURCES unit/mesh/body_mesh_test.cpp
              REQUIRES src/cad/mesh/body_mesh.hpp agent-notes/T-081.md)
+cad_add_test(mesh_body_mesh_holes SOURCES unit/mesh/body_mesh_holes_test.cpp
+             REQUIRES src/cad/mesh/body_mesh.hpp agent-notes/T-091.md)
 cad_add_test(mesh_props SOURCES unit/mesh/mesh_props_test.cpp
              REQUIRES src/cad/mesh/mesh_props.hpp agent-notes/T-083.md)
 cad_add_test(io_stl SOURCES unit/io/stl_test.cpp
