@@ -81,3 +81,5 @@ T-080,2026-11-11,S,1,pass,none,4273,passed first round with complete notes
 T-079,2026-11-11,S,1,pass,none,7202,timed out after correct code; supervisor finished notes
 T-081,2026-11-11,S,1,pass,none,7201,timed out after correct code and notes; blocked only by a supervisor test include bug
 T-082,2026-11-11,S,1,pass,none,5314,passed first round with complete notes
+T-083,2026-11-11,S,1,pass,none,4031,passed first round with complete notes
+T-084,2026-11-11,S,1,pass,none,3845,passed first round with complete notes; first io module code
