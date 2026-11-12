@@ -315,5 +315,7 @@ cad_add_test(ops_make_prism_simple SOURCES unit/ops/make_prism_simple_test.cpp
              REQUIRES src/cad/ops/prism.hpp agent-notes/T-078.md)
 cad_add_test(ops_through_hole SOURCES unit/ops/through_hole_test.cpp
              REQUIRES src/cad/ops/through_hole.hpp agent-notes/T-096.md)
+cad_add_test(ops_plate_holes SOURCES unit/ops/plate_holes_test.cpp
+             REQUIRES src/cad/ops/plate.hpp agent-notes/T-101.md)
 cad_add_test(model_eval SOURCES unit/model/eval_test.cpp
              REQUIRES src/cad/model/eval.hpp agent-notes/T-097.md)
