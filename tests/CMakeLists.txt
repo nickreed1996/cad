@@ -307,3 +307,5 @@ cad_add_test(ops_make_prism SOURCES unit/ops/make_prism_test.cpp
              REQUIRES src/cad/ops/prism.hpp agent-notes/T-075.md)
 cad_add_test(ops_make_prism_simple SOURCES unit/ops/make_prism_simple_test.cpp
              REQUIRES src/cad/ops/prism.hpp agent-notes/T-078.md)
+cad_add_test(ops_through_hole SOURCES unit/ops/through_hole_test.cpp
+             REQUIRES src/cad/ops/through_hole.hpp agent-notes/T-096.md)
