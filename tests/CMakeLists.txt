@@ -338,3 +338,5 @@ cad_add_test(model_eval SOURCES unit/model/eval_test.cpp
              REQUIRES src/cad/model/eval.hpp agent-notes/T-097.md)
 cad_add_test(model_params SOURCES unit/model/params_test.cpp
              REQUIRES src/cad/model/params.hpp agent-notes/T-107.md)
+cad_add_test(model_units SOURCES unit/model/units_test.cpp
+             REQUIRES src/cad/model/units.hpp agent-notes/T-111.md)
