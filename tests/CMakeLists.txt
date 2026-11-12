@@ -135,6 +135,8 @@ cad_add_test(io_zip SOURCES unit/io/zip_test.cpp
              REQUIRES src/cad/io/zip.hpp agent-notes/T-093.md)
 cad_add_test(io_threemf SOURCES unit/io/threemf_test.cpp
              REQUIRES src/cad/io/threemf.hpp agent-notes/T-095.md)
+cad_add_test(io_stl_read SOURCES unit/io/stl_read_test.cpp
+             REQUIRES src/cad/io/stl_read.hpp agent-notes/T-099.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
