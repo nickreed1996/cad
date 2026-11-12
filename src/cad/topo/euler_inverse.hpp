@@ -1,8 +1,8 @@
 // euler_inverse.hpp — the inverse Euler operators: each one undoes a single operator of
 // cad/topo/euler.hpp, for an operation that tries a construction step and backs out of it, and for
 // the history/undo machinery later. The full list of inverses is in
-// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef and jekv are the
-// first three of them.
+// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef, jekv and mfkrh are
+// the ones implemented so far.
 //
 // kev (kill edge and vertex) removes the spur edge mev added and the vertex at its free end. Count
 // change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0, so the count identity is unchanged and a body that
@@ -88,19 +88,53 @@
 // keep's geometry. It keeps its curve, t0 and t1: topology only, the caller gives keep its geometry
 // afterwards, as with semv.
 //
+// mfkrh (make face and kill ring hole) takes a hole loop l out of the face f it belongs to and makes
+// it the only loop of a new face g in f's shell: the inverse of kfmrh, and the step that caps a
+// through hole, the ring at the end of the hole becoming the boundary of the new end face. Count
+// change: ΔF +1, ΔG −1; ΔV, ΔE, ΔL and ΔS are 0, so the shell's V − E + 2F − L rises by 2.
+//
+// Why l must not be f's outer loop. l's successors in f's list would stay behind with no outer loop
+// to bound them: the face would keep a hole and lose its boundary. A hole loop is not first in the
+// list, so the outer loop is what f keeps, and if l was f's only hole, f is left with one loop again.
+//
+// The new face's surface and `reversed`. g is made with no surface (`kind none`) and not reversed:
+// which surface caps the hole is geometry, and the caller gives it afterwards, as with the edge mef
+// adds. `reversed` is false whatever f's is: g's normal is its own to choose.
+//
+// Why g goes at the end of the shell's face list. kfmrh does not record where the face it killed had
+// been in that list, and entity order is creation order (D-004), so there is no other place to put
+// it. The list holds f throughout, so the walk to its end has somewhere to stop.
+//
+// Round trip. After kfmrh(b, keep, kill) returns r, mfkrh(b, r.loop) gives back the body before the
+// kfmrh with g standing in for kill: the same live vertices, edges, coedges and loops with the same
+// links, keep's loop list as it was, and r.loop the only loop of g. What differs is where kill was:
+// kill stays dead, r.loop's `face` is g instead of kill, g has no surface and is not reversed, and g
+// sits at the end of the face list, so the face before kill now points past it and the last face
+// points at g.
+//
+// Why the genus decides whether the result is valid. mfkrh lowers the shell's genus by one, so it is
+// valid only when that genus was at least 1 — which is what it takes to close a through hole, and
+// what kfmrh leaves. On a shell of genus 0 the result has V − E + 2F − L = 4 and fails
+// check_topology's Euler test: a ring that is not a through hole needs a new shell, not mfkrh.
+//
 // Append-only (docs/decisions/D-009). A killed record keeps its slot and every field but `alive`, and
 // slots are never reused. kev sets alive = false on the edge, its two coedges and the tip, and changes
 // no other field of those four. kef sets alive = false on the edge, its two coedges, the killed face
 // and the killed loop, and changes no other field of those five. jekv sets alive = false on kill, its
 // two coedges and V, and changes no other field of those four; the relinking of step 2 can write a
-// link of kill's second coedge while unlinking the first, before that coedge dies.
+// link of kill's second coedge while unlinking the first, before that coedge dies. mfkrh kills
+// nothing: no record loses `alive`, and the only fields of records that existed before it are the two
+// links that move l (the `next` of its predecessor in f's list, and l's own `next`), l's `face`, and
+// the `next` of the last face of s.
 //
-// None of the three operators appends anything, so no record moves and nothing is allocated: there is
-// no reallocation hazard, and every record is read and written through `at`. Complexity: kev O(1), kef
+// Three of the four operators append nothing, so no record moves and nothing is allocated: there is
+// no reallocation hazard, and every record is read and written through `at`. mfkrh appends exactly
+// one face, and does so before the shell's face list is walked; it keeps no reference into b.faces
+// across the append, so the reallocation it may cause invalidates nothing. Complexity: kev O(1), kef
 // O(length of p's ring + length of the shell's face list), jekv O(edges of b) for the count of V's
-// edge ends and O(1) for the rest.
+// edge ends and O(1) for the rest, mfkrh O(loops of f + faces of s).
 //
-// Thread safety: all three operators write b. No other access to b may overlap the call.
+// Thread safety: all four operators write b. No other access to b may overlap the call.
 //
 // Precondition: b has no topological defect (check_topology is empty), so the edges, coedges, loops,
 // faces, shells and vertices they name are all in range.
@@ -365,6 +399,65 @@ inline std::optional<JekvResult> jekv(Body& b, EdgeId keep, EdgeId kill) {
   at(b, at(b, c).partner).alive = false;
   at(b, v).alive = false;
   return JekvResult{v, kill};
+}
+
+// The entity mfkrh made.
+struct MfkrhResult {
+  FaceId face;  // the new face, whose only loop is the hole loop
+};
+
+// Take hole loop l out of its face f and make it the only loop of a new face in f's shell: the
+// inverse of kfmrh. Count change: ΔF +1, ΔG −1; ΔV, ΔE, ΔL and ΔS are 0.
+// Preconditions, checked in this order; if one fails, return std::nullopt and change nothing:
+//   1. in_range(b, l) and at(b, l).alive;
+//   2. with f = at(b, l).face: at(b, f).first_loop != l (l is a hole loop, not f's outer loop).
+// Steps, in this order, with s = at(b, f).shell:
+//   1. Take l out of f's loop list: walk from at(b, f).first_loop along next to the loop x with
+//      at(b, x).next == l, and set at(b, x).next = at(b, l).next.
+//   2. at(b, l).next = LoopId{} (l is now a loop list of its own).
+//   3. g = add(b, Face{SurfaceRef{}, false, s, l, FaceId{}, true}): no surface yet, not reversed,
+//      in shell s, l as its only loop, the end of the face list. Geometry is the caller's job.
+//   4. at(b, l).face = g.
+//   5. Put g at the end of s's face list: walk from at(b, s).first_face along next to the face y
+//      whose next is not valid (y != g; the list holds f at least), and set at(b, y).next = g.
+//   Return MfkrhResult{g}.
+// No coedge changes: a coedge reaches its face through its loop. The new face goes at the end of
+// the face list because kfmrh did not record where the face it killed had been. After kfmrh(b, keep,
+// kill) returns r, mfkrh(b, r.loop) gives back a body equal to the one before kfmrh, except that the
+// killed face stays dead and a new face takes its place at the end of the list.
+// Topological validity afterwards is the caller's to ensure: the shell's V − E + 2F − L rises by 2,
+// so it must have been at most 0 (genus at least 1, as after kfmrh); on a shell of genus 0 the
+// result fails check_topology's Euler test (a ring that is not a through hole needs a new shell).
+// Precondition: b has no topological defect (check_topology is empty).
+// Complexity O(loops of f + faces of s). Appends one face; read and write records through `at`
+// after the append (the reallocation hazard).
+inline std::optional<MfkrhResult> mfkrh(Body& b, LoopId l) {
+  if (!in_range(b, l) || !at(b, l).alive)
+    return std::nullopt;
+  const FaceId f = at(b, l).face;
+  if (at(b, f).first_loop == l)
+    return std::nullopt;
+  const ShellId s = at(b, f).shell;
+
+  // l leaves f's loop list, and becomes a list of its own before the new face points at it.
+  for (LoopId x = at(b, f).first_loop; x.valid(); x = at(b, x).next) {
+    if (at(b, x).next != l)
+      continue;
+    at(b, x).next = at(b, l).next;
+    break;
+  }
+  at(b, l).next = LoopId{};
+
+  // The append may move b.faces; nothing above or below keeps a reference into it, every record is
+  // reached through `at`.
+  const FaceId g = add(b, Face{SurfaceRef{}, false, s, l, FaceId{}, true});
+  at(b, l).face = g;
+
+  FaceId y = at(b, s).first_face;
+  while (at(b, y).next.valid())
+    y = at(b, y).next;
+  at(b, y).next = g;
+  return MfkrhResult{g};
 }
 
 }  // namespace cad::topo
