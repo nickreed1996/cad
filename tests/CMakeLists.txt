@@ -119,6 +119,8 @@ cad_add_test(mesh_props SOURCES unit/mesh/mesh_props_test.cpp
              REQUIRES src/cad/mesh/mesh_props.hpp agent-notes/T-083.md)
 cad_add_test(io_stl SOURCES unit/io/stl_test.cpp
              REQUIRES src/cad/io/stl.hpp agent-notes/T-084.md)
+cad_add_test(io_stl_ascii SOURCES unit/io/stl_ascii_test.cpp
+             REQUIRES src/cad/io/stl.hpp agent-notes/T-086.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
