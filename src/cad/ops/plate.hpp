@@ -121,7 +121,7 @@ inline cad::math::Vec3 fan_normal(const std::vector<cad::math::Point3>& p) noexc
 //         isfinite(z))): not_finite.
 //      c. any k = 0 .. m-1 with !(distance(q[k], q[(k + 1) % m]) > tol): degenerate.
 //      d. N = detail::fan_normal(q); !normalized(N, tol * tol): degenerate.
-//      e. any point p of q (q[0] included) with !(dot(p - base[0], nhat) <= tol): not_planar.
+//      e. any point p of q (q[0] included) with !(fabs(dot(p - base[0], nhat)) <= tol): not_planar.
 //      f. uv = the points of q projected with project(frame, p), as Point2{c[0], c[1]};
 //         first_self_intersection(uv) has a value: self_intersecting.
 //      g. !(dot(N, nhat) > 0.0): clockwise.

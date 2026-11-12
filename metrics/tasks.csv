@@ -100,3 +100,4 @@ T-098,2026-11-12,S,1,pass,none,4141,exact winding-number point in polygon passed
 T-099,2026-11-12,S,1,pass,none,4894,passed first round; first reader of the io module; one unused helper
 T-100,2026-11-12,S,1,pass,none,2740,passed first round in 2740 s; fastest run so far
 T-102,2026-11-12,S,1,pass,none,2820,passed first round; OBJ export keeps shared points and exact doubles
+T-101,2026-11-12,M,1,pass,none,5401,timed out after correct code and docs; supervisor wrote notes and fixed one comment
