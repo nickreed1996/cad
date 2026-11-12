@@ -1,8 +1,8 @@
 // euler_inverse.hpp — the inverse Euler operators: each one undoes a single operator of
 // cad/topo/euler.hpp, for an operation that tries a construction step and backs out of it, and for
 // the history/undo machinery later. The full list of inverses is in
-// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef, jekv and mfkrh are
-// the ones implemented so far.
+// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef, jekv, mfkrh and
+// mekr are the ones implemented so far.
 //
 // kev (kill edge and vertex) removes the spur edge mev added and the vertex at its free end. Count
 // change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0, so the count identity is unchanged and a body that
@@ -117,6 +117,28 @@
 // what kfmrh leaves. On a shell of genus 0 the result has V − E + 2F − L = 4 and fails
 // check_topology's Euler test: a ring that is not a through hole needs a new shell, not mfkrh.
 //
+// mekr (make edge and kill ring) makes a new edge from end(a) in loop keep to end(z) in loop kill,
+// two loops of one face, and merges kill's ring into keep's, so kill dies: the inverse of kemr, and
+// the topological form of a bridge — an edge from the outer loop to a hole. Count change: ΔE +1,
+// ΔL −1; ΔV, ΔF, ΔS and ΔG are 0.
+//
+// Why kill must not be the face's outer loop. kill is taken out of f's list of loops, and the outer
+// loop is what bounds the face, so the outer loop stays, and stays first. The walk that takes kill
+// out starts at first_loop, and kill is never that loop.
+//
+// The two isolated-vertex loops. Either loop can hold a single vertex and no coedge, and then its
+// end is passed as an invalid coedge (a for keep, z for kill). keep's ring after mekr reads
+// a, n1, zn, ..., z, n2, an, ... when both loops have coedges; n1, zn, ..., z, n2 when only keep
+// held a vertex; a, n1, n2, an, ... when only kill did; n1, n2 alone when both did.
+//
+// Why the new coedges link as they do. Every coedge still meets the next at a vertex: end(a) = va is
+// n1's start, n1 ends at vz which is end(z) and the start of zn, and n2 runs back from vz to va to
+// meet an, the coedge that used to follow a.
+//
+// Round trip. kemr(b, n2) on what mekr made splits it again: an ... a stays in keep, zn ... z goes
+// to a new loop, and the new loop goes right after keep. Where a or z was invalid the
+// isolated-vertex loop comes back in place of that part.
+//
 // Append-only (docs/decisions/D-009). A killed record keeps its slot and every field but `alive`, and
 // slots are never reused. kev sets alive = false on the edge, its two coedges and the tip, and changes
 // no other field of those four. kef sets alive = false on the edge, its two coedges, the killed face
@@ -125,16 +147,20 @@
 // link of kill's second coedge while unlinking the first, before that coedge dies. mfkrh kills
 // nothing: no record loses `alive`, and the only fields of records that existed before it are the two
 // links that move l (the `next` of its predecessor in f's list, and l's own `next`), l's `face`, and
-// the `next` of the last face of s.
+// the `next` of the last face of s. mekr kills only kill: it sets alive = false on that one record and
+// changes no other field of it.
 //
-// Three of the four operators append nothing, so no record moves and nothing is allocated: there is
+// Three of the five operators append nothing, so no record moves and nothing is allocated: there is
 // no reallocation hazard, and every record is read and written through `at`. mfkrh appends exactly
 // one face, and does so before the shell's face list is walked; it keeps no reference into b.faces
-// across the append, so the reallocation it may cause invalidates nothing. Complexity: kev O(1), kef
-// O(length of p's ring + length of the shell's face list), jekv O(edges of b) for the count of V's
-// edge ends and O(1) for the rest, mfkrh O(loops of f + faces of s).
+// across the append, so the reallocation it may cause invalidates nothing. mekr appends an edge and
+// two coedges, reading a's and z's links and the two end vertices before the appends and every record
+// after them through `at`, so the reallocation they may cause invalidates nothing.
+// Complexity: kev O(1), kef O(length of p's ring + length of the shell's face list), jekv O(edges of
+// b) for the count of V's edge ends and O(1) for the rest, mfkrh O(loops of f + faces of s),
+// mekr O(length of kill's ring + loops of f).
 //
-// Thread safety: all four operators write b. No other access to b may overlap the call.
+// Thread safety: all five operators write b. No other access to b may overlap the call.
 //
 // Precondition: b has no topological defect (check_topology is empty), so the edges, coedges, loops,
 // faces, shells and vertices they name are all in range.
@@ -458,6 +484,118 @@ inline std::optional<MfkrhResult> mfkrh(Body& b, LoopId l) {
     y = at(b, y).next;
   at(b, y).next = g;
   return MfkrhResult{g};
+}
+
+// The entities mekr made.
+struct MekrResult {
+  EdgeId edge;  // the new edge, from va to vz
+  CoedgeId n1;  // forward, after a
+  CoedgeId n2;  // reversed, after z
+};
+
+// Make a new edge from end(a) in loop keep to end(z) in loop kill, two loops of the same face, and
+// merge kill's ring into keep's; kill dies. The inverse of kemr. Count change: ΔE +1, ΔL −1; ΔV, ΔF,
+// ΔS and ΔG are 0.
+// Preconditions, checked in this order; if one fails, return std::nullopt and change nothing:
+//   1. in_range(b, keep), at(b, keep).alive, in_range(b, kill), at(b, kill).alive, keep != kill;
+//   2. with f = at(b, keep).face: at(b, kill).face == f, and at(b, f).first_loop != kill (kill is
+//      never the face's outer loop, so the outer loop stays first);
+//   3. a valid: in_range(b, a), at(b, a).alive and at(b, a).loop == keep;
+//      a invalid: keep is an isolated-vertex loop (at(b, keep).first invalid) and
+//      in_range(b, at(b, keep).vertex);
+//   4. the same for z and kill.
+// Let va = (a valid ? end(b, a) : keep.vertex), vz = (z valid ? end(b, z) : kill.vertex),
+// an = the old at(b, a).next and zn = the old at(b, z).next (when valid), all read before any change.
+// Appends, in this order: edge E, coedge n1, coedge n2 (handles from make_handle of the array sizes,
+// as in mef, so the coedges can name each other). Fields:
+//   E:  curve = CurveRef{}, t0 = 0.0, t1 = 0.0, v0 = va, v1 = vz, coedge = n1, tol = b.tol
+//   n1: edge = E, loop = keep, next = (z valid ? zn : n2), prev = (a valid ? a : n2),
+//       partner = n2, reversed = false
+//   n2: edge = E, loop = keep, next = (a valid ? an : n1), prev = (z valid ? z : n1),
+//       partner = n1, reversed = true
+// Then, in this order:
+//   1. a valid: at(b, a).next = n1, then at(b, an).prev = n2.
+//   2. z valid: at(b, z).next = n2, then at(b, zn).prev = n1; then walk from zn along next up to and
+//      including z, setting each coedge's loop to keep (kill's whole ring moves to keep).
+//   3. at(b, keep).first = n1 and at(b, keep).vertex = VertexId{}.
+//   4. Take kill out of f's loop list: walk from at(b, f).first_loop along next to the loop x with
+//      at(b, x).next == kill, and set at(b, x).next = at(b, kill).next.
+//   5. at(b, kill).alive = false; no other field of kill changes (D-009).
+//   Return MekrResult{E, n1, n2}.
+// keep's ring then reads a, n1, zn, ..., z, n2, an, ..., back to a (n1, n2 alone when both loops held
+// only a vertex; n1, zn, ..., z, n2 when only keep did; a, n1, n2, an, ... when only kill did).
+// Round trip: kemr(b, n2) splits it again: part A = an ... a stays in keep, part B = zn ... z goes
+// to a new loop (or the isolated-vertex loops come back), and the new loop goes right after keep.
+// Precondition: b has no topological defect (check_topology is empty).
+// Complexity O(length of kill's ring + loops of f). Appends three records; read and write records
+// through `at` after the appends (the reallocation hazard), with everything needed read before.
+inline std::optional<MekrResult> mekr(Body& b, LoopId keep, CoedgeId a, LoopId kill, CoedgeId z) {
+  if (!in_range(b, keep) || !at(b, keep).alive || !in_range(b, kill) || !at(b, kill).alive ||
+      keep == kill)
+    return std::nullopt;
+  const FaceId f = at(b, keep).face;
+  if (at(b, kill).face != f || at(b, f).first_loop == kill)
+    return std::nullopt;
+  if (a.valid()) {
+    if (!in_range(b, a) || !at(b, a).alive || at(b, a).loop != keep)
+      return std::nullopt;
+  } else if (at(b, keep).first.valid() || !in_range(b, at(b, keep).vertex)) {
+    return std::nullopt;
+  }
+  if (z.valid()) {
+    if (!in_range(b, z) || !at(b, z).alive || at(b, z).loop != kill)
+      return std::nullopt;
+  } else if (at(b, kill).first.valid() || !in_range(b, at(b, kill).vertex)) {
+    return std::nullopt;
+  }
+
+  // Everything read out of a record has to be read before the appends below, any of which may
+  // reallocate that record's array.
+  const CoedgeId an = a.valid() ? at(b, a).next : CoedgeId{};
+  const CoedgeId zn = z.valid() ? at(b, z).next : CoedgeId{};
+  const VertexId va = a.valid() ? end(b, a) : at(b, keep).vertex;
+  const VertexId vz = z.valid() ? end(b, z) : at(b, kill).vertex;
+  const double tol = b.tol;
+
+  // The handles the three new records will get, needed to link the two coedges to each other before
+  // they exist.
+  const EdgeId edge = make_handle<EdgeTag>(b.edges.size());
+  const CoedgeId n1 = make_handle<CoedgeTag>(b.coedges.size());
+  const CoedgeId n2 = make_handle<CoedgeTag>(b.coedges.size() + 1);
+  const bool a_on = a.valid();
+  const bool z_on = z.valid();
+
+  add(b, Edge{CurveRef{}, 0.0, 0.0, va, vz, n1, tol, true});
+  add(b, Coedge{edge, keep, z_on ? zn : n2, a_on ? a : n2, n2, false, true});
+  add(b, Coedge{edge, keep, a_on ? an : n1, z_on ? z : n1, n1, true, true});
+
+  if (a_on) {
+    at(b, a).next = n1;
+    at(b, an).prev = n2;
+  }
+  if (z_on) {
+    at(b, z).next = n2;
+    at(b, zn).prev = n1;
+    // kill's whole ring moves to keep. The walk stops at z, so it never follows the `next` the step
+    // above just rewrote.
+    for (CoedgeId c = zn;; c = at(b, c).next) {
+      at(b, c).loop = keep;
+      if (c == z)
+        break;
+    }
+  }
+  at(b, keep).first = n1;
+  at(b, keep).vertex = VertexId{};
+
+  // kill leaves f's loop list. It is not the head (precondition 2), so the walk has a start.
+  for (LoopId x = at(b, f).first_loop; x.valid(); x = at(b, x).next) {
+    if (at(b, x).next != kill)
+      continue;
+    at(b, x).next = at(b, kill).next;
+    break;
+  }
+  at(b, kill).alive = false;
+  return MekrResult{edge, n1, n2};
 }
 
 }  // namespace cad::topo
