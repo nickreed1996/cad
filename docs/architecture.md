@@ -53,7 +53,7 @@ and tested in parallel with the kernel.
   only consumer that turns it into names (D-003).
 
 ## Milestones
-See SPEC §13.
+See SPEC §13, and docs/roadmap.md for the plan through the rest of the SPEC.
 - **M1 (math and core): exit criteria met 2026-11-09.** Bit-identical parallel results at 1, 2, 4
   and 8 threads (tests/unit/core/parallel_test.cpp); every non-pending test passes under the tsan
   preset; first benchmark baseline in bench/baselines/. Sparse linear algebra is deferred until a

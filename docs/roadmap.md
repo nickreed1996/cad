@@ -1,0 +1,74 @@
+# Roadmap: from here to the whole SPEC
+
+The plan for the rest of SPEC.md, as the supervisor works it, in the order the work is done. It is
+kept up to date as tasks merge; `docs/architecture.md` has the status of each module and
+`metrics/tasks.csv` the record of every task. Each line below becomes one or more tasks of the size
+the local agent handles (one header or one behaviour; see CLAUDE.md). Items marked **design note**
+get a document in `docs/algorithms/` (or a decision in `docs/decisions/`) before any task is written,
+as SPEC §8 requires for the hard parts.
+
+Nick's instruction (2026-11-12): use `=` for parameters (D-010) and keep going until the whole SPEC
+is done.
+
+## Where things stand (2026-11-12)
+- M0, M1, M4 done. M2 nearly done (analytic surfaces and curves, closed-form intersections).
+- M3: B-rep layout, validity checks (T1–T8, G1–G4), Euler operators and their inverses done; naming
+  not started.
+- M5 begun: prisms, through holes, plates (T-101, T-103), meshing, STL/3MF/OBJ export, STL/OBJ import.
+
+## The critical path: the §0 bracket (M5 exit)
+"The §0 bracket builds with correct names and volume." What it needs, in order:
+
+1. **Parameters and units** (`model`, SPEC §2.4–2.5)
+   - statement values `param x = expr` (D-010, T-106)
+   - the parameter table: evaluate `param` statements in file order with `evaluate` (T-097); errors
+     for duplicates, unknown names, forward references
+   - file units: `units mm` sets the unit of unit-less numbers; lengths converted to the file unit
+2. **The op list** (`model`, SPEC §2.7, §4.1)
+   - op statements → typed op records (type, name, setup, evaluated arguments); unique op names;
+     pattern names `mount[1..4]` expanded (§3.4)
+   - process and stock: `process mill_3axis { stock block(x, y, z) }` → the stock body
+   - setups: `setup top { access +Z }` → named access directions
+3. **Booleans on polyhedra, then with cylinders** (`ops`, SPEC §8; **design note**
+   docs/algorithms/booleans.md)
+   - planar face–face intersection segments; splitting faces along them; classifying pieces in/out
+     (point_in_polygon on faces, ray parity in 3D); assembling the result with the Euler operators
+   - then cylinders bounded by circles (holes, pocket corner radii): plane–cylinder intersections
+     exist (T-049); faces on cylinders; meshing curved faces
+4. **The bracket ops** (`ops`): `face_mill` (subtract a slab from the top of the stock to a depth),
+   `pocket` (subtract a prism over an inline profile, with corner radius), `hole` (subtract a
+   cylinder; drilled and tapped share geometry; thread data kept as attributes), grid and circular
+   patterns
+5. **History and names** (`topo` history records, `naming`; SPEC §3, §8.1.2; **design note**
+   docs/algorithms/naming.md)
+   - each op returns a history record (generated / modified / deleted per output entity)
+   - roles per op type (prism: top, bottom, side[k]; pocket: floor, wall[...], corner[...]; hole:
+     bore, ...); stock roles; edges and vertices named by their faces
+   - splits (§3.2) and merges (§3.3); `cad names`
+6. **`cad build`**: file → syntax tree → params → ops → body; exports via `cad export` (STL, 3MF, OBJ)
+
+## M6: checks, diff, export
+- `check`: mill_3axis rules (§5.4) as plain-text rule files with thresholds; results name entities
+  (§5.5); `cad check`
+- `diff`: source-level diff of two syntax trees by op identity (start early: needs only `lang`);
+  identity diff (names appeared / disappeared / moved); geometry diff (volume, mass); check diff;
+  `cad diff`; git diff driver via `.gitattributes`
+- `io`: STEP AP242 writer (**design note**: the entity subset for planar and cylindrical B-rep),
+  DXF writer for 2D profiles
+- `cli`: `cad build`, `check`, `diff`, `names`, `explain`, `mv`, `export`
+- `api`: the C11 API (`include/cad/cad.h`) over build, names, export
+
+## M7: hard features
+- sketches and the 2D constraint solver (**design note**), `sketch` module
+- fillets and chamfers (**design note**: rolling-ball blends on analytic surfaces)
+- assemblies (`.asm`), mates, BOM, fasteners by designation
+- three-way merge with the conflict types of §7.2; git merge driver
+
+## M8: beyond
+- front end (viewer first, then editing), NURBS, STEP import with weak identity (§3.6), analysis
+  (§9: path equivalence, feature recognition, route enumeration), `cad render`
+
+## Parallel tracks kept busy
+Two agents run at once. While the critical path waits on a merge, the other agent takes a task from a
+track that does not depend on it: `io` readers/writers, `diff` on syntax trees, `check` rule-file
+parsing, `geom` intersections still missing, `cli` commands over finished pieces.
