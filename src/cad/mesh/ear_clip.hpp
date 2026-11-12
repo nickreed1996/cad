@@ -1,5 +1,6 @@
-// ear_clip.hpp — triangulation of one simple anticlockwise 2D polygon by ear clipping, for
-// tessellating a planar face before it goes to the display or to an STL/3MF export (SPEC §13).
+// ear_clip.hpp — triangulation of one anticlockwise 2D polygon by ear clipping — simple, or simple
+// with its holes joined to the outer boundary by bridges — for tessellating a planar face before it
+// goes to the display or to an STL/3MF export (SPEC §13).
 // A later task projects each planar face of a body onto its plane, triangulates that ring here and
 // writes the triangles out; nothing else uses this yet.
 //
@@ -21,6 +22,24 @@
 // is rejected. A vertex on the open segments a-b or b-c cannot happen in a simple polygon: those are
 // polygon edges, and any other vertex on one is an edge touching another edge.
 //
+// What a bridged polygon is. A polygon whose holes have been joined to its outer boundary by bridges.
+// A bridge is a cut from a hole vertex M to a boundary vertex V, walked both ways, so the ring reads
+// ..., V, M, (the hole's ring), M, V, ...: M and V each appear twice, at the same coordinates. The ring
+// runs anticlockwise around the outside and clockwise around each hole, and the bridge segment M-V
+// crosses and touches nothing else. Such a ring is not simple.
+//
+// Why a point at a corner's coordinates is skipped. Without the skip, the repeated points of a bridged
+// ring block every ear. If q is the second copy of a, then `orient2d`(p[a], p[b], p[q]) = 0,
+// `orient2d`(p[b], p[c], p[q]) = `orient2d`(p[a], p[b], p[c]) > 0 and `orient2d`(p[c], p[a], p[q]) = 0,
+// so the closed test always counts it and no vertex is ever an ear. The loop over j therefore skips q
+// when p[q] has the same coordinates as p[a], p[b] or p[c]. That is safe because such a q is that
+// corner itself — the same location, reached along the other side of a bridge — not another vertex of
+// the region, and the triangle cannot contain it: it holds that location as its own corner, which the
+// test never asks about, a, b and c having already been skipped by position. For a simple polygon no
+// two vertices share coordinates, so the skip never fires there and the triangles are exactly the ones
+// this rule gave before the skip existed. The comparison is exact — `detail::same_point` compares both
+// coordinates with `<` only, no tolerance — so it adds no new approximate test to the file.
+//
 // Why a clipped tip never lies in a later triangle. The tip b is strictly on one side of the directed
 // diagonal a-c — `orient2d`(p[a], p[c], p[b]) = -`orient2d`(p[a], p[b], p[c]) < 0 — while every vertex
 // that stays is on the other side or on the diagonal, because the ear was the only part of the ring
@@ -38,10 +57,13 @@
 // ("cad/math/predicates.hpp"), computed with expansion arithmetic. There is no tolerance and no
 // computed point, so the answer does not depend on the build or the rounding of any intermediate.
 //
-// Precondition: p is simple (`cad::math::is_simple`, cad/math/polygon2.hpp) and anticlockwise
-// (positive area). Then an ear always exists and the result is a triangulation: n - 2 anticlockwise
-// triangles of nonzero area whose corners are polygon vertices and which tile the polygon. For other
-// input the result is std::nullopt or some set of triangles; std::nullopt is guaranteed only when
+// Precondition: p is simple (`cad::math::is_simple`, cad/math/polygon2.hpp) and anticlockwise (positive
+// area), or p is a simple polygon with holes joined into one ring by bridges as described above, the
+// total area positive in both cases. For a simple polygon an ear always exists and the result is a
+// triangulation: n - 2 anticlockwise triangles of nonzero area whose corners are polygon vertices and
+// which tile the polygon. For a bridged ring the same rule is applied, and the tests
+// (tests/unit/mesh/ear_clip_bridged_test.cpp) check its output is a triangulation of the region. For
+// other input the result is std::nullopt or some set of triangles; std::nullopt is guaranteed only when
 // every remaining vertex fails the strict-convexity test, e.g. a clockwise convex polygon. NaN or
 // infinite coordinates are outside `orient2d`'s contract and give a meaningless sign, so no answer.
 //
@@ -69,10 +91,23 @@ struct TriIndex {
   std::size_t c = 0;
 };
 
+namespace detail {
+
+// Whether u and v are the same point. Exact, with no tolerance: both coordinates are equal, each
+// written without == because the build uses -Wfloat-equal (as in cad/math/segment2.hpp). A NaN
+// coordinate is neither less nor greater, so it adds no difference and the answer rests on the other
+// coordinate alone.
+inline bool same_point(cad::math::Point2 u, cad::math::Point2 v) {
+  return !(u.x < v.x || v.x < u.x || u.y < v.y || v.y < u.y);
+}
+
+}  // namespace detail
+
 // The triangles of polygon p by ear clipping, or std::nullopt if no triangulation was found.
-// In: p, the vertices of a simple (`cad::math::is_simple`) anticlockwise (positive area) closed
-// polygon, edge k from p[k] to p[(k + 1) % n], in that polygon's length units; n = p.size(). n < 3
-// gives std::nullopt.
+// In: p, the vertices of an anticlockwise (positive area) closed polygon, edge k from p[k] to
+// p[(k + 1) % n], in that polygon's length units; n = p.size(). n < 3 gives std::nullopt. p is either
+// simple (`cad::math::is_simple`) or a simple polygon with holes joined into one ring by bridges (see
+// the file header); no other repeated points than the two copies a bridge leaves.
 // Out: the n - 2 triangles listed below, or std::nullopt.
 // Which triangles: the fixed rule, so the same polygon always gives the same answer (D-004). With
 // r = the remaining indices, initially 0, 1, ..., n-1, start = 0 and out empty (reserved for n - 2),
@@ -80,12 +115,15 @@ struct TriIndex {
 // i = (start + s) % m, a = r[(i + m - 1) % m], b = r[i], c = r[(i + 1) % m], and b is an ear when
 // `orient2d`(p[a], p[b], p[c]) > 0 and no q = r[j] (j = 0 .. m-1) other than a, b or c lies in the
 // closed triangle a-b-c, meaning all of `orient2d`(p[a], p[b], p[q]), `orient2d`(p[b], p[c], p[q])
-// and `orient2d`(p[c], p[a], p[q]) are >= 0. On the first ear the triangle {a, b, c} goes on out, b
-// is erased from r and start becomes i % r.size() — the position of the vertex that followed b. If no
-// s gave an ear the answer is std::nullopt. Then, with three vertices left, an anticlockwise last
-// triangle (`orient2d`(p[r[0]], p[r[1]], p[r[2]]) > 0) is appended and out returned; otherwise
-// std::nullopt.
-// Exact: `orient2d` only, no tolerance. Reads p only; allocates the result and the index list.
+// and `orient2d`(p[c], p[a], p[q]) are >= 0. A q at the same coordinates as p[a], p[b] or p[c] is
+// skipped before that test — the other copy of one of the triangle's own corners, which a bridged ring
+// repeats — since it is that corner and not a vertex that could block the ear. On the first ear the
+// triangle {a, b, c} goes on out, b is erased from r and start becomes i % r.size() — the position of
+// the vertex that followed b. If no s gave an ear the answer is std::nullopt. Then, with three vertices
+// left, an anticlockwise last triangle (`orient2d`(p[r[0]], p[r[1]], p[r[2]]) > 0) is appended and out
+// returned; otherwise std::nullopt.
+// Exact: `orient2d` and the coordinate comparisons of `detail::same_point` only, no tolerance. Reads p
+// only; allocates the result and the index list.
 inline std::optional<std::vector<TriIndex>> ear_clip(const std::vector<cad::math::Point2>& p) {
   const std::size_t n = p.size();
   if (n < 3) {
@@ -120,6 +158,10 @@ inline std::optional<std::vector<TriIndex>> ear_clip(const std::vector<cad::math
           continue;
         }
         const std::size_t q = r[j];
+        if (detail::same_point(p[q], p[a]) || detail::same_point(p[q], p[b]) ||
+            detail::same_point(p[q], p[c])) {
+          continue;  // the other copy of a corner, reached along a bridge; not a vertex to test
+        }
         if (cad::math::orient2d(p[a], p[b], p[q]) >= 0 && cad::math::orient2d(p[b], p[c], p[q]) >= 0 &&
             cad::math::orient2d(p[c], p[a], p[q]) >= 0) {
           holds_a_vertex = true;
