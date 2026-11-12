@@ -22,7 +22,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 | 6 | `model` | Part/assembly model: syntax tree → operation graph → incremental build; parameters and units | expression evaluation with units and dimensions (T-097) |
 | 7 | `check` | Design rules and manufacturing checks (SPEC §5) | not started |
 | 7 | `diff` | Semantic diff and three-way merge (SPEC §7) | not started |
-| 7 | `io` | STEP AP242, STL, 3MF, DXF readers and writers (SPEC §11) | binary STL writer (T-084), ASCII STL writer (T-086), stored-entry ZIP writer (T-093), 3MF writer (T-095), binary STL reader (T-099) |
+| 7 | `io` | STEP AP242, STL, 3MF, DXF readers and writers (SPEC §11) | binary STL writer (T-084), ASCII STL writer (T-086), stored-entry ZIP writer (T-093), 3MF writer (T-095), binary STL reader (T-099), OBJ writer (T-102) |
 | 8 | `api` | C11 API over everything below (`include/cad/cad.h`) (D-002) | not started |
 | 9 | `cli` | The `cad` command-line tool (SPEC §10) | cad fmt core: format_source and parse_fmt_args (T-042), the cad program with fmt (T-043, app/cad.cpp) |
 
