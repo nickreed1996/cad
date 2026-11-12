@@ -133,6 +133,9 @@ cad_add_test(mesh_props SOURCES unit/mesh/mesh_props_test.cpp
              REQUIRES src/cad/mesh/mesh_props.hpp agent-notes/T-083.md)
 cad_add_test(mesh_point_in_mesh SOURCES unit/mesh/point_in_mesh_test.cpp
              REQUIRES src/cad/mesh/point_in_mesh.hpp agent-notes/T-109.md)
+# T-112 changes body_mesh.hpp only: the test waits on the task's notes file.
+cad_add_test(mesh_body_mesh_maps SOURCES unit/mesh/body_mesh_maps_test.cpp
+             REQUIRES agent-notes/T-112.md src/cad/mesh/body_mesh.hpp)
 cad_add_test(io_stl SOURCES unit/io/stl_test.cpp
              REQUIRES src/cad/io/stl.hpp agent-notes/T-084.md)
 cad_add_test(io_stl_ascii SOURCES unit/io/stl_ascii_test.cpp
