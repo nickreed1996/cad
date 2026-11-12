@@ -36,7 +36,7 @@ function(cad_add_test name)
   if(missing)
     list(JOIN missing ", " missing_text)
     add_test(NAME ${name}
-             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: ${name} needs ${missing_text}"
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING (not a test failure): ${name} needs ${missing_text}. If those files are in your task's Scope, create them, then re-run cmake --preset (this choice is made at configure time). Otherwise ignore it."
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(${name} PROPERTIES LABELS pending)
   else()
@@ -131,6 +131,8 @@ cad_add_test(io_stl_ascii SOURCES unit/io/stl_ascii_test.cpp
              REQUIRES src/cad/io/stl.hpp agent-notes/T-086.md)
 cad_add_test(io_zip SOURCES unit/io/zip_test.cpp
              REQUIRES src/cad/io/zip.hpp agent-notes/T-093.md)
+cad_add_test(io_threemf SOURCES unit/io/threemf_test.cpp
+             REQUIRES src/cad/io/threemf.hpp agent-notes/T-095.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
