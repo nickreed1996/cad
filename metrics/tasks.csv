@@ -91,3 +91,4 @@ T-089,2026-11-11,M,1,pass,none,6562,passed first round with complete notes
 T-091,2026-11-12,S,1,pass,none,5132,passed first round; plates with through holes now mesh closed
 T-090,2026-11-12,M,2,pass,timeout,12360,round 1 wrote correct code but timed out before notes and header; round 2 added both
 T-092,2026-11-12,S,1,pass,none,3034,passed first round; first step toward 3MF export
+T-093,2026-11-12,S,1,pass,none,3984,passed first round; CRC computed twice per entry (harmless)
