@@ -73,13 +73,12 @@
 // Why keep != kill. A closed edge alone meets itself end to start at V, and its two ends are exactly
 // the two the count allows, so the case has to be ruled out by name.
 //
-// Why the two unlinks are all the relinking needed. V has no other edge, so in every ring the coedge
-// before a coedge of kill is a coedge of keep that used to meet it at V, and the coedge after it
-// meets it at kill's other end. Step 1 moved keep's end from V to kill's other end, so once kill's
-// coedge is out of the ring, keep's coedge meets its new successor there and each ring is correct
-// again. When
-// the two coedges follow each other in one ring (semv on a spur), the second unlink reads the links
-// the first wrote, which is the order the code does them in.
+// Why the two unlinks are all the relinking needed. V has no other edge, so each ring passes V as
+// one coedge of keep next to one coedge of kill: keep's forward coedge then kill's forward coedge, or
+// kill's reversed coedge then keep's reversed coedge. Taking kill's coedge out puts keep's coedge
+// directly next to the coedge that met kill at its other end, and step 1 moved keep's end there, so
+// each ring is correct again. When the two coedges follow each other in one ring (semv on a spur),
+// the second unlink reads the links the first wrote, which is the order the code does them in.
 //
 // The loop's `first`. It names a coedge of the loop, and both of the killed coedges are now dead, so
 // where it names one it moves to that coedge's successor — alive, in the same loop, and where the
