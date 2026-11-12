@@ -98,3 +98,4 @@ T-096,2026-11-12,M,2,pass,timeout,7529,round 1 wrote correct code and header but
 T-097,2026-11-12,S,1,pass,none,5117,passed first round; first file of the model module
 T-098,2026-11-12,S,1,pass,none,4141,exact winding-number point in polygon passed first round
 T-099,2026-11-12,S,1,pass,none,4894,passed first round; first reader of the io module; one unused helper
+T-100,2026-11-12,S,1,pass,none,2740,passed first round in 2740 s; fastest run so far
