@@ -25,7 +25,7 @@
 
 #include "cad/io/zip.hpp"
 #include "cad/mesh/body_mesh.hpp"
-#include "polyhedron_fixture.hpp"
+#include "../topo/polyhedron_fixture.hpp"
 
 namespace io = cad::io;
 using cad::math::Point3;
