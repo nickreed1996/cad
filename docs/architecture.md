@@ -19,7 +19,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 | 4 | `naming` | Generative names from operation history: roles, splits, merges, patterns (SPEC §3) | not started |
 | 5 | `ops` | Modeling operations: extrude, revolve, pocket, hole, face mill, booleans, fillets, chamfers, patterns | prism topology from the Euler operators (T-073), make_prism with input checks, planes and lines (T-075), self-crossing base rejected (T-078), through-hole topology (T-096), plate hole checks (T-101) |
 | 5 | `mesh` | Tessellation of B-rep for display and STL/3MF | ear-clipping triangulation of a simple polygon (T-080), triangle mesh of a polyhedral body (T-081), mesh volume and closed-mesh check (T-083), ear clipping of bridged-hole rings (T-087), hole bridging (T-089), faces with holes (T-091) |
-| 6 | `model` | Part/assembly model: syntax tree → operation graph → incremental build; parameters and units | expression evaluation with units and dimensions (T-097) |
+| 6 | `model` | Part/assembly model: syntax tree → operation graph → incremental build; parameters and units | expression evaluation with units and dimensions (T-097), parameter table (T-107) |
 | 7 | `check` | Design rules and manufacturing checks (SPEC §5) | not started |
 | 7 | `diff` | Semantic diff and three-way merge (SPEC §7) | not started |
 | 7 | `io` | STEP AP242, STL, 3MF, DXF readers and writers (SPEC §11) | binary STL writer (T-084), ASCII STL writer (T-086), stored-entry ZIP writer (T-093), 3MF writer (T-095), binary STL reader (T-099), OBJ writer (T-102), ASCII STL reader (T-104) |

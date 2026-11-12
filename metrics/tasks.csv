@@ -103,3 +103,4 @@ T-102,2026-11-12,S,1,pass,none,2820,passed first round; OBJ export keeps shared 
 T-101,2026-11-12,M,1,pass,none,5401,timed out after correct code and docs; supervisor wrote notes and fixed one comment
 T-106,2026-11-12,S,1,pass,none,4057,passed first round; parser and formatter accept param x = expr
 T-104,2026-11-12,S,2,pass,timeout;build-error,8961,round 1 timed out and failed release on a GCC stringop-overflow false positive; round 2 fixed it and wrote notes
+T-107,2026-11-12,S,1,pass,none,4237,passed first round; param statements evaluated in file order
