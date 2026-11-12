@@ -353,3 +353,7 @@ cad_add_test(ops_boolean_pieces SOURCES unit/ops/boolean_pieces_test.cpp
 cad_add_test(ops_boolean_classify SOURCES unit/ops/boolean_classify_test.cpp
              REQUIRES src/cad/math/split_polygon.hpp src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp
                       src/cad/ops/boolean_pieces.hpp src/cad/ops/boolean_classify.hpp agent-notes/T-116.md)
+cad_add_test(ops_boolean SOURCES unit/ops/boolean_test.cpp
+             REQUIRES src/cad/math/split_polygon.hpp src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp
+                      src/cad/ops/boolean_pieces.hpp src/cad/ops/boolean_classify.hpp src/cad/ops/boolean.hpp
+                      agent-notes/T-117.md)
