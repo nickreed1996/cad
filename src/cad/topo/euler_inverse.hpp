@@ -1,8 +1,8 @@
 // euler_inverse.hpp — the inverse Euler operators: each one undoes a single operator of
 // cad/topo/euler.hpp, for an operation that tries a construction step and backs out of it, and for
 // the history/undo machinery later. The full list of inverses is in
-// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef, jekv and mfkrh are
-// the ones implemented so far.
+// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef, jekv, mfkrh and
+// mekr are the ones implemented so far.
 //
 // kev (kill edge and vertex) removes the spur edge mev added and the vertex at its free end. Count
 // change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0, so the count identity is unchanged and a body that
@@ -117,6 +117,28 @@
 // what kfmrh leaves. On a shell of genus 0 the result has V − E + 2F − L = 4 and fails
 // check_topology's Euler test: a ring that is not a through hole needs a new shell, not mfkrh.
 //
+// mekr (make edge and kill ring) makes a new edge from end(a) in loop keep to end(z) in loop kill,
+// two loops of one face, and merges kill's ring into keep's, so kill dies: the inverse of kemr, and
+// the topological form of a bridge — an edge from the outer loop to a hole. Count change: ΔE +1,
+// ΔL −1; ΔV, ΔF, ΔS and ΔG are 0.
+//
+// Why kill must not be the face's outer loop. kill is taken out of f's list of loops, and the outer
+// loop is what bounds the face, so the outer loop stays, and stays first. The walk that takes kill
+// out starts at first_loop, and kill is never that loop.
+//
+// The two isolated-vertex loops. Either loop can hold a single vertex and no coedge, and then its
+// end is passed as an invalid coedge (a for keep, z for kill). keep's ring after mekr reads
+// a, n1, zn, ..., z, n2, an, ... when both loops have coedges; n1, zn, ..., z, n2 when only keep
+// held a vertex; a, n1, n2, an, ... when only kill did; n1, n2 alone when both did.
+//
+// Why the new coedges link as they do. Every coedge still meets the next at a vertex: end(a) = va is
+// n1's start, n1 ends at vz which is end(z) and the start of zn, and n2 runs back from vz to va to
+// meet an, the coedge that used to follow a.
+//
+// Round trip. kemr(b, n2) on what mekr made splits it again: an ... a stays in keep, zn ... z goes
+// to a new loop, and the new loop goes right after keep. Where a or z was invalid the
+// isolated-vertex loop comes back in place of that part.
+//
 // Append-only (docs/decisions/D-009). A killed record keeps its slot and every field but `alive`, and
 // slots are never reused. kev sets alive = false on the edge, its two coedges and the tip, and changes
 // no other field of those four. kef sets alive = false on the edge, its two coedges, the killed face
@@ -125,16 +147,20 @@
 // link of kill's second coedge while unlinking the first, before that coedge dies. mfkrh kills
 // nothing: no record loses `alive`, and the only fields of records that existed before it are the two
 // links that move l (the `next` of its predecessor in f's list, and l's own `next`), l's `face`, and
-// the `next` of the last face of s.
+// the `next` of the last face of s. mekr kills only kill: it sets alive = false on that one record and
+// changes no other field of it.
 //
-// Three of the four operators append nothing, so no record moves and nothing is allocated: there is
+// Three of the five operators append nothing, so no record moves and nothing is allocated: there is
 // no reallocation hazard, and every record is read and written through `at`. mfkrh appends exactly
 // one face, and does so before the shell's face list is walked; it keeps no reference into b.faces
-// across the append, so the reallocation it may cause invalidates nothing. Complexity: kev O(1), kef
-// O(length of p's ring + length of the shell's face list), jekv O(edges of b) for the count of V's
-// edge ends and O(1) for the rest, mfkrh O(loops of f + faces of s).
+// across the append, so the reallocation it may cause invalidates nothing. mekr appends an edge and
+// two coedges, reading a's and z's links and the two end vertices before the appends and every record
+// after them through `at`, so the reallocation they may cause invalidates nothing.
+// Complexity: kev O(1), kef O(length of p's ring + length of the shell's face list), jekv O(edges of
+// b) for the count of V's edge ends and O(1) for the rest, mfkrh O(loops of f + faces of s),
+// mekr O(length of kill's ring + loops of f).
 //
-// Thread safety: all four operators write b. No other access to b may overlap the call.
+// Thread safety: all five operators write b. No other access to b may overlap the call.
 //
 // Precondition: b has no topological defect (check_topology is empty), so the edges, coedges, loops,
 // faces, shells and vertices they name are all in range.
