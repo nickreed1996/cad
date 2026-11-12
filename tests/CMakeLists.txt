@@ -115,6 +115,8 @@ cad_add_test(math_polygon2 SOURCES unit/math/polygon2_test.cpp
              REQUIRES src/cad/math/polygon2.hpp agent-notes/T-076.md)
 cad_add_test(math_point_in_polygon SOURCES unit/math/point_in_polygon_test.cpp
              REQUIRES src/cad/math/point_in_polygon.hpp agent-notes/T-098.md)
+cad_add_test(math_polygon_holes SOURCES unit/math/polygon_holes_test.cpp
+             REQUIRES src/cad/math/polygon_holes.hpp agent-notes/T-100.md)
 cad_add_test(mesh_ear_clip SOURCES unit/mesh/ear_clip_test.cpp
              REQUIRES src/cad/mesh/ear_clip.hpp agent-notes/T-080.md)
 cad_add_test(mesh_ear_clip_bridged SOURCES unit/mesh/ear_clip_bridged_test.cpp
