@@ -1,10 +1,11 @@
-// plate.hpp — plates (a prism with through holes) and check_plate_holes, the input checks for the
-// holes of a plate (T-101). make_plate, the operation that builds one, comes next.
+// plate.hpp — plates (a prism with through holes): check_plate_holes, the input checks for the holes of
+// a plate (T-101), and make_plate, the operation that builds one (T-103).
 //
 // What a plate is here. The prism make_prism builds over a base polygon, with the material of a hole
 // removed all the way through along the prism's height, one hole polygon per hole. A hole is given
 // like the base: 3D points in the base plane, in order around the hole, anticlockwise about the same
-// normal as the base.
+// normal as the base. Each hole is one add_through_hole call and raises the shell's genus by one, so a
+// plate's genus is its number of holes.
 //
 // What a valid hole is. At least 3 points, every coordinate finite; every edge (the closing edge
 // included) longer than tol; an area (a fan normal longer than tol * tol); every point within tol of
@@ -55,14 +56,19 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
+#include "cad/geom/line.hpp"
 #include "cad/geom/plane.hpp"
 #include "cad/math/point2.hpp"
 #include "cad/math/point3.hpp"
 #include "cad/math/polygon2.hpp"
 #include "cad/math/polygon_holes.hpp"
 #include "cad/math/vec3.hpp"
+#include "cad/ops/prism.hpp"
+#include "cad/ops/through_hole.hpp"
+#include "cad/topo/body.hpp"
 
 namespace cad::ops {
 
@@ -217,6 +223,122 @@ inline PlateHolesCheck check_plate_holes(const std::vector<cad::math::Point3>& b
       break;
   }
   return {error, layout.hole, layout.other};
+}
+
+// Which stage refused make_plate's input. none on success.
+enum class PlateError : std::uint8_t {
+  none,
+  prism,  // make_prism(base, height, tol) failed: see PlateBuild::prism and crossing
+  holes,  // check_plate_holes(base, holes, tol) failed: see PlateBuild::holes
+};
+
+// The result of make_plate. On success error == none, body is the plate and cuts[h] is what
+// add_through_hole returned for hole h. On failure body is an empty Body and cuts is empty, and:
+// for prism, prism and crossing are make_prism's error and crossing (holes left default); for holes,
+// holes is check_plate_holes' result (prism none, crossing {0, 0}).
+struct PlateBuild {
+  PlateError error = PlateError::none;
+  PrismError prism = PrismError::none;
+  cad::math::EdgePair crossing{};
+  PlateHolesCheck holes{};
+  cad::topo::Body body;
+  std::vector<ThroughHole> cuts;
+};
+
+// The plate over base swept by height, with every hole of holes cut through it, tolerance tol.
+//
+// Inputs: base in order around the polygon (P0 .. P(n-1)), the holes given like base — points in the
+// base plane, each hole anticlockwise like the base (check_plate_holes says exactly what is accepted),
+// the height vector and tol > 0. On success body is make_prism's prism with each hole cut through it
+// and with one plane per face and one line per live edge, and cuts[h] is the entity map of hole h
+// (through_hole.hpp: its top vertices, bottom vertices, side faces and loops). On failure error names
+// the stage that refused the input and body is empty.
+//
+// Steps, in this order:
+//   1. pb = make_prism(base, height, tol); on error return {prism, pb.error, pb.crossing}.
+//   2. hc = check_plate_holes(base, holes, tol); on error return {holes, hc}.
+//   3. b = pb.body (moved). For h = 0 .. holes.size()-1, with q = holes[h], m = q.size():
+//      a. top[k] = q[k] + height for k = 0 .. m-1 (the hole on the top face, face 0);
+//         e_first = b.edges.size();
+//         th = *add_through_hole(b, FaceId{0}, FaceId{1}, top, -height)   (into the bottom, face 1).
+//      b. For k = 0 .. m-1, in order: d = top[(k + 1) % m] - top[k];
+//         plane = *make_plane(top[k], cross(d, -height), d, 0.0); add it with add_surface and store
+//         the reference in the surface of face th.first_side.index + k. (The side over Qk -> Q(k+1);
+//         cross(d, -height) points into the hole, out of the material, because the hole turns
+//         anticlockwise about the base normal and height has a positive component along it.)
+//      c. For every edge i = e_first .. b.edges.size()-1, in order, that is alive (the bridge edge
+//         add_through_hole made first is dead; skip it): a = point of v0, z = point of v1;
+//         curve = add_curve(b, *line_through(a, z, 0.0)), t0 = 0.0, t1 = length(z - a), exactly as
+//         make_prism's step 10.
+//      d. Append th to cuts.
+//   4. Return {none, body = b, cuts}.
+//
+// So the planes and lines of the prism come first (make_prism's), then for each hole in order its m
+// side planes, then its new edges' lines: the same input gives the same body record for record, in
+// every build (D-004). Not noexcept: the body's vectors may allocate.
+//
+// Cost: make_prism, check_plate_holes, then O(m²) per hole for the operators.
+inline PlateBuild make_plate(const std::vector<cad::math::Point3>& base,
+                             const std::vector<std::vector<cad::math::Point3>>& holes,
+                             cad::math::Vec3 height, double tol) {
+  // 1. The prism, whose checks come first; its error and crossing are reported as they are.
+  PrismBuild pb = make_prism(base, height, tol);
+  if (pb.error != PrismError::none)
+    return {PlateError::prism, pb.error, pb.crossing, PlateHolesCheck{}, cad::topo::Body{}, {}};
+
+  // 2. The holes, checked against the base before anything is cut.
+  const PlateHolesCheck hc = check_plate_holes(base, holes, tol);
+  if (hc.error != PlateHolesError::none)
+    return {PlateError::holes, PrismError::none, cad::math::EdgePair{}, hc, cad::topo::Body{}, {}};
+
+  // 3. One hole at a time, all of its geometry before the next hole starts.
+  cad::topo::Body b = std::move(pb.body);
+  std::vector<ThroughHole> cuts;
+  cuts.reserve(holes.size());
+  for (std::size_t h = 0; h < holes.size(); ++h) {
+    const std::vector<cad::math::Point3>& q = holes[h];
+    const std::size_t m = q.size();
+
+    // a. The hole ring on the top face, and the hole's topology down into the bottom face.
+    std::vector<cad::math::Point3> top;
+    top.reserve(m);
+    for (const cad::math::Point3& p : q)
+      top.push_back(p + height);
+    const std::size_t e_first = b.edges.size();
+    const ThroughHole th =
+        *add_through_hole(b, cad::topo::FaceId{0}, cad::topo::FaceId{1}, top, -height);
+
+    // b. The m side planes, in hole order: the side over Qk -> Q(k+1) is face first_side + k
+    // (through_hole.hpp), and its normal cross(d, -height) points into the hole, out of the material.
+    for (std::size_t k = 0; k < m; ++k) {
+      const cad::math::Vec3 d = top[(k + 1) % m] - top[k];
+      const cad::geom::Plane plane =
+          *cad::geom::make_plane(top[k], cad::math::cross(d, -height), d, 0.0);
+      const cad::topo::SurfaceRef ref = cad::topo::add_surface(b, plane);
+      b.faces[th.first_side.index + k].surface = ref;
+    }
+
+    // c. A line for every edge the hole added, in edge order. The bridge edge is dead: it is not part
+    // of the solid, so it gets no curve.
+    for (std::size_t i = e_first; i < b.edges.size(); ++i) {
+      cad::topo::Edge& e = b.edges[i];
+      if (!e.alive)
+        continue;
+      const cad::math::Point3 a = cad::topo::at(b, e.v0).point;
+      const cad::math::Point3 z = cad::topo::at(b, e.v1).point;
+      const cad::topo::CurveRef ref = cad::topo::add_curve(b, *cad::geom::line_through(a, z, 0.0));
+      e.curve = ref;
+      e.t0 = 0.0;
+      e.t1 = cad::math::length(z - a);
+    }
+
+    // d. The hole's entity map, in hole order.
+    cuts.push_back(th);
+  }
+
+  // 4. Done.
+  return {PlateError::none, PrismError::none, cad::math::EdgePair{}, PlateHolesCheck{},
+          std::move(b), std::move(cuts)};
 }
 
 }  // namespace cad::ops
