@@ -20,8 +20,8 @@
 // words that look like keywords, and stl_ascii writes the name it was given there.
 //
 // Why the grammar is strict. A half-read or misread file must be refused, never returned as a
-// smaller or shifted mesh: a missing "vertex" or a misselt keyword stops the read with an error and
-// an empty mesh, and the text is not re-guessed. One input gives one result — the token stream, the
+// smaller or shifted mesh: a missing "vertex" or a misspelled keyword stops the read with an error
+// and an empty mesh, and the text is not re-guessed. One input gives one result — the token stream, the
 // keyword comparisons and the number parsing below are fixed, so the same text always gives the same
 // mesh (D-004).
 //
@@ -117,13 +117,13 @@ inline StlTextRead read_stl_ascii(std::string_view text) {
     }
     return n;
   };
-  // The failed result for the token starting at at, with an empty mesh.
+  // The failed result for the token starting at at. A fresh result: its mesh is empty from the
+  // start, so nothing read so far is returned and no partially filled result is copied out of.
   const auto fail = [&](StlTextError why, std::size_t at) {
-    out.error = why;
-    out.line = line_at(at);
-    out.mesh.points.clear();
-    out.mesh.tris.clear();
-    return out;
+    StlTextRead r{};
+    r.error = why;
+    r.line = line_at(at);
+    return r;
   };
   const auto is_ws = [](char c) {
     return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f';
