@@ -105,9 +105,12 @@
 // been in that list, and entity order is creation order (D-004), so there is no other place to put
 // it. The list holds f throughout, so the walk to its end has somewhere to stop.
 //
-// Round trip. After kfmrh(b, keep, kill) returns r, mfkrh(b, r.loop) gives back a body equal to the
-// one before the kfmrh in every record that existed then: kill stays dead with its fields unchanged,
-// and g takes its place at the end of the face list with no surface.
+// Round trip. After kfmrh(b, keep, kill) returns r, mfkrh(b, r.loop) gives back the body before the
+// kfmrh with g standing in for kill: the same live vertices, edges, coedges and loops with the same
+// links, keep's loop list as it was, and r.loop the only loop of g. What differs is where kill was:
+// kill stays dead, r.loop's `face` is g instead of kill, g has no surface and is not reversed, and g
+// sits at the end of the face list, so the face before kill now points past it and the last face
+// points at g.
 //
 // Why the genus decides whether the result is valid. mfkrh lowers the shell's genus by one, so it is
 // valid only when that genus was at least 1 — which is what it takes to close a through hole, and
