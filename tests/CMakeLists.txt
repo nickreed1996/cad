@@ -81,6 +81,8 @@ cad_add_test(core_arena SOURCES unit/core/arena_test.cpp
              REQUIRES src/cad/core/arena.hpp)
 cad_add_test(core_hash SOURCES unit/core/hash_test.cpp
              REQUIRES src/cad/core/hash.hpp)
+cad_add_test(core_crc32 SOURCES unit/core/crc32_test.cpp
+             REQUIRES src/cad/core/crc32.hpp agent-notes/T-092.md)
 cad_add_test(core_timing SOURCES unit/core/timing_test.cpp
              REQUIRES src/cad/core/timing.hpp)
 cad_add_test(core_bench SOURCES unit/core/bench_test.cpp
