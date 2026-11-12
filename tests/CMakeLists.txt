@@ -117,6 +117,8 @@ cad_add_test(math_point_in_polygon SOURCES unit/math/point_in_polygon_test.cpp
              REQUIRES src/cad/math/point_in_polygon.hpp agent-notes/T-098.md)
 cad_add_test(math_polygon_holes SOURCES unit/math/polygon_holes_test.cpp
              REQUIRES src/cad/math/polygon_holes.hpp agent-notes/T-100.md)
+cad_add_test(math_split_polygon SOURCES unit/math/split_polygon_test.cpp
+             REQUIRES src/cad/math/split_polygon.hpp agent-notes/T-110.md)
 cad_add_test(mesh_ear_clip SOURCES unit/mesh/ear_clip_test.cpp
              REQUIRES src/cad/mesh/ear_clip.hpp agent-notes/T-080.md)
 cad_add_test(mesh_ear_clip_bridged SOURCES unit/mesh/ear_clip_bridged_test.cpp
@@ -129,6 +131,8 @@ cad_add_test(mesh_body_mesh_holes SOURCES unit/mesh/body_mesh_holes_test.cpp
              REQUIRES src/cad/mesh/body_mesh.hpp agent-notes/T-091.md)
 cad_add_test(mesh_props SOURCES unit/mesh/mesh_props_test.cpp
              REQUIRES src/cad/mesh/mesh_props.hpp agent-notes/T-083.md)
+cad_add_test(mesh_point_in_mesh SOURCES unit/mesh/point_in_mesh_test.cpp
+             REQUIRES src/cad/mesh/point_in_mesh.hpp agent-notes/T-109.md)
 cad_add_test(io_stl SOURCES unit/io/stl_test.cpp
              REQUIRES src/cad/io/stl.hpp agent-notes/T-084.md)
 cad_add_test(io_stl_ascii SOURCES unit/io/stl_ascii_test.cpp
@@ -143,6 +147,8 @@ cad_add_test(io_stl_read_ascii SOURCES unit/io/stl_read_ascii_test.cpp
              REQUIRES src/cad/io/stl_read_ascii.hpp agent-notes/T-104.md)
 cad_add_test(io_obj SOURCES unit/io/obj_test.cpp
              REQUIRES src/cad/io/obj.hpp agent-notes/T-102.md)
+cad_add_test(io_obj_read SOURCES unit/io/obj_read_test.cpp
+             REQUIRES src/cad/io/obj_read.hpp agent-notes/T-105.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
@@ -245,6 +251,8 @@ cad_add_test(topo_euler_mekr SOURCES unit/topo/euler_mekr_test.cpp
              REQUIRES src/cad/topo/euler_inverse.hpp agent-notes/T-090.md)
 cad_add_test(topo_euler_kvfs SOURCES unit/topo/euler_kvfs_test.cpp
              REQUIRES src/cad/topo/euler_inverse.hpp agent-notes/T-094.md)
+cad_add_test(topo_build SOURCES unit/topo/build_test.cpp
+             REQUIRES src/cad/topo/build.hpp agent-notes/T-108.md)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
@@ -274,6 +282,9 @@ cad_add_test(lang_format_comment_rule_a SOURCES unit/lang/format_comment_rule_a_
              REQUIRES agent-notes/T-047.md src/cad/lang/format.cpp)
 cad_add_test(lang_expr_format SOURCES unit/lang/expr_format_test.cpp
              REQUIRES src/cad/lang/expr_format.hpp src/cad/lang/expr_format.cpp src/cad/lang/expr_parser.cpp src/cad/lang/ast.cpp src/cad/lang/lexer.cpp)
+# T-106 changes existing files only (D-010: statement values): the test waits on the task's notes file.
+cad_add_test(lang_statement_value SOURCES unit/lang/statement_value_test.cpp
+             REQUIRES agent-notes/T-106.md src/cad/lang/parser.cpp src/cad/lang/format.cpp)
 
 # --- cli ---------------------------------------------------------------------------------------
 cad_add_test(cli_fmt SOURCES unit/cli/fmt_test.cpp
@@ -325,3 +336,5 @@ cad_add_test(ops_make_plate SOURCES unit/ops/make_plate_test.cpp
              REQUIRES src/cad/ops/plate.hpp agent-notes/T-103.md)
 cad_add_test(model_eval SOURCES unit/model/eval_test.cpp
              REQUIRES src/cad/model/eval.hpp agent-notes/T-097.md)
+cad_add_test(model_params SOURCES unit/model/params_test.cpp
+             REQUIRES src/cad/model/params.hpp agent-notes/T-107.md)

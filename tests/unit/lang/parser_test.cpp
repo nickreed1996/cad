@@ -211,7 +211,6 @@ CAD_TEST(block_errors) {
 
 CAD_TEST(argument_errors) {
   CAD_CHECK(parse("edges a & b") == "error 1:9 '&' is reserved for later use");
-  CAD_CHECK(parse("width = 3") == "error 1:7 '=' is reserved for later use");
   CAD_CHECK(parse("part { x & }") == "error 1:10 '&' is reserved for later use");
   CAD_CHECK(parse("depth 8)") == "error 1:8 expected an expression");
   CAD_CHECK(parse("depth 8,") == "error 1:8 expected an expression");
