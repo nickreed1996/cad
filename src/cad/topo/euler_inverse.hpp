@@ -1,8 +1,8 @@
 // euler_inverse.hpp — the inverse Euler operators: each one undoes a single operator of
 // cad/topo/euler.hpp, for an operation that tries a construction step and backs out of it, and for
 // the history/undo machinery later. The full list of inverses is in
-// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev and kef are the first
-// two of them.
+// docs/algorithms/brep-validity-and-euler.md, section "Euler operators"; kev, kef and jekv are the
+// first three of them.
 //
 // kev (kill edge and vertex) removes the spur edge mev added and the vertex at its free end. Count
 // change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0, so the count identity is unchanged and a body that
@@ -61,16 +61,45 @@
 // The face list. fp leaves its shell's list of faces along the same `next` chain that built it,
 // whether or not fp was the head of that list.
 //
+// jekv (join edges and kill vertex) joins edge kill onto the end of edge keep and kills the vertex V
+// where keep's v1 and kill's v0 meet: the inverse of semv, and how a boolean merges the collinear
+// edges it leaves split. Count change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0, so a body that was
+// topologically valid is valid again once jekv returns.
+//
+// Why V must have exactly two live edge ends. Any other live edge at V would keep a handle to a
+// vertex that is now dead. A closed keep or kill makes V its own other end, so it contributes two
+// ends on its own and the count is above two: such an edge is never joined at V.
+//
+// Why keep != kill. A closed edge alone meets itself end to start at V, and its two ends are exactly
+// the two the count allows, so the case has to be ruled out by name.
+//
+// Why the two unlinks are all the relinking needed. In every ring, the coedge before a coedge of kill
+// ends at V — where keep now ends — and the coedge after it starts at kill's other end, which is
+// where keep started from, so each ring is correct as soon as kill's two coedges are out of it. When
+// the two coedges follow each other in one ring (semv on a spur), the second unlink reads the links
+// the first wrote, which is the order the code does them in.
+//
+// The loop's `first`. It names a coedge of the loop, and both of the killed coedges are now dead, so
+// where it names one it moves to that coedge's successor — alive, in the same loop, and where the
+// killed coedge was. semv never points a loop at its new coedges, so after semv then jekv `first` is
+// exactly what it was before the semv; a caller who did point it at one of them gets the successor.
+//
+// keep's geometry. It keeps its curve, t0 and t1: topology only, the caller gives keep its geometry
+// afterwards, as with semv.
+//
 // Append-only (docs/decisions/D-009). A killed record keeps its slot and every field but `alive`, and
 // slots are never reused. kev sets alive = false on the edge, its two coedges and the tip, and changes
 // no other field of those four. kef sets alive = false on the edge, its two coedges, the killed face
-// and the killed loop, and changes no other field of those five.
+// and the killed loop, and changes no other field of those five. jekv sets alive = false on kill, its
+// two coedges and V, and changes no other field of those four; the relinking of step 2 can write a
+// link of kill's second coedge while unlinking the first, before that coedge dies.
 //
-// Neither operator appends anything, so no record moves and nothing is allocated: there is no
-// reallocation hazard, and every record is read and written through `at`. Complexity: kev O(1), kef
-// O(length of p's ring + length of the shell's face list).
+// None of the three operators appends anything, so no record moves and nothing is allocated: there is
+// no reallocation hazard, and every record is read and written through `at`. Complexity: kev O(1), kef
+// O(length of p's ring + length of the shell's face list), jekv O(edges of b) for the count of V's
+// edge ends and O(1) for the rest.
 //
-// Thread safety: both operators write b. No other access to b may overlap the call.
+// Thread safety: all three operators write b. No other access to b may overlap the call.
 //
 // Precondition: b has no topological defect (check_topology is empty), so the edges, coedges, loops,
 // faces, shells and vertices they name are all in range.
@@ -256,6 +285,85 @@ inline std::optional<KefResult> kef(Body& b, EdgeId e) {
   at(b, fp).alive = false;
   at(b, lp).alive = false;
   return KefResult{fp, fc, lp, lc};
+}
+
+// The entities jekv killed.
+struct JekvResult {
+  VertexId vertex;  // the vertex killed: where keep ended and kill started
+  EdgeId edge;      // the edge killed (kill)
+};
+
+// Join edge kill onto the end of edge keep and kill the vertex between them: the inverse of semv.
+// Count change: ΔV −1, ΔE −1; ΔF, ΔL, ΔS and ΔG are 0.
+// Preconditions, checked in this order; if one fails, return std::nullopt and change nothing:
+//   1. in_range(b, keep), at(b, keep).alive, in_range(b, kill), at(b, kill).alive;
+//   2. keep != kill;
+//   3. at(b, keep).v1 == at(b, kill).v0; call that vertex V;
+//   4. V is the end of exactly two live edge ends: count, over every live edge x of b in index
+//      order, 1 if x.v0 == V and 1 more if x.v1 == V (a closed edge, v0 == v1 == V, counts 2);
+//      the count must be 2 (keep's v1 and kill's v0, nothing else).
+// Steps:
+//   1. at(b, keep).v1 = at(b, kill).v1. keep keeps its curve, t0 and t1: topology only, the caller
+//      gives keep its geometry afterwards (as with semv).
+//   2. For y = at(b, kill).coedge, then y = its partner (in that order; the second is read after the
+//      first is unlinked):
+//        p = at(b, y).prev; n = at(b, y).next; l = at(b, y).loop
+//        at(b, p).next = n; at(b, n).prev = p
+//        if at(b, l).first == y: at(b, l).first = n
+//   3. Set alive = false on kill, its two coedges and V. Step 3 changes no other field of those four
+//      (D-009). (Step 2 may already have written a link of the second coedge: when the two follow
+//      each other in one ring, unlinking the first sets the second's prev or next.) Nothing is
+//      appended.
+//   Return JekvResult{V, kill}.
+// After semv(b, e, p) returns r, jekv(b, e, r.edge) kills r.vertex, r.edge, r.n1 and r.n2 and
+// restores every field semv changed, so every record that existed before semv is exactly as it was.
+// Why the unlink is enough: V has no other edge, so in every ring the coedge before a kill coedge
+// ends at V and the one after it starts at kill's other end — which is where keep now ends. When the
+// two coedges of kill follow each other in one ring (semv on a spur), the second unlink reads the
+// links the first wrote.
+// Precondition: b has no topological defect (check_topology is empty).
+// Complexity O(E) for the count in precondition 4; the rest is O(1).
+inline std::optional<JekvResult> jekv(Body& b, EdgeId keep, EdgeId kill) {
+  if (!in_range(b, keep) || !at(b, keep).alive || !in_range(b, kill) || !at(b, kill).alive)
+    return std::nullopt;
+  if (keep == kill)
+    return std::nullopt;
+  const VertexId v = at(b, keep).v1;
+  if (v != at(b, kill).v0)
+    return std::nullopt;
+
+  // V must be the end of exactly two live edge ends: keep's and kill's. A closed edge counts 2.
+  int ends = 0;
+  for (const Edge& x : b.edges) {
+    if (!x.alive)
+      continue;
+    ends += (x.v0 == v) ? 1 : 0;
+    ends += (x.v1 == v) ? 1 : 0;
+  }
+  if (ends != 2)
+    return std::nullopt;
+
+  at(b, keep).v1 = at(b, kill).v1;
+
+  // Unlink the two coedges of kill, the second read after the first is out of the ring: at a spur the
+  // two follow each other, and the first unlink rewrote one of the second's links.
+  const CoedgeId c = at(b, kill).coedge;
+  for (int i = 0; i < 2; ++i) {
+    const CoedgeId y = (i == 0) ? c : at(b, c).partner;
+    const CoedgeId pv = at(b, y).prev;
+    const CoedgeId nx = at(b, y).next;
+    const LoopId l = at(b, y).loop;
+    at(b, pv).next = nx;
+    at(b, nx).prev = pv;
+    if (at(b, l).first == y)
+      at(b, l).first = nx;
+  }
+
+  at(b, kill).alive = false;
+  at(b, c).alive = false;
+  at(b, at(b, c).partner).alive = false;
+  at(b, v).alive = false;
+  return JekvResult{v, kill};
 }
 
 }  // namespace cad::topo
