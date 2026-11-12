@@ -347,3 +347,6 @@ cad_add_test(model_units SOURCES unit/model/units_test.cpp
              REQUIRES src/cad/model/units.hpp agent-notes/T-111.md)
 cad_add_test(ops_boolean_segments SOURCES unit/ops/boolean_segments_test.cpp
              REQUIRES src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp agent-notes/T-114.md)
+cad_add_test(ops_boolean_pieces SOURCES unit/ops/boolean_pieces_test.cpp
+             REQUIRES src/cad/math/split_polygon.hpp src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp
+                      src/cad/ops/boolean_pieces.hpp agent-notes/T-115.md)
