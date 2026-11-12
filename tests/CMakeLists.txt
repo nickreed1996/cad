@@ -337,6 +337,8 @@ cad_add_test(ops_plate_holes SOURCES unit/ops/plate_holes_test.cpp
              REQUIRES src/cad/ops/plate.hpp agent-notes/T-101.md)
 cad_add_test(ops_make_plate SOURCES unit/ops/make_plate_test.cpp
              REQUIRES src/cad/ops/plate.hpp agent-notes/T-103.md)
+cad_add_test(ops_boolean_points SOURCES unit/ops/boolean_points_test.cpp
+             REQUIRES src/cad/ops/boolean_points.hpp agent-notes/T-113.md)
 cad_add_test(model_eval SOURCES unit/model/eval_test.cpp
              REQUIRES src/cad/model/eval.hpp agent-notes/T-097.md)
 cad_add_test(model_params SOURCES unit/model/params_test.cpp
