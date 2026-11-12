@@ -330,3 +330,5 @@ cad_add_test(ops_make_plate SOURCES unit/ops/make_plate_test.cpp
              REQUIRES src/cad/ops/plate.hpp agent-notes/T-103.md)
 cad_add_test(model_eval SOURCES unit/model/eval_test.cpp
              REQUIRES src/cad/model/eval.hpp agent-notes/T-097.md)
+cad_add_test(model_params SOURCES unit/model/params_test.cpp
+             REQUIRES src/cad/model/params.hpp agent-notes/T-107.md)
