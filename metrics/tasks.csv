@@ -101,3 +101,15 @@ T-099,2026-11-12,S,1,pass,none,4894,passed first round; first reader of the io m
 T-100,2026-11-12,S,1,pass,none,2740,passed first round in 2740 s; fastest run so far
 T-102,2026-11-12,S,1,pass,none,2820,passed first round; OBJ export keeps shared points and exact doubles
 T-101,2026-11-12,M,1,pass,none,5401,timed out after correct code and docs; supervisor wrote notes and fixed one comment
+T-106,2026-11-12,S,1,pass,none,4057,passed first round; parser and formatter accept param x = expr
+T-104,2026-11-12,S,2,pass,timeout;build-error,8961,round 1 timed out and failed release on a GCC stringop-overflow false positive; round 2 fixed it and wrote notes
+T-107,2026-11-12,S,1,pass,none,4237,passed first round; param statements evaluated in file order
+T-109,2026-11-12,S,1,pass,timeout,5402,timed out with correct code and stub notes; supervisor wrote the notes
+T-108,2026-11-12,M,1,pass,none,7321,passed first round with full notes; the run hit the 7200 s limit just after
+T-112,2026-11-12,S,1,pass,none,2391,passed first round; fastest run so far this session
+T-113,2026-11-12,M,2,pass,timeout,14522,round 2 code correct; policy failure was a supervisor rank-table error fixed by D-011
+T-110,2026-11-12,M,3,pass,timeout;timeout,19924,rounds 1-2 no code (overplanning); round 3 passed after warning flags and write-first feedback
+T-114,2026-11-12,S,1,pass,none,3889,first round after the working-method section was added
+T-105,2026-11-12,S,1,pass,none,4611,OBJ reader passed first round
+T-115,2026-11-12,M,1,pass,timeout,7201,code and docs complete at the limit; supervisor wrote the notes
+T-111,2026-11-12,S,1,pass,none,3763,file units and as_length passed first round

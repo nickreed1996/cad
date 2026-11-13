@@ -117,6 +117,8 @@ cad_add_test(math_point_in_polygon SOURCES unit/math/point_in_polygon_test.cpp
              REQUIRES src/cad/math/point_in_polygon.hpp agent-notes/T-098.md)
 cad_add_test(math_polygon_holes SOURCES unit/math/polygon_holes_test.cpp
              REQUIRES src/cad/math/polygon_holes.hpp agent-notes/T-100.md)
+cad_add_test(math_split_polygon SOURCES unit/math/split_polygon_test.cpp
+             REQUIRES src/cad/math/split_polygon.hpp agent-notes/T-110.md)
 cad_add_test(mesh_ear_clip SOURCES unit/mesh/ear_clip_test.cpp
              REQUIRES src/cad/mesh/ear_clip.hpp agent-notes/T-080.md)
 cad_add_test(mesh_ear_clip_bridged SOURCES unit/mesh/ear_clip_bridged_test.cpp
@@ -129,6 +131,11 @@ cad_add_test(mesh_body_mesh_holes SOURCES unit/mesh/body_mesh_holes_test.cpp
              REQUIRES src/cad/mesh/body_mesh.hpp agent-notes/T-091.md)
 cad_add_test(mesh_props SOURCES unit/mesh/mesh_props_test.cpp
              REQUIRES src/cad/mesh/mesh_props.hpp agent-notes/T-083.md)
+cad_add_test(mesh_point_in_mesh SOURCES unit/mesh/point_in_mesh_test.cpp
+             REQUIRES src/cad/mesh/point_in_mesh.hpp agent-notes/T-109.md)
+# T-112 changes body_mesh.hpp only: the test waits on the task's notes file.
+cad_add_test(mesh_body_mesh_maps SOURCES unit/mesh/body_mesh_maps_test.cpp
+             REQUIRES agent-notes/T-112.md src/cad/mesh/body_mesh.hpp)
 cad_add_test(io_stl SOURCES unit/io/stl_test.cpp
              REQUIRES src/cad/io/stl.hpp agent-notes/T-084.md)
 cad_add_test(io_stl_ascii SOURCES unit/io/stl_ascii_test.cpp
@@ -247,6 +254,8 @@ cad_add_test(topo_euler_mekr SOURCES unit/topo/euler_mekr_test.cpp
              REQUIRES src/cad/topo/euler_inverse.hpp agent-notes/T-090.md)
 cad_add_test(topo_euler_kvfs SOURCES unit/topo/euler_kvfs_test.cpp
              REQUIRES src/cad/topo/euler_inverse.hpp agent-notes/T-094.md)
+cad_add_test(topo_build SOURCES unit/topo/build_test.cpp
+             REQUIRES src/cad/topo/build.hpp agent-notes/T-108.md)
 
 # --- lang --------------------------------------------------------------------------------------
 cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
@@ -328,7 +337,23 @@ cad_add_test(ops_plate_holes SOURCES unit/ops/plate_holes_test.cpp
              REQUIRES src/cad/ops/plate.hpp agent-notes/T-101.md)
 cad_add_test(ops_make_plate SOURCES unit/ops/make_plate_test.cpp
              REQUIRES src/cad/ops/plate.hpp agent-notes/T-103.md)
+cad_add_test(ops_boolean_points SOURCES unit/ops/boolean_points_test.cpp
+             REQUIRES src/cad/ops/boolean_points.hpp agent-notes/T-113.md)
 cad_add_test(model_eval SOURCES unit/model/eval_test.cpp
              REQUIRES src/cad/model/eval.hpp agent-notes/T-097.md)
 cad_add_test(model_params SOURCES unit/model/params_test.cpp
              REQUIRES src/cad/model/params.hpp agent-notes/T-107.md)
+cad_add_test(model_units SOURCES unit/model/units_test.cpp
+             REQUIRES src/cad/model/units.hpp agent-notes/T-111.md)
+cad_add_test(ops_boolean_segments SOURCES unit/ops/boolean_segments_test.cpp
+             REQUIRES src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp agent-notes/T-114.md)
+cad_add_test(ops_boolean_pieces SOURCES unit/ops/boolean_pieces_test.cpp
+             REQUIRES src/cad/math/split_polygon.hpp src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp
+                      src/cad/ops/boolean_pieces.hpp agent-notes/T-115.md)
+cad_add_test(ops_boolean_classify SOURCES unit/ops/boolean_classify_test.cpp
+             REQUIRES src/cad/math/split_polygon.hpp src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp
+                      src/cad/ops/boolean_pieces.hpp src/cad/ops/boolean_classify.hpp agent-notes/T-116.md)
+cad_add_test(ops_boolean SOURCES unit/ops/boolean_test.cpp
+             REQUIRES src/cad/math/split_polygon.hpp src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp
+                      src/cad/ops/boolean_pieces.hpp src/cad/ops/boolean_classify.hpp src/cad/ops/boolean.hpp
+                      agent-notes/T-117.md)

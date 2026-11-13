@@ -61,13 +61,14 @@ struct Parser {
   bool file();
 };
 
-// statement = IDENT { argument } [ block ] ;
+// statement = IDENT { argument } [ "=" expression ] [ block ] ;
 // The statement is appended to out.statements before its arguments and block are parsed, which is
 // what makes the ids pre-order. Its arguments are juxtaposed, so each ends where parse_expression
 // stops; the loop ends at `{`, `}`, a separator or the end of input, the tokens that end an
-// argument list. `id` receives the new statement's id.
+// argument list, and at the `=` that starts the value (D-010). `id` receives the new statement's id.
 // The end position is that of the last token consumed: the keyword while nothing follows it, then
-// each argument's last token, then the `}` of the block; the open position is the block's `{`.
+// each argument's last token, then the value's, then the `}` of the block; the open position is the
+// block's `{`.
 bool Parser::statement(StmtId& id) {
   const Token& keyword = peek();
   if (keyword.kind != TokenKind::Identifier) return fail(keyword, "expected a statement keyword");
@@ -85,11 +86,10 @@ bool Parser::statement(StmtId& id) {
     const Token& token = peek();
     if (token.kind == TokenKind::LBrace || token.kind == TokenKind::RBrace ||
         token.kind == TokenKind::Newline || token.kind == TokenKind::Semicolon ||
-        token.kind == TokenKind::End) {
+        token.kind == TokenKind::Equals || token.kind == TokenKind::End) {
       break;
     }
     if (token.kind == TokenKind::Ampersand) return fail(token, "'&' is reserved for later use");
-    if (token.kind == TokenKind::Equals) return fail(token, "'=' is reserved for later use");
     const std::optional<ExprId> arg = parse_expression(tokens, pos, out.exprs, diagnostics);
     if (!arg) return false;
     // parse_expression leaves pos on the first token after the expression, so pos - 1 is its last
@@ -99,6 +99,21 @@ bool Parser::statement(StmtId& id) {
     out.statements[id].end_line = last.line;
     out.statements[id].end_column = last.column;
     out.statements[id].args.push_back(*arg);
+  }
+
+  // The value: one expression after `=`, parsed with the same call an argument gets, so its nodes
+  // join out.exprs right after the arguments'. Its diagnostic is parse_expression's own when the
+  // expression is missing or incomplete. A second `=` or a second expression stays where it is and
+  // is the token the caller reports "expected a newline or ';'" at.
+  if (peek().kind == TokenKind::Equals) {
+    ++pos;
+    const std::optional<ExprId> value = parse_expression(tokens, pos, out.exprs, diagnostics);
+    if (!value) return false;
+    const Token& last = tokens[pos - 1];
+    out.statements[id].has_value = true;
+    out.statements[id].value = *value;
+    out.statements[id].end_line = last.line;
+    out.statements[id].end_column = last.column;
   }
 
   if (peek().kind != TokenKind::LBrace) return true;

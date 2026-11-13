@@ -252,6 +252,14 @@ void print_statement(const SyntaxTree& tree, const Placement& place, StmtId id, 
     out.push_back(' ');
     out += text;
   }
+  // The value (D-010): ` = ` after the last argument, before the block. Its text goes through
+  // format_expr alone, never through argument_texts: the merging rules of that helper are for
+  // juxtaposed arguments, and the ` = ` before the value already separates it, so it is never
+  // wrapped for that reason.
+  if (s.has_value) {
+    out.append(" = ");
+    out += format_expr(tree.exprs, s.value);
+  }
   if (!s.has_block) {
     append_trailing(place.header[id], out);
     out.push_back('\n');

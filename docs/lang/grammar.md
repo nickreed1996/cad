@@ -86,6 +86,24 @@ Thread designations are strings (`"M5x0.8"`), because `M5x0.8` is not an identif
 
 `cad fmt` writes it as the first example under Canonical form below.
 
+Parameters are statements with a value (D-010):
+
+```part-source
+part "plate" { param wall=2mm; param slot = wall*3 + 1in
+  op pocket "slot" { depth slot }
+}
+```
+
+```part
+part "plate" {
+  param wall = 2mm
+  param slot = wall * 3 + 1in
+  op pocket "slot" {
+    depth slot
+  }
+}
+```
+
 ## Canonical form (what `cad fmt` writes)
 Canonical means one layout and one spelling per meaning: two files that mean the same thing format to
 the same text, apart from their comments and the author's blank-line grouping, which are kept, so a
