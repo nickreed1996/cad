@@ -511,6 +511,8 @@ cad_add_test(check_run_checks SOURCES unit/check/run_checks_test.cpp
                       src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
                       src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
                       src/cad/geom/ring2.hpp agent-notes/T-159.md)
+cad_add_test(check_report SOURCES unit/check/report_test.cpp
+             REQUIRES src/cad/check/report.hpp src/cad/check/result.hpp agent-notes/T-160.md)
 cad_add_test(naming_face_names SOURCES unit/naming/face_names_test.cpp
              REQUIRES src/cad/naming/face_names.hpp agent-notes/T-127.md)
 cad_add_test(naming_split_names SOURCES unit/naming/split_names_test.cpp
