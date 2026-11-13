@@ -387,7 +387,7 @@ cad_add_test(model_pattern SOURCES unit/model/pattern_test.cpp
 cad_add_test(model_hole SOURCES unit/model/hole_test.cpp
              REQUIRES src/cad/model/hole.hpp agent-notes/T-134.md)
 cad_add_test(model_run_ops SOURCES unit/model/run_ops_test.cpp
-             REQUIRES src/cad/model/run_ops.hpp src/cad/ops/roles.hpp src/cad/naming/split_names.hpp agent-notes/T-136.md)
+             REQUIRES src/cad/model/run_ops.hpp src/cad/model/hole.hpp src/cad/ops/roles.hpp src/cad/naming/split_names.hpp agent-notes/T-136.md)
 cad_add_test(naming_face_names SOURCES unit/naming/face_names_test.cpp
              REQUIRES src/cad/naming/face_names.hpp agent-notes/T-127.md)
 cad_add_test(naming_split_names SOURCES unit/naming/split_names_test.cpp
