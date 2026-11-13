@@ -137,11 +137,23 @@ namespace detail {
 
 // Whether a piece of body `which` (0: a, 1: b) is kept: unite keeps !inside; intersect keeps inside;
 // subtract keeps !inside for which 0 and inside for which 1.
-inline bool keep_piece(BooleanOp op, std::uint8_t which, bool inside) noexcept;
+inline bool keep_piece(BooleanOp op, std::uint8_t which, bool inside) noexcept {
+  switch (op) {
+  case BooleanOp::unite:
+    return !inside;
+  case BooleanOp::intersect:
+    return inside;
+  case BooleanOp::subtract:
+    return which == 0 ? !inside : inside;
+  }
+  return false;
+}
 
 // p with its normal reversed: Plane{p.origin, p.x_dir, -p.y_dir, -p.normal}. Still right-handed
 // (cross(x, -y) == -n) and exact: only signs change.
-inline cad::geom::Plane flipped_plane(const cad::geom::Plane& p) noexcept;
+inline cad::geom::Plane flipped_plane(const cad::geom::Plane& p) noexcept {
+  return cad::geom::Plane{p.origin, p.x_dir, -p.y_dir, -p.normal};
+}
 
 }  // namespace detail
 
