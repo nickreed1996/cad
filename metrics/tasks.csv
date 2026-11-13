@@ -124,3 +124,4 @@ T-122,2026-11-13,S,1,pass,none,3763,op setup reference and length arguments pass
 T-127,2026-11-13,S,1,pass,none,4062,first naming header passed first round
 T-123,2026-11-13,M,1,pass,timeout,5402,code and docs complete at the limit; supervisor wrote the notes
 T-124,2026-11-13,S,1,pass,none,4673,inline rect profile passed first round
+T-125,2026-11-13,M,1,pass,timeout,7202,timed out with code and docs done; supervisor wrote the notes
