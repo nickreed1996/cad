@@ -355,6 +355,8 @@ cad_add_test(ops_make_stock SOURCES unit/ops/make_stock_test.cpp
              REQUIRES src/cad/ops/stock.hpp agent-notes/T-121.md)
 cad_add_test(model_op_args SOURCES unit/model/op_args_test.cpp
              REQUIRES src/cad/model/op_args.hpp src/cad/model/setups.hpp agent-notes/T-122.md)
+cad_add_test(ops_face_mill SOURCES unit/ops/face_mill_test.cpp
+             REQUIRES src/cad/ops/face_mill.hpp src/cad/ops/boolean.hpp agent-notes/T-123.md)
 cad_add_test(ops_boolean_segments SOURCES unit/ops/boolean_segments_test.cpp
              REQUIRES src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp agent-notes/T-114.md)
 cad_add_test(ops_boolean_pieces SOURCES unit/ops/boolean_pieces_test.cpp
