@@ -304,11 +304,31 @@ cad_add_test(cli_fmt SOURCES unit/cli/fmt_test.cpp
 # The `cad` program (T-043) is built by the root CMakeLists.txt when app/cad.cpp exists.
 if(TARGET cad)
   string(REPLACE ";" "|" cad_cli_launcher "${CAD_TEST_LAUNCHER}")
+  # T-147 adds `cad build`: the usage text gains a line once its notes exist.
+  set(cad_usage_build OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-147.md")
+    set(cad_usage_build ON)
+  endif()
   add_test(NAME cli_cad_fmt
            COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_fmt_work"
                    "-DLAUNCHER=${cad_cli_launcher}"
+                   "-DUSAGE_BUILD=${cad_usage_build}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
+  # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
+  if(cad_usage_build)
+    add_test(NAME cli_cad_build
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_build_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
+  else()
+    add_test(NAME cli_cad_build
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_build needs agent-notes/T-147.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_build PROPERTIES LABELS pending)
+  endif()
 else()
   add_test(NAME cli_cad_fmt
            COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_fmt needs app/cad.cpp"

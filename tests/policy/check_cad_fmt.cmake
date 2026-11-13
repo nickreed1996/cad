@@ -6,7 +6,8 @@
 # line on stderr, the other files still handled), standard input, "--", and that no temporary file is
 # left behind.
 #
-# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] -P check_cad_fmt.cmake
+# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON]
+#              -P check_cad_fmt.cmake
 
 if(NOT EXE OR NOT WORK)
   message(FATAL_ERROR "EXE and WORK must be set")
@@ -17,6 +18,11 @@ file(MAKE_DIRECTORY "${WORK}")
 
 set(failures "")
 set(usage "usage: cad fmt [--check] [--] [FILE...]\n")
+# With `cad build` (T-147) the usage has a second line; tests/CMakeLists.txt passes USAGE_BUILD once
+# that task's notes exist.
+if(USAGE_BUILD)
+  string(APPEND usage "       cad build [--names] [-o OUT.stl] [--] FILE\n")
+endif()
 set(unformatted "part  { a\n     b 1 }")
 set(formatted "part {\n  a\n  b 1\n}\n")
 
@@ -56,7 +62,7 @@ endfunction()
 
 # --- usage --------------------------------------------------------------------------------------
 run(no_command 2 "" "${usage}" ARGS)
-run(unknown_command 2 "" "cad: unknown command 'build'\n${usage}" ARGS build)
+run(unknown_command 2 "" "cad: unknown command 'bogus'\n${usage}" ARGS bogus)
 run(unknown_option 2 "" "cad fmt: unknown option '--bogus'\n${usage}" ARGS fmt a.part --bogus)
 execute_process(COMMAND ${launcher} "${EXE}" --version RESULT_VARIABLE rc OUTPUT_VARIABLE out)
 if(NOT rc EQUAL 0 OR NOT out MATCHES "^cad [0-9]+\\.[0-9]+\\.[0-9]+[^\n]*\n$")

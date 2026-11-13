@@ -1,0 +1,24 @@
+part "bracket" {
+  units mm
+  material "6061-T6"
+  process mill_3axis { stock block(100, 60, 20) }
+
+  setup top { access +Z }
+
+  op face_mill "top_face" {
+    setup top
+    depth 1
+  }
+  op pocket    "cable_slot" {
+    setup top
+    profile rect(center: (50, 30), size: (40, 12))
+    depth 8
+    corner_radius 3        # >= 6mm endmill radius; checked by mill_3axis rules
+  }
+  op hole "mount[1..4]" {
+    setup top
+    type tapped "M5x0.8"
+    depth 10
+    pattern grid(origin: (10, 10), pitch: (80, 40), count: (2, 2))
+  }
+}
