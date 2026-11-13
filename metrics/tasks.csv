@@ -133,3 +133,4 @@ T-134,2026-11-13,S,1,pass,none,5521,hole types and thread table passed first rou
 T-148,2026-11-13,S,1,pass,none,3279,canonical statement text passed first round
 T-131,2026-11-13,S,2,pass,timeout;timeout,9004,code done in round 1 without docs; docs in round 2; supervisor wrote the notes
 T-149,2026-11-13,S,1,pass,none,3909,statement keys passed first round
+T-137,2026-11-13,S,1,pass,none,4067,edge sampling passed first round
