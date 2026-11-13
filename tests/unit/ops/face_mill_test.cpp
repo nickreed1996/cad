@@ -4,8 +4,8 @@
 //   the one face at Z = 19 facing +Z, the other faces from the stock's bottom and sides;
 // - all six access directions; two face mills in a row; an L-shaped body (floor over part of the body,
 //   the step removed, a cut from +X); a coplanar cut refused by the boolean;
-// - the slab (detail::slab_box: margin the largest extent, the cut side at the depth) and the access
-//   check (detail::access_axis);
+// - the slab (detail::margin: the largest extent; detail::slab_box: the cut side at the depth) and the
+//   access check (detail::access_axis);
 // - errors in order: bad_tolerance, bad_depth, bad_access, no_vertices, too_deep; failure fields empty.
 #include "cad/ops/face_mill.hpp"
 #include "cad_test.hpp"
@@ -196,6 +196,10 @@ CAD_TEST(slab_and_access) {
   const cad::math::Box3 tall{Point3{-1.0, 2.0, -50.0}, Point3{1.0, 3.0, 25.0}};
   const cad::math::Box3 d = o::detail::slab_box(tall, 2, false, 5.0);
   CAD_CHECK(same_point(d.lo, Point3{-76.0, -73.0, -125.0}) && same_point(d.hi, Point3{76.0, 78.0, -45.0}));
+  // The margin alone: the largest extent, whichever axis it is on.
+  CAD_CHECK(same(o::detail::margin(box), 100.0) && same(o::detail::margin(tall), 75.0));
+  CAD_CHECK(same(o::detail::margin(cad::math::Box3{Point3{0.0, -7.0, 1.0}, Point3{2.0, 1.0, 3.0}}), 8.0));
+  CAD_CHECK(same(o::detail::margin(cad::math::Box3{Point3{0.0, 0.0, 0.0}, Point3{2.0, 1.0, 3.5}}), 3.5));
   // The access check.
   std::uint8_t axis = 9;
   bool positive = true;

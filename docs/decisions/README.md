@@ -17,6 +17,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-009](D-009-brep-layout-and-handles.md) | B-rep layout (coedges, no seams), typed handles, no slot reuse | Accepted |
 | [D-010](D-010-statement-value.md) | A statement may end in `= expression` (parameters) | Accepted |
 | [D-011](D-011-mesh-below-ops.md) | `mesh` moves to rank 4, below `ops` | Accepted |
+| [D-012](D-012-profile-plane-and-depth.md) | Profile coordinates and depth of setup-based ops | Accepted |
 
 ## Template
 ```
