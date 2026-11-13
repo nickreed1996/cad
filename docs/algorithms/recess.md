@@ -1,8 +1,9 @@
 # Recesses: holes and round-cornered pockets inside one planar face
 
 Design note for `cad/ops` (M5). Read docs/algorithms/booleans.md and
-docs/algorithms/brep-validity-and-euler.md first. Status: proposal; tasks are written from it once
-the planar booleans (T-113 to T-117) and face_mill / pocket (T-123, T-125) are merged.
+docs/algorithms/brep-validity-and-euler.md first. Status: phase 1b tasks written (T-129 to T-132,
+see the end of this note); the planar booleans (T-113 to T-117) and face_mill / pocket (T-123, T-125)
+are merged.
 
 ## Why this exists
 The SPEC §0 bracket's `cable_slot` has `corner_radius 3` and `mount[1..4]` are round holes: both need
@@ -76,10 +77,18 @@ deterministic (D-004).
   and whose region contains R (the face with N equal to the access direction at that level).
 
 ## Phase 1b tasks (after T-123 / T-125)
-1. 2D ring of lines and arcs: validity (condition 1) and area; point in a ring with arcs.
-2. Arc and circle bounding boxes in a plane frame (geom/bounds has 3D ones), and the conditions 2, 3.
-3. Topology of a recess (Euler sequence, steps 1 to 4), including the m = 1 circle case; checked by
-   check_topology.
-4. Geometry of a recess; volume by a formula test (polyhedron_volume does not handle cylinders: a
-   test computes vol from the mesh with a fine tessellation or from the divergence theorem per face).
-5. `hole` (flat floor) and the rounded `pocket` on top; names (`bore`, `corner[...]`).
+1. T-129 `geom/ring2.hpp`: rings made only by two constructors, `rounded_rect_ring` and
+   `circle_ring`, from checked parameters, so condition 1's simplicity and closure hold by
+   construction (no general self-intersection test); area and box. A full-round slot end (2r equal
+   to a side) is refused for now (`too_round`).
+2. T-130 `ops/recess_topology.hpp`: the Euler sequence (steps 1 to 4), m >= 1. The cap's closing edge
+   runs against the ring; with m = 1 the old cap becomes the wall and the last mef's face the floor.
+3. T-131 `ops/recess.hpp`: the geometry. Circle edges that run against the ring (the cap's closing
+   edge; the bottom circle when m = 1) get a flipped frame so t0 < t1 holds. The volume test is
+   replaced by sampled loop orientation and wall-facing checks (polyhedron_volume and the mesher do
+   not handle cylinders yet).
+4. T-132 `ops/recess_check.hpp`: conditions 1 (small edges) to 3. Condition 2's inside test uses the
+   polygon of each loop's vertices: once no edge box meets the ring's padded box, the region between
+   an arc and its chord (inside the arc's box) cannot contain the test point.
+5. Next: `hole` (flat floor) and the rounded `pocket` on top, finding F, and the names (`bore`,
+   `floor`, `wall[...]`, `corner[...]`).
