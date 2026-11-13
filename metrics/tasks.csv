@@ -107,3 +107,4 @@ T-107,2026-11-12,S,1,pass,none,4237,passed first round; param statements evaluat
 T-109,2026-11-12,S,1,pass,timeout,5402,timed out with correct code and stub notes; supervisor wrote the notes
 T-108,2026-11-12,M,1,pass,none,7321,passed first round with full notes; the run hit the 7200 s limit just after
 T-112,2026-11-12,S,1,pass,none,2391,passed first round; fastest run so far this session
+T-113,2026-11-12,M,2,pass,timeout,14522,round 2 code correct; policy failure was a supervisor rank-table error fixed by D-011
