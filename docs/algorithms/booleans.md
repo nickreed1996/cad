@@ -72,7 +72,9 @@ are then lines (plane–plane, cylinder side vs a plane parallel to the axis) an
 perpendicular to the axis); steps 3 and 6 work in each face's own parameter space (plane: u, v;
 cylinder: angle, height). The phase 1 interfaces are written so that a face is "a region bounded by
 rings of edges in a parameter space", not "a polygon", to keep this extension local. A separate note
-section will be added before phase 2 tasks start.
+section will be added before phase 2 tasks start. The bracket's own curved features (round holes,
+pocket corners) do not wait for phase 2: docs/algorithms/recess.md builds a feature that lies strictly
+inside one planar face directly with Euler operators ("phase 1b").
 
 ## Phase 1 data and tasks
 Each line is one task, in dependency order; 1 to 3 are independent of each other.

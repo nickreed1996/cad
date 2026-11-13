@@ -115,3 +115,5 @@ T-115,2026-11-12,M,1,pass,timeout,7201,code and docs complete at the limit; supe
 T-111,2026-11-12,S,1,pass,none,3763,file units and as_length passed first round
 T-103,2026-11-12,M,2,pass,timeout,9002,round 1 code correct but docs and notes missing; round 2 comment-only
 T-116,2026-11-13,M,1,pass,timeout,7201,code and docs complete at the limit; supervisor wrote the notes
+T-118,2026-11-13,S,1,pass,none,4396,op list kinds and names passed first round
+T-119,2026-11-13,S,1,pass,none,3849,process and block stock sizes passed first round
