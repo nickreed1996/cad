@@ -1,0 +1,175 @@
+// pattern.hpp — read_grid(): an op's `pattern grid(...)` statement and the instance points it makes.
+#pragma once
+
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include "cad/lang/ast.hpp"
+#include "cad/lang/parser.hpp"
+#include "cad/model/eval.hpp"
+#include "cad/model/op_args.hpp"
+#include "cad/model/units.hpp"
+
+namespace cad::model {
+
+// The most instances one pattern may make.
+inline constexpr std::uint32_t kMaxPatternInstances = 10000;
+
+// Why read_grid failed. none on success.
+enum class PatternError : std::uint8_t {
+  none,
+  missing,          // no pattern statement among the op block's direct children (stmt = the op)
+  duplicate,        // a second pattern statement (stmt = the second)
+  bad_form,         // not exactly `pattern <Call>` with a Name as callee
+  unknown_pattern,  // the callee is not `grid` (expr = the call)
+  bad_args,         // not exactly `origin:`, `pitch:` and `count:`, once each (expr = the call)
+  not_pair,         // a value is not a Tuple of exactly 2 (expr = that value)
+  eval,             // evaluate failed on a component (expr = the component, eval = evaluate's result)
+  not_length,       // an origin or pitch component is neither a plain number nor a length (expr = it)
+  not_finite,       // an origin component in mm is not finite (expr = it)
+  not_positive,     // a pitch component in mm is not finite and > 0 (expr = it)
+  not_count,        // a count component is not a whole plain number from 1 to kMaxPatternInstances
+  too_many,         // count[0] * count[1] > kMaxPatternInstances (expr = the count pair)
+};
+
+// The result of read_grid.
+struct GridResult {
+  PatternError error = PatternError::none;
+  std::array<double, 2> origin{0.0, 0.0};
+  std::array<double, 2> pitch{0.0, 0.0};
+  std::array<std::uint32_t, 2> count{0, 0};
+  std::vector<std::array<double, 2>> points;
+  cad::lang::StmtId stmt = 0;
+  cad::lang::ExprId expr = 0;
+  EvalResult eval{};
+};
+
+// The op's grid pattern.
+inline GridResult read_grid(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
+                            std::span<const Param> params, double file_factor) {
+  GridResult out;
+  // 1. the pattern statement.
+  const ArgStmt a = find_arg(tree, op, "pattern");
+  if (a.error != ArgError::none) {
+    out.error = (a.error == ArgError::duplicate) ? PatternError::duplicate : PatternError::missing;
+    out.stmt = a.stmt;
+    return out;
+  }
+  out.stmt = a.stmt;
+  const cad::lang::Statement& s = tree.statements[a.stmt];
+  // 2. `pattern <Call>` with a Name callee, one argument, no value, no block.
+  if (s.args.size() != 1 || s.has_value || s.has_block) {
+    out.error = PatternError::bad_form;
+    return out;
+  }
+  const cad::lang::ExprId cid = s.args[0];
+  const cad::lang::Expr& c = tree.exprs[cid];
+  if (c.kind != cad::lang::ExprKind::Call || c.children.empty() ||
+      tree.exprs[c.children[0]].kind != cad::lang::ExprKind::Name) {
+    out.error = PatternError::bad_form;
+    return out;
+  }
+  // 3. the callee is `grid`.
+  if (tree.exprs[c.children[0]].text != "grid") {
+    out.error = PatternError::unknown_pattern;
+    out.expr = cid;
+    return out;
+  }
+  // 4. exactly origin:, pitch: and count:, once each, each naming its argument.
+  cad::lang::ExprId vals[3] = {0, 0, 0};
+  bool seen[3] = {false, false, false};
+  for (std::size_t i = 1; i < c.children.size(); ++i) {
+    const std::size_t arg = i - 1;
+    const bool has_name = arg < c.arg_names.size();
+    int slot = -1;
+    if (has_name && c.arg_names[arg] == "origin") slot = 0;
+    else if (has_name && c.arg_names[arg] == "pitch") slot = 1;
+    else if (has_name && c.arg_names[arg] == "count") slot = 2;
+    if (slot < 0 || seen[slot]) {
+      out.error = PatternError::bad_args;
+      out.expr = cid;
+      return out;
+    }
+    seen[slot] = true;
+    vals[slot] = c.children[i];
+  }
+  if (!seen[0] || !seen[1] || !seen[2]) {
+    out.error = PatternError::bad_args;
+    out.expr = cid;
+    return out;
+  }
+  // 5. origin, then pitch, then count: two components each, in that order.
+  for (std::size_t k = 0; k < 3; ++k) {
+    const cad::lang::Expr& t = tree.exprs[vals[k]];
+    if (t.kind != cad::lang::ExprKind::Tuple || t.children.size() != 2) {
+      out.error = PatternError::not_pair;
+      out.expr = vals[k];
+      return out;
+    }
+    for (std::size_t j = 0; j < 2; ++j) {
+      const cad::lang::ExprId e = t.children[j];
+      const EvalResult r = evaluate(tree.exprs, e, params);
+      if (r.error != EvalError::none) {
+        out.error = PatternError::eval;
+        out.expr = e;
+        out.eval = r;
+        return out;
+      }
+      if (k == 2) {
+        const double x = r.q.value;
+        if (!(r.q.dim == Dim{0, 0}) || !(x >= 1.0) ||
+            !(x <= static_cast<double>(kMaxPatternInstances)) || std::floor(x) < x) {
+          out.error = PatternError::not_count;
+          out.expr = e;
+          return out;
+        }
+        out.count[j] = static_cast<std::uint32_t>(x);
+        continue;
+      }
+      const LengthResult l = as_length(r.q, file_factor);
+      if (l.error != LengthError::none) {
+        out.error = PatternError::not_length;
+        out.expr = e;
+        return out;
+      }
+      if (k == 0) {
+        if (!std::isfinite(l.mm)) {
+          out.error = PatternError::not_finite;
+          out.expr = e;
+          return out;
+        }
+        out.origin[j] = l.mm;
+      } else {
+        if (!(std::isfinite(l.mm) && l.mm > 0.0)) {
+          out.error = PatternError::not_positive;
+          out.expr = e;
+          return out;
+        }
+        out.pitch[j] = l.mm;
+      }
+    }
+  }
+  // 6. the instance limit.
+  if (static_cast<std::uint64_t>(out.count[0]) * static_cast<std::uint64_t>(out.count[1]) >
+      kMaxPatternInstances) {
+    out.error = PatternError::too_many;
+    out.expr = vals[2];
+    return out;
+  }
+  // 7. the points, row-major with the first coordinate fastest.
+  const std::size_t n = static_cast<std::size_t>(out.count[0]) * static_cast<std::size_t>(out.count[1]);
+  out.points.reserve(n);
+  for (std::uint32_t j = 0; j < out.count[1]; ++j) {
+    for (std::uint32_t i = 0; i < out.count[0]; ++i) {
+      out.points.push_back({out.origin[0] + static_cast<double>(i) * out.pitch[0],
+                            out.origin[1] + static_cast<double>(j) * out.pitch[1]});
+    }
+  }
+  return out;
+}
+
+}  // namespace cad::model
