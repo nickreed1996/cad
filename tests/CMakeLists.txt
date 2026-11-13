@@ -502,6 +502,15 @@ cad_add_test(check_holes SOURCES unit/check/holes_test.cpp
                       src/cad/model/hole.hpp src/cad/naming/split_names.hpp src/cad/ops/roles.hpp
                       src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp
                       src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-158.md)
+cad_add_test(check_run_checks SOURCES unit/check/run_checks_test.cpp
+             REQUIRES src/cad/check/run_checks.hpp src/cad/check/corner_rules.hpp src/cad/check/corners.hpp
+                      src/cad/check/thickness.hpp src/cad/check/holes.hpp src/cad/check/result.hpp
+                      src/cad/check/rules.hpp src/cad/mesh/ray_cast.hpp src/cad/mesh/curved_mesh.hpp
+                      src/cad/mesh/edge_samples.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
+                      src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
+                      src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
+                      src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
+                      src/cad/geom/ring2.hpp agent-notes/T-159.md)
 cad_add_test(naming_face_names SOURCES unit/naming/face_names_test.cpp
              REQUIRES src/cad/naming/face_names.hpp agent-notes/T-127.md)
 cad_add_test(naming_split_names SOURCES unit/naming/split_names_test.cpp

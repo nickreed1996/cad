@@ -31,6 +31,13 @@ is done.
     T-146 `run_build`, T-147 the command, end to end on examples/bracket.part (SPEC §0 verbatim:
     23 named faces, mesh volume 109668.881 mm^3 with arcs as 64-per-turn chords).
 
+- Known limit of phase 1: the planar boolean (face_mill, the square pocket) cannot cut a body that
+  already has cylinder faces, so those ops must come before any hole or rounded pocket in a part file.
+  The general boolean with cylinders (booleans.md phase 2) lifts it.
+- M6 written so far: source diff T-148 to T-152 (docs/algorithms/diff.md); checks T-153 to T-159
+  (docs/algorithms/checks.md: rules and tools, inside corners, corner rules, ray cast, thickness,
+  hole ratios, run_checks).
+
 ## The critical path: the §0 bracket (M5 exit)
 "The §0 bracket builds with correct names and volume." What it needs, in order:
 
