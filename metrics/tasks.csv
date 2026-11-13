@@ -120,3 +120,4 @@ T-119,2026-11-13,S,1,pass,none,3849,process and block stock sizes passed first r
 T-120,2026-11-13,S,1,pass,none,4154,setups and access directions passed first round
 T-121,2026-11-13,S,1,pass,none,4039,stock block and face roles passed first round
 T-117,2026-11-13,M,2,pass,timeout,9452,round 1 timed out with two detail functions undefined; round 2 defined them
+T-122,2026-11-13,S,1,pass,none,3763,op setup reference and length arguments passed first round
