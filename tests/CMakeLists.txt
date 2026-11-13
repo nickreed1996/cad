@@ -347,6 +347,8 @@ cad_add_test(model_units SOURCES unit/model/units_test.cpp
              REQUIRES src/cad/model/units.hpp agent-notes/T-111.md)
 cad_add_test(model_op_list SOURCES unit/model/op_list_test.cpp
              REQUIRES src/cad/model/op_list.hpp agent-notes/T-118.md)
+cad_add_test(model_process SOURCES unit/model/process_test.cpp
+             REQUIRES src/cad/model/process.hpp agent-notes/T-119.md)
 cad_add_test(ops_boolean_segments SOURCES unit/ops/boolean_segments_test.cpp
              REQUIRES src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp agent-notes/T-114.md)
 cad_add_test(ops_boolean_pieces SOURCES unit/ops/boolean_pieces_test.cpp
