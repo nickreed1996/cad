@@ -28,6 +28,48 @@
 // entirely before hole 1, and the layout of all holes is checked only after every hole passed its own
 // checks — the way make_prism checks one base's rules in a fixed order.
 //
+// make_plate: both checks before anything is cut. make_prism's checks run first, then
+// check_plate_holes', and a hole is cut only after both passed. A rejected input returns an empty Body
+// and no cuts rather than a plate cut part-way, and it returns one reason: make_prism's error and
+// crossing when the prism stage refused, otherwise check_plate_holes' result. An input that breaks both
+// stages' rules reports the prism error — the order is fixed so the same input always gives the same
+// reason (D-004).
+//
+// make_plate: why a hole is cut from the top face down to the bottom. add_through_hole wants the hole
+// ring in the plane of the face it starts at, anticlockwise seen from the side that face's outward
+// normal points to, and a depth carrying it onto the plane of the face it lands on. The hole points lie
+// in the base plane, so adding height puts the ring in the plane of make_prism's top face (face 0),
+// whose outward normal is the base's normal nhat — the side a valid hole turns anticlockwise about —
+// and the depth -height carries it onto the bottom face (face 1). The same ring read on the bottom face
+// would be clockwise about that face's outward normal -nhat, the sense add_through_hole refuses.
+//
+// make_plate: which entities a hole creates. One add_through_hole call per hole, and
+// through_hole.hpp's "Which entity is which" says where each one lands: the hole's top vertices are
+// first_top + k and its bottom vertices first_top + m + k, the side over hole edge Qk -> Q(k+1) is face
+// first_side + k, and its two loops are top_loop and bottom_loop. PlateBuild::cuts[h] is that answer
+// for hole h unchanged, so a caller can name a hole's entities by index. Each hole changes the counts by
+// ΔV +2m, ΔE +3m, ΔF +m, ΔL +m+2 and ΔG +1.
+//
+// make_plate: why a side plane's normal is cross(d, -height). For a polygon that turns anticlockwise
+// about nhat, prism.hpp gives the side over an edge with direction d the outward normal
+// cross(d, height), pointing away from the polygon's interior. A hole turns the same way about the same
+// normal, but its material is outside the hole, so there that normal points into the material; the face
+// lining the hole points the other way — out of the material, into the hole — which is
+// cross(d, -height). The sign of height's component along nhat decides which of the two is outward, and
+// it is positive: make_prism's flat check refuses a component of tol or less.
+//
+// make_plate: why the dead bridge edge gets no line. add_through_hole's step 1 hangs the first hole
+// point off an existing vertex of the top loop on a bridge edge and its step 4 (kemr) kills that edge
+// again; the record keeps its slot so the indices of every entity after it still count it (D-009), and
+// check_topology and check_geometry skip dead records (validate.hpp), so it gets no curve. Step 3c
+// skips every edge it finds dead, the bridge included.
+//
+// make_plate: the order the planes and lines are added, and why it is fixed (D-004). make_prism's
+// planes and lines come first; then for each hole in order, its m side planes in k order, then the
+// lines of the edges that hole added in edge order. add_surface and add_curve append their records and
+// a face or edge stores the index it was handed, so another order would build the same solid with
+// different indices; this order gives the same input the same body record for record in every build.
+//
 // Why the precondition is not checked. make_prism(base, height, tol) succeeding for the plate's height
 // implies everything step 1 needs: tol positive and finite, base at least 3 finite points, base fan
 // normal longer than tol * tol, and base[1] - base[0] long enough for make_plane. make_plate calls
@@ -39,16 +81,22 @@
 // coordinates and the projection rounds: a hole whose boundary only just meets or only just misses
 // another within that rounding may be classified either way, as make_prism's step 6b says for the base.
 //
-// Cost: O(sum m) for the per-hole size, finiteness, edge, area and plane checks (m = a hole's point
-// count), O(m^2) per hole for the simple-polygon check, plus check_holes for the layout. Allocates the
-// projected points.
+// Cost of check_plate_holes: O(sum m) for the per-hole size, finiteness, edge, area and plane checks
+// (m = a hole's point count), O(m^2) per hole for the simple-polygon check, plus check_holes for the
+// layout. Allocates the projected points.
 //
-// Thread safety: reads its inputs only and keeps no state, so it is safe to call concurrently on
-// distinct inputs and on shared read-only ones.
+// Cost of make_plate: make_prism, then check_plate_holes, then O(m^2) per hole for add_through_hole's
+// operators (through_hole.hpp). Allocates the projected points and, per hole, the ring of the hole on
+// the top face.
 //
-// Only <array>, <cmath>, <cstddef>, <cstdint>, <optional>, <vector>, cad/geom/plane.hpp,
-// cad/math/point2.hpp, cad/math/point3.hpp, cad/math/polygon2.hpp, cad/math/polygon_holes.hpp and
-// cad/math/vec3.hpp.
+// Thread safety: check_plate_holes reads its inputs only and keeps no state. make_plate writes only the
+// Body it builds and returns, and reads its inputs. Both are safe to call concurrently on distinct
+// inputs and on shared read-only ones.
+//
+// Only <array>, <cmath>, <cstddef>, <cstdint>, <optional>, <utility>, <vector>, cad/geom/line.hpp,
+// cad/geom/plane.hpp, cad/math/point2.hpp, cad/math/point3.hpp, cad/math/polygon2.hpp,
+// cad/math/polygon_holes.hpp, cad/math/vec3.hpp, cad/ops/prism.hpp, cad/ops/through_hole.hpp and
+// cad/topo/body.hpp.
 #pragma once
 
 #include <array>
