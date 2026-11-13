@@ -16,6 +16,21 @@ is done.
   not started.
 - M5 begun: prisms, through holes, plates (T-101, T-103), meshing, STL/3MF/OBJ export, STL/OBJ import.
 
+## Where things stand (2026-11-13)
+- Planar booleans (T-113 to T-117), stock, face_mill and the square-cornered pocket (T-121 to T-125),
+  names through an op and split names (T-127, T-128), patterns (T-126) and rings (T-129) are merged.
+- The rest of the M5 exit is written as tasks, each with its acceptance test checked against a
+  reference, in dependency order:
+  - recesses (holes and round-cornered pockets inside one face; docs/algorithms/recess.md): T-130
+    topology (merged), T-131 geometry, T-132 placement checks, T-133 `rounded_pocket` / `round_hole`;
+  - names and threads: T-134 hole types and the metric thread table, T-135 op roles;
+  - meshing curved faces: T-137 edge samples, T-138 `mesh_body`;
+  - the build: T-136 the face_mill runner and the part state, T-139 pocket, T-140 hole, T-141
+    `build_part`;
+  - `cad build`: T-142 / T-143 error words, T-144 the error line, T-145 options, names and mesh,
+    T-146 `run_build`, T-147 the command, end to end on examples/bracket.part (SPEC §0 verbatim:
+    23 named faces, mesh volume 109668.881 mm^3 with arcs as 64-per-turn chords).
+
 ## The critical path: the §0 bracket (M5 exit)
 "The §0 bracket builds with correct names and volume." What it needs, in order:
 
