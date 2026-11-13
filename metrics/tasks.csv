@@ -127,3 +127,5 @@ T-124,2026-11-13,S,1,pass,none,4673,inline rect profile passed first round
 T-125,2026-11-13,M,1,pass,timeout,7202,timed out with code and docs done; supervisor wrote the notes
 T-128,2026-11-13,S,1,pass,none,4210,split face names passed first round
 T-126,2026-11-13,S,2,pass,wrong-logic,9005,values not zeroed on failure; both rounds timed out before notes
+T-129,2026-11-13,S,1,pass,none,5163,rings passed first round
+T-130,2026-11-13,S,1,pass,none,5030,recess Euler sequence passed first round
