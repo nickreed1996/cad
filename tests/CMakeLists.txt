@@ -304,11 +304,31 @@ cad_add_test(cli_fmt SOURCES unit/cli/fmt_test.cpp
 # The `cad` program (T-043) is built by the root CMakeLists.txt when app/cad.cpp exists.
 if(TARGET cad)
   string(REPLACE ";" "|" cad_cli_launcher "${CAD_TEST_LAUNCHER}")
+  # T-147 adds `cad build`: the usage text gains a line once its notes exist.
+  set(cad_usage_build OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-147.md")
+    set(cad_usage_build ON)
+  endif()
   add_test(NAME cli_cad_fmt
            COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_fmt_work"
                    "-DLAUNCHER=${cad_cli_launcher}"
+                   "-DUSAGE_BUILD=${cad_usage_build}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
+  # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
+  if(cad_usage_build)
+    add_test(NAME cli_cad_build
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_build_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
+  else()
+    add_test(NAME cli_cad_build
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_build needs agent-notes/T-147.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_build PROPERTIES LABELS pending)
+  endif()
 else()
   add_test(NAME cli_cad_fmt
            COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_fmt needs app/cad.cpp"
@@ -387,7 +407,110 @@ cad_add_test(model_pattern SOURCES unit/model/pattern_test.cpp
 cad_add_test(model_hole SOURCES unit/model/hole_test.cpp
              REQUIRES src/cad/model/hole.hpp agent-notes/T-134.md)
 cad_add_test(model_run_ops SOURCES unit/model/run_ops_test.cpp
-             REQUIRES src/cad/model/run_ops.hpp src/cad/ops/roles.hpp src/cad/naming/split_names.hpp agent-notes/T-136.md)
+             REQUIRES src/cad/model/run_ops.hpp src/cad/model/hole.hpp src/cad/ops/roles.hpp src/cad/naming/split_names.hpp agent-notes/T-136.md)
+cad_add_test(model_run_pocket SOURCES unit/model/run_pocket_test.cpp
+             REQUIRES src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
+                      src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
+                      src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
+                      src/cad/geom/ring2.hpp agent-notes/T-139.md)
+cad_add_test(model_run_hole SOURCES unit/model/run_hole_test.cpp
+             REQUIRES src/cad/model/run_hole.hpp src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp
+                      src/cad/model/hole.hpp src/cad/naming/split_names.hpp src/cad/ops/roles.hpp
+                      src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp
+                      src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-140.md)
+cad_add_test(model_build SOURCES unit/model/build_test.cpp
+             REQUIRES src/cad/model/build.hpp src/cad/model/run_hole.hpp src/cad/model/run_pocket.hpp
+                      src/cad/model/run_ops.hpp src/cad/model/hole.hpp src/cad/naming/split_names.hpp
+                      src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp
+                      src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp
+                      agent-notes/T-141.md)
+cad_add_test(model_error_names SOURCES unit/model/error_names_test.cpp
+             REQUIRES src/cad/model/error_names.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
+                      src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
+                      src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
+                      src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
+                      src/cad/geom/ring2.hpp agent-notes/T-142.md)
+cad_add_test(ops_error_names SOURCES unit/ops/error_names_test.cpp
+             REQUIRES src/cad/ops/error_names.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp
+                      src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp
+                      agent-notes/T-143.md)
+cad_add_test(cli_build_errors SOURCES unit/cli/build_errors_test.cpp
+             REQUIRES src/cad/cli/build_errors.hpp src/cad/model/error_names.hpp src/cad/ops/error_names.hpp
+                      src/cad/model/build.hpp src/cad/model/run_hole.hpp src/cad/model/run_pocket.hpp
+                      src/cad/model/run_ops.hpp src/cad/model/hole.hpp src/cad/naming/split_names.hpp
+                      src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp
+                      src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp
+                      agent-notes/T-144.md)
+cad_add_test(cli_build_cmd SOURCES unit/cli/build_cmd_test.cpp
+             REQUIRES src/cad/cli/build_cmd.hpp src/cad/mesh/curved_mesh.hpp src/cad/mesh/edge_samples.hpp
+                      src/cad/model/build.hpp src/cad/model/run_hole.hpp src/cad/model/run_pocket.hpp
+                      src/cad/model/run_ops.hpp src/cad/model/hole.hpp src/cad/naming/split_names.hpp
+                      src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp
+                      src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp
+                      agent-notes/T-145.md)
+cad_add_test(cli_build_run SOURCES unit/cli/build_run_test.cpp
+             REQUIRES src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp src/cad/cli/build_errors.hpp
+                      src/cad/model/error_names.hpp src/cad/ops/error_names.hpp src/cad/mesh/curved_mesh.hpp
+                      src/cad/mesh/edge_samples.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
+                      src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
+                      src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
+                      src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
+                      src/cad/geom/ring2.hpp agent-notes/T-146.md)
+# --- diff ---------------------------------------------------------------------------------------
+cad_add_test(diff_stmt_text SOURCES unit/diff/stmt_text_test.cpp
+             REQUIRES src/cad/diff/stmt_text.hpp agent-notes/T-148.md)
+cad_add_test(diff_stmt_key SOURCES unit/diff/stmt_key_test.cpp
+             REQUIRES src/cad/diff/stmt_key.hpp agent-notes/T-149.md)
+cad_add_test(diff_tree_diff SOURCES unit/diff/tree_diff_test.cpp
+             REQUIRES src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp
+                      agent-notes/T-150.md)
+cad_add_test(diff_diff_text SOURCES unit/diff/diff_text_test.cpp
+             REQUIRES src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp
+                      src/cad/diff/stmt_text.hpp agent-notes/T-151.md)
+cad_add_test(cli_diff_cmd SOURCES unit/cli/diff_cmd_test.cpp
+             REQUIRES src/cad/cli/diff_cmd.hpp src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp
+                      src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp agent-notes/T-152.md)
+# --- check --------------------------------------------------------------------------------------
+cad_add_test(check_rules SOURCES unit/check/rules_test.cpp
+             REQUIRES src/cad/check/rules.hpp agent-notes/T-153.md)
+cad_add_test(check_corners SOURCES unit/check/corners_test.cpp
+             REQUIRES src/cad/check/corners.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
+                      src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
+                      src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
+                      src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
+                      src/cad/geom/ring2.hpp agent-notes/T-154.md)
+cad_add_test(check_corner_rules SOURCES unit/check/corner_rules_test.cpp
+             REQUIRES src/cad/check/corner_rules.hpp src/cad/check/result.hpp src/cad/check/corners.hpp
+                      src/cad/check/rules.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
+                      src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
+                      src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
+                      src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
+                      src/cad/geom/ring2.hpp agent-notes/T-155.md)
+cad_add_test(mesh_ray_cast SOURCES unit/mesh/ray_cast_test.cpp
+             REQUIRES src/cad/mesh/ray_cast.hpp agent-notes/T-156.md)
+cad_add_test(check_thickness SOURCES unit/check/thickness_test.cpp
+             REQUIRES src/cad/check/thickness.hpp src/cad/check/result.hpp src/cad/check/rules.hpp
+                      src/cad/mesh/ray_cast.hpp src/cad/mesh/curved_mesh.hpp src/cad/mesh/edge_samples.hpp
+                      src/cad/model/build.hpp src/cad/model/run_hole.hpp src/cad/model/run_pocket.hpp
+                      src/cad/model/run_ops.hpp src/cad/model/hole.hpp src/cad/naming/split_names.hpp
+                      src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp
+                      src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp
+                      agent-notes/T-157.md)
+cad_add_test(check_holes SOURCES unit/check/holes_test.cpp
+             REQUIRES src/cad/check/holes.hpp src/cad/check/result.hpp src/cad/check/rules.hpp
+                      src/cad/model/run_hole.hpp src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp
+                      src/cad/model/hole.hpp src/cad/naming/split_names.hpp src/cad/ops/roles.hpp
+                      src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp
+                      src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-158.md)
+cad_add_test(check_run_checks SOURCES unit/check/run_checks_test.cpp
+             REQUIRES src/cad/check/run_checks.hpp src/cad/check/corner_rules.hpp src/cad/check/corners.hpp
+                      src/cad/check/thickness.hpp src/cad/check/holes.hpp src/cad/check/result.hpp
+                      src/cad/check/rules.hpp src/cad/mesh/ray_cast.hpp src/cad/mesh/curved_mesh.hpp
+                      src/cad/mesh/edge_samples.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
+                      src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
+                      src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
+                      src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
+                      src/cad/geom/ring2.hpp agent-notes/T-159.md)
 cad_add_test(naming_face_names SOURCES unit/naming/face_names_test.cpp
              REQUIRES src/cad/naming/face_names.hpp agent-notes/T-127.md)
 cad_add_test(naming_split_names SOURCES unit/naming/split_names_test.cpp

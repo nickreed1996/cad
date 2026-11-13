@@ -124,6 +124,9 @@ CAD_TEST(bracket) {
   m::PartState s = stock();
   const m::RunResult r = m::run_face_mill(s, ctx, p.ops.ops[0]);
   CAD_REQUIRE(r.error == m::RunError::none);
+  // The fields for the later runners keep their defaults.
+  CAD_CHECK(r.profile == m::ProfileError::none && r.pattern == m::PatternError::none && r.hole == m::HoleError::none);
+  CAD_CHECK(r.arg == m::ArgError::none && r.op_error == 0u && r.carry == cad::naming::CarryError::none && r.instance == 0u);
   CAD_CHECK(t::check_topology(s.body).empty());
   CAD_CHECK(std::fabs(top_z(s.body) - 19.0) < 1e-12);
   CAD_CHECK((s.names == Names{"stock.bottom", "stock.side[-Y]", "stock.side[+X]", "stock.side[+Y]", "stock.side[-X]",
