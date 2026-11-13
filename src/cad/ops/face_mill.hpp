@@ -15,9 +15,8 @@
 //
 // Why oversized. Phase 1 of the boolean needs the two operands in generic position: no vertex of one on
 // a face of the other, no edge-edge contact, no coplanar pair (docs/algorithms/booleans.md "Phase 1").
-// With m large enough, the only faces of the slab that meet the body are the cut plane and — on the far
-// side — the same plane at the other extreme; the slab's other faces are far outside the body and take
-// no part in the result. Where the cut plane itself runs through a vertex of the body or along the plane
+// With the margin, the only face of the slab that meets the body is the cut plane; the slab's other
+// five faces are far outside the body and take no part in the result. Where the cut plane itself runs through a vertex of the body or along the plane
 // of one of its faces, the two are not in generic position; that is a cut the boolean refuses, and its
 // error is passed on as FaceMillError::boolean rather than worked around here.
 //
