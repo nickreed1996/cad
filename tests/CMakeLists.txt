@@ -373,6 +373,9 @@ cad_add_test(ops_recess_check SOURCES unit/ops/recess_check_test.cpp
 cad_add_test(ops_recess_op SOURCES unit/ops/recess_op_test.cpp
              REQUIRES src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp
                       src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-133.md)
+cad_add_test(ops_roles SOURCES unit/ops/roles_test.cpp
+             REQUIRES src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp
+                      src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-135.md)
 cad_add_test(model_pattern SOURCES unit/model/pattern_test.cpp
              REQUIRES src/cad/model/pattern.hpp src/cad/model/op_args.hpp agent-notes/T-126.md)
 cad_add_test(model_hole SOURCES unit/model/hole_test.cpp
