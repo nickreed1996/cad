@@ -375,6 +375,8 @@ cad_add_test(ops_recess_op SOURCES unit/ops/recess_op_test.cpp
                       src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-133.md)
 cad_add_test(model_pattern SOURCES unit/model/pattern_test.cpp
              REQUIRES src/cad/model/pattern.hpp src/cad/model/op_args.hpp agent-notes/T-126.md)
+cad_add_test(model_hole SOURCES unit/model/hole_test.cpp
+             REQUIRES src/cad/model/hole.hpp agent-notes/T-134.md)
 cad_add_test(naming_face_names SOURCES unit/naming/face_names_test.cpp
              REQUIRES src/cad/naming/face_names.hpp agent-notes/T-127.md)
 cad_add_test(naming_split_names SOURCES unit/naming/split_names_test.cpp
