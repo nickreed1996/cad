@@ -456,6 +456,17 @@ cad_add_test(cli_build_run SOURCES unit/cli/build_run_test.cpp
                       src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
                       src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
                       src/cad/geom/ring2.hpp agent-notes/T-146.md)
+# --- diff ---------------------------------------------------------------------------------------
+cad_add_test(diff_stmt_text SOURCES unit/diff/stmt_text_test.cpp
+             REQUIRES src/cad/diff/stmt_text.hpp agent-notes/T-148.md)
+cad_add_test(diff_stmt_key SOURCES unit/diff/stmt_key_test.cpp
+             REQUIRES src/cad/diff/stmt_key.hpp agent-notes/T-149.md)
+cad_add_test(diff_tree_diff SOURCES unit/diff/tree_diff_test.cpp
+             REQUIRES src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp
+                      agent-notes/T-150.md)
+cad_add_test(diff_diff_text SOURCES unit/diff/diff_text_test.cpp
+             REQUIRES src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp
+                      src/cad/diff/stmt_text.hpp agent-notes/T-151.md)
 cad_add_test(naming_face_names SOURCES unit/naming/face_names_test.cpp
              REQUIRES src/cad/naming/face_names.hpp agent-notes/T-127.md)
 cad_add_test(naming_split_names SOURCES unit/naming/split_names_test.cpp
