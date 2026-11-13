@@ -1,4 +1,51 @@
-// pattern.hpp — read_grid(): an op's `pattern grid(...)` statement and the instance points it makes.
+// pattern.hpp — read_grid(): an op's `pattern grid(...)` statement and the points its instances sit
+// at. SPEC §0 shows the statement inside the op block of the four holes "mount[1..4]", SPEC §3.4.1
+// gives the index order those names are numbered in and SPEC §4.4 the patterns themselves — `grid`
+// only in phase 1; every other callee is unknown_pattern until its own task, and skip comes later.
+//
+// The statement, as it appears among an op block's direct children (SPEC §0):
+//
+//     op hole "mount[1..4]" {
+//       setup top
+//       type tapped "M5x0.8"
+//       depth 10
+//       pattern grid(origin: (10, 10), pitch: (80, 40), count: (2, 2))
+//     }
+//
+// The index order (SPEC §3.4.1): row-major starting at the origin, the first coordinate (u) fastest,
+// counted from 1. Instance k is at column i = (k - 1) mod count[0], row j = (k - 1) / count[0], so
+//
+//     points[k - 1] = {origin[0] + i * pitch[0], origin[1] + j * pitch[1]}
+//
+// which for the statement above puts mount[1..4] at (10, 10), (90, 10), (10, 50), (90, 50). The two
+// coordinates are the profile plane's (u, v) of D-012 — (x, y) under a ±Z setup — and they stay that:
+// which way u and v point is the setup's frame, which nothing here knows, so read_grid only reads what
+// the file says.
+//
+// Why the origin may be any finite value but the pitch may not: an origin is a position in the plane,
+// and a grid may legitimately start anywhere in it. A pitch is the step from one instance to the next,
+// so it must be finite and greater than 0 — 0 would put two instances on one point and a negative step
+// would put them on the other side of the origin from where "row-major from the origin, u then v" says
+// they are.
+//
+// Why the counts are whole plain numbers: a count says how many instances there are, so a count with a
+// unit on it or a fraction between two whole numbers is a mistake, not a quantity to convert.
+// kMaxPatternInstances caps one pattern, so a typo like count: (1000, 1000) reports too_many instead of
+// asking for a million holes.
+//
+// The point formula is written once, in step 7, with static_cast for every count-to-double conversion:
+// it uses only correctly rounded operations, so the same inputs give bit-identical points in every
+// build (D-004). No tolerance is taken: nothing here compares two doubles for equality.
+//
+// Why the checks stop at the first failure: one error per call is one diagnostic per problem, and the
+// order — the pattern statement, then its form and callee, then the three argument names, then origin,
+// pitch and count in that order whatever order they were written in, then the instance limit — is the
+// one a person reading the statement left to right reaches. A failure leaves origin, pitch and count
+// zero and points empty, so a caller cannot use a value it did not check.
+//
+// The steps of the function are written above it. Cost: O(statements in the op block) for find_arg,
+// plus six evaluations, plus O(instances) for the points. Reads its inputs only, so it is safe to call
+// concurrently on shared read-only trees.
 #pragma once
 
 #include <array>
@@ -36,7 +83,11 @@ enum class PatternError : std::uint8_t {
   too_many,         // count[0] * count[1] > kMaxPatternInstances (expr = the count pair)
 };
 
-// The result of read_grid.
+// On success error == none: origin and pitch in mm, count, points (count[0] * count[1] of them, in
+// index order: points[k - 1] is instance k), stmt the pattern statement, expr 0 and eval default. On
+// failure origin, pitch and count are zero and points is empty, stmt is as PatternError says (the
+// pattern statement from bad_form on), expr the node it names (0 for missing, duplicate and bad_form)
+// and eval evaluate's result for error == eval.
 struct GridResult {
   PatternError error = PatternError::none;
   std::array<double, 2> origin{0.0, 0.0};
@@ -48,7 +99,36 @@ struct GridResult {
   EvalResult eval{};
 };
 
-// The op's grid pattern.
+// The op's `pattern grid(origin: (u, v), pitch: (pu, pv), count: (nu, nv))` — the pattern statement of
+// the op block `op`, its six components and the instance points they make. Steps, the first failure
+// ending the call:
+//   1. a = find_arg(tree, op, "pattern"); missing or duplicate with a.stmt.
+//   2. With s = tree.statements[a.stmt]: bad_form unless s.args.size() == 1, !s.has_value,
+//      !s.has_block, the argument c is a Call and c's callee (children[0]) is a Name.
+//   3. unknown_pattern (expr = c) unless the callee's text is "grid".
+//   4. For each argument i in order: its name is "origin", "pitch" or "count" not seen before, and that
+//      value is argument i (c.children[i + 1]); anything else (another name, "", a repeat): bad_args
+//      (expr = c). Then bad_args (expr = c) unless all three were seen.
+//   5. The origin, then the pitch, then the count value (whatever order they were written in):
+//      not_pair (expr = the value) unless it is a Tuple with exactly 2 children. For each child e in
+//      order: r = evaluate(tree.exprs, e, params); error: eval with expr e and eval r. Then:
+//      origin: l = as_length(r.q, file_factor), error not_length; not_finite unless std::isfinite(l.mm);
+//      pitch:  l = as_length(r.q, file_factor), error not_length; not_positive unless
+//              std::isfinite(l.mm) && l.mm > 0.0;
+//      count:  x = r.q.value; not_count unless r.q.dim == Dim{0, 0}, x >= 1.0,
+//              x <= static_cast<double>(kMaxPatternInstances) and !(std::floor(x) < x); the count is
+//              static_cast<std::uint32_t>(x).
+//      (every error here with expr e).
+//   6. too_many (expr = the count pair) when std::uint64_t(count[0]) * count[1] > kMaxPatternInstances.
+//   7. points: for j = 0 .. count[1] - 1, for i = 0 .. count[0] - 1 (i fastest):
+//      {origin[0] + static_cast<double>(i) * pitch[0], origin[1] + static_cast<double>(j) * pitch[1]}
+//      — exactly this expression, so every build gives the same bits (D-004).
+// Inputs: tree the parsed file and op the op block's statement id; params the parameters visible to the
+// op's expressions, as evaluate takes them; file_factor is file_units' factor, the mm-per-unit of the
+// file's units statement, applied to a component written without a unit.
+// Precondition: op and every id reachable from it index the tree's vectors (the parser guarantees it);
+// file_factor is file_units' factor. Not checked.
+// Cost: O(statements in the op block) plus six evaluations plus O(instances). Reads its inputs only.
 inline GridResult read_grid(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
                             std::span<const Param> params, double file_factor) {
   GridResult out;
@@ -102,7 +182,11 @@ inline GridResult read_grid(const cad::lang::SyntaxTree& tree, cad::lang::StmtId
     out.expr = cid;
     return out;
   }
-  // 5. origin, then pitch, then count: two components each, in that order.
+  // 5. origin, then pitch, then count: two components each, in that order. The values stay local until
+  // step 6 passes, so a failure leaves them zero.
+  std::array<double, 2> origin{};
+  std::array<double, 2> pitch{};
+  std::array<std::uint32_t, 2> count{};
   for (std::size_t k = 0; k < 3; ++k) {
     const cad::lang::Expr& t = tree.exprs[vals[k]];
     if (t.kind != cad::lang::ExprKind::Tuple || t.children.size() != 2) {
@@ -127,7 +211,7 @@ inline GridResult read_grid(const cad::lang::SyntaxTree& tree, cad::lang::StmtId
           out.expr = e;
           return out;
         }
-        out.count[j] = static_cast<std::uint32_t>(x);
+        count[j] = static_cast<std::uint32_t>(x);
         continue;
       }
       const LengthResult l = as_length(r.q, file_factor);
@@ -142,24 +226,27 @@ inline GridResult read_grid(const cad::lang::SyntaxTree& tree, cad::lang::StmtId
           out.expr = e;
           return out;
         }
-        out.origin[j] = l.mm;
+        origin[j] = l.mm;
       } else {
         if (!(std::isfinite(l.mm) && l.mm > 0.0)) {
           out.error = PatternError::not_positive;
           out.expr = e;
           return out;
         }
-        out.pitch[j] = l.mm;
+        pitch[j] = l.mm;
       }
     }
   }
   // 6. the instance limit.
-  if (static_cast<std::uint64_t>(out.count[0]) * static_cast<std::uint64_t>(out.count[1]) >
+  if (static_cast<std::uint64_t>(count[0]) * static_cast<std::uint64_t>(count[1]) >
       kMaxPatternInstances) {
     out.error = PatternError::too_many;
     out.expr = vals[2];
     return out;
   }
+  out.origin = origin;
+  out.pitch = pitch;
+  out.count = count;
   // 7. the points, row-major with the first coordinate fastest.
   const std::size_t n = static_cast<std::size_t>(out.count[0]) * static_cast<std::size_t>(out.count[1]);
   out.points.reserve(n);
