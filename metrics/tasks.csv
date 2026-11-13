@@ -126,3 +126,4 @@ T-123,2026-11-13,M,1,pass,timeout,5402,code and docs complete at the limit; supe
 T-124,2026-11-13,S,1,pass,none,4673,inline rect profile passed first round
 T-125,2026-11-13,M,1,pass,timeout,7202,timed out with code and docs done; supervisor wrote the notes
 T-128,2026-11-13,S,1,pass,none,4210,split face names passed first round
+T-126,2026-11-13,S,2,pass,wrong-logic,9005,values not zeroed on failure; both rounds timed out before notes
