@@ -365,6 +365,8 @@ cad_add_test(ops_pocket SOURCES unit/ops/pocket_test.cpp
              REQUIRES src/cad/ops/pocket.hpp src/cad/ops/face_mill.hpp src/cad/ops/boolean.hpp agent-notes/T-125.md)
 cad_add_test(ops_recess_topology SOURCES unit/ops/recess_topology_test.cpp
              REQUIRES src/cad/ops/recess_topology.hpp agent-notes/T-130.md)
+cad_add_test(ops_recess SOURCES unit/ops/recess_test.cpp
+             REQUIRES src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-131.md)
 cad_add_test(model_pattern SOURCES unit/model/pattern_test.cpp
              REQUIRES src/cad/model/pattern.hpp src/cad/model/op_args.hpp agent-notes/T-126.md)
 cad_add_test(naming_face_names SOURCES unit/naming/face_names_test.cpp
