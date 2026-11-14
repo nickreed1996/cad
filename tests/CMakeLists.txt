@@ -309,11 +309,17 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-147.md")
     set(cad_usage_build ON)
   endif()
+  # T-162 adds `cad diff` (after T-147): two more usage lines once its notes exist.
+  set(cad_usage_diff OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-162.md")
+    set(cad_usage_diff ON)
+  endif()
   add_test(NAME cli_cad_fmt
            COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_fmt_work"
                    "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BUILD=${cad_usage_build}"
+                   "-DUSAGE_DIFF=${cad_usage_diff}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
   if(cad_usage_build)
@@ -322,12 +328,27 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_build_work"
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_DIFF=${cad_usage_diff}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
     add_test(NAME cli_cad_build
              COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_build needs agent-notes/T-147.md"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(cli_cad_build PROPERTIES LABELS pending)
+  endif()
+  # `cad diff` end to end (T-162): the plain form and the git driver form.
+  if(cad_usage_diff)
+    add_test(NAME cli_cad_diff
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_diff_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
+  else()
+    add_test(NAME cli_cad_diff
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_diff needs agent-notes/T-162.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_diff PROPERTIES LABELS pending)
   endif()
 else()
   add_test(NAME cli_cad_fmt

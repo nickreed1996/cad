@@ -19,6 +19,12 @@ file(COPY "${EXAMPLE}" DESTINATION "${WORK}")
 
 set(failures "")
 set(usage "usage: cad fmt [--check] [--] [FILE...]\n       cad build [--names] [-o OUT.stl] [--] FILE\n")
+# With `cad diff` (T-162) the usage has two more lines; tests/CMakeLists.txt passes USAGE_DIFF once
+# that task's notes exist.
+if(USAGE_DIFF)
+  string(APPEND usage "       cad diff [--] OLD NEW\n")
+  string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE\n")
+endif()
 set(summary "bracket: 23 faces, volume 109668.881 mm^3\n")
 set(names "stock.bottom\nstock.side[-Y]\nstock.side[+X]\nstock.side[+Y]\nstock.side[-X]\ntop_face.floor\n")
 string(APPEND names "cable_slot.floor\ncable_slot.wall[-Y]\ncable_slot.corner[+X-Y]\ncable_slot.wall[+X]\n")
