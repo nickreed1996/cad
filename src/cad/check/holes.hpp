@@ -1,0 +1,113 @@
+// holes.hpp — hole_results(): the depth-to-diameter limits for drilled and tapped holes (SPEC §5.4,
+// docs/algorithms/checks.md check 5). A drill wanders and cannot clear chips past about ten diameters,
+// so a drilled hole's depth / diameter is checked against max_drill_depth_ratio; a tap is far more
+// fragile — past about three times the thread's size it breaks in the hole — so a tapped hole's depth
+// is checked against max_tap_depth_ratio. Both thresholds come from the RuleSet.
+//
+//     op hole "mount[1..4]" { type tapped "M5x0.8"; depth 10 }
+//
+// gives 10 / 5 = 2 against max_tap_depth_ratio 3 — ok — on mount[1].bore, mount[2].bore,
+// mount[3].bore and mount[4].bore.
+//
+// Why one result per op naming all the bores it makes, rather than one per bore: the op is what a
+// person changes — they edit its `depth`, not one instance's — and every instance shares it, so four
+// identical failures would be four lines saying to change one statement. The entity names still carry
+// the instances, because SPEC §0's names are what says which faces the rule fired on.
+//
+// Why the tapped ratio divides by the thread's major diameter and not the tap drill: the limit is
+// about the tap, and a tap's size is its major diameter — that is the number in the thread's name and
+// the number the tap's own depth limit is quoted against. The tap drill is what the hole is bored to
+// before tapping, so dividing by it would flatter a deep thread by the ratio of the two diameters. The
+// note is the thread's name for the same reason: a failure reads "10 deep in M5x0.8", which is what the
+// person acts on, whereas a drilled hole has no such attribute and its note is the rule's name.
+//
+// The ratio uses the op's `depth`. A tapped hole has a separate thread depth on a drawing, but the op
+// has only one depth statement and run_hole cuts the tap drill to that depth, so there is no thread
+// depth for this to divide yet.
+//
+// Why a hole this cannot read is skipped rather than reported: an op whose type or depth is unreadable
+// cannot be built either, so the build reports it first and a check result on top of that would name
+// a part nobody measured. A skipped op produces no result at all.
+//
+// Cost: O(ops) for the walk. Per hole op: read_hole_type (O(statements in its block), one evaluation
+// for a drilled hole, find_thread's scan of the 21-row table for a tapped one), one op_length
+// evaluation for the depth, and one name string per instance. Thread safety: reads tree, ops, params
+// and rules and allocates only what it returns, so it is safe to call concurrently on shared read-only
+// inputs with one RuleSet each.
+//
+// Nothing here compares two doubles for equality: each rule is `!(ratio > limit)`, so a ratio exactly
+// at the limit passes and a limit is only ever compared with `>`.
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <string>
+#include <vector>
+
+#include "cad/check/result.hpp"
+#include "cad/check/rules.hpp"
+#include "cad/lang/parser.hpp"
+#include "cad/model/eval.hpp"
+#include "cad/model/hole.hpp"
+#include "cad/model/op_args.hpp"
+#include "cad/model/op_list.hpp"
+#include "cad/model/run_hole.hpp"
+
+namespace cad::check {
+
+// The two depth-to-diameter rules of docs/algorithms/checks.md check 5, over the hole ops of a part
+// file: `tree`, `ops`, `params` and `file_factor` are the part's syntax tree, its op list, the
+// parameters a value sees and the factor of the file's units statement, exactly as run_hole and
+// apply_rules take them, and `rules` holds the thresholds to compare against. Lengths are millimetres
+// after op_length and read_hole_type; a ratio is a plain number.
+//
+// For each op of kind hole, in the order of `ops` (any other kind is skipped), appends one result
+// naming the bore of each of its instances: rule "drill_depth_ratio" with measured the op's depth
+// divided by the diameter read_hole_type gives, required max_drill_depth_ratio and note the rule's
+// name, or rule "tap_depth_ratio" with measured the depth divided by the thread's major diameter,
+// required max_tap_depth_ratio and note the thread's name. ok is `!(measured > required)`, so a depth
+// exactly at the limit passes. An op whose `type` or `depth` cannot be read contributes no result, and
+// an op list with no readable hole op gives an empty vector.
+//
+// The division and the comparison are the fixed formula above (D-004): the ratio is built only from
+// `/`, so it is bit-identical in every build. Cost and thread safety: see the file header.
+inline std::vector<CheckResult> hole_results(const cad::lang::SyntaxTree& tree,
+                                             std::span<const cad::model::OpRecord> ops,
+                                             std::span<const cad::model::Param> params, double file_factor,
+                                             const RuleSet& rules) {
+  std::vector<CheckResult> out;
+  for (const cad::model::OpRecord& op : ops) {
+    if (op.kind != cad::model::OpKind::hole) continue;
+    // A hole that cannot be read cannot be built either: the build reports it.
+    const cad::model::HoleSpec h = cad::model::read_hole_type(tree, op.stmt, params, file_factor);
+    if (h.error != cad::model::HoleError::none) continue;
+    const cad::model::LengthArg d = cad::model::op_length(tree, op.stmt, "depth", params, file_factor);
+    if (d.error != cad::model::ArgError::none) continue;
+    // The bore of every instance the op makes.
+    const std::uint32_t n = op.pattern ? (op.last - op.first + 1U) : 1U;
+    out.push_back(CheckResult{});
+    CheckResult& r = out.back();
+    r.entities.reserve(static_cast<std::size_t>(n));
+    for (std::uint32_t k = 0; k < n; ++k) {
+      r.entities.push_back(cad::model::instance_name(op, k) + ".bore");
+    }
+    if (h.kind == cad::model::HoleKind::drilled) {
+      const double ratio = d.mm / h.drill_diameter;
+      r.rule = "drill_depth_ratio";
+      r.measured = ratio;
+      r.required = rules.max_drill_depth_ratio;
+      r.ok = !(ratio > rules.max_drill_depth_ratio);
+      r.note = "max_drill_depth_ratio";
+      continue;
+    }
+    const double ratio = d.mm / h.thread->major;
+    r.rule = "tap_depth_ratio";
+    r.measured = ratio;
+    r.required = rules.max_tap_depth_ratio;
+    r.ok = !(ratio > rules.max_tap_depth_ratio);
+    r.note = std::string(h.thread->name);
+  }
+  return out;
+}
+
+}  // namespace cad::check
