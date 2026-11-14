@@ -1,0 +1,179 @@
+// build_errors.hpp — the one line `cad build` prints when build_part (T-141) fails (SPEC §10), in the
+// `name:line:column: error: message` form that cad fmt already uses (cad/cli/fmt.hpp), so an editor or
+// a CI log can link the line to the place in the file.
+//
+// The place is the most precise one the result carries: the expression the failing step blames, else
+// the statement it is in, else the op's own statement. The expression id 0 and the statement id 0 mean
+// "none": the root statement and the part name's expression are never an argument's location.
+//
+// A message is a stage word and then the error_name spellings (T-142, T-143) of the errors the result
+// carries: bracket.part:16:5: error: op "cable_slot": argument: not_positive. The op's name is the
+// text of its statement's second argument as written in the file (a Name's spelling, a String's
+// decoded contents). A patterned op's message ends with the failing instance when the runner set one:
+// bracket.part:20:3: error: op "mount[1..4]": recess: placement (instance 3). The words stay words and
+// never become readable phrases because a spelling is searchable and stable: a person who sees
+// `recess: placement` greps for `placement` and lands on the comment that explains it.
+//
+// An op failure's detail depends on the op's kind because RunResult carries the failing op's own error
+// enum in op_error, an integer: what 3 means differs between the face_mill runner's FaceMillError and
+// the pocket runner's PocketError, and only the statement says which kind the op is.
+//
+// Cost: one pass over the message's parts and a few small concatenations. Thread safety: every
+// function reads the tree and the result and allocates only its return value, so separate calls may
+// run on separate threads.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "cad/lang/ast.hpp"
+#include "cad/lang/parser.hpp"
+#include "cad/model/build.hpp"
+#include "cad/model/error_names.hpp"
+#include "cad/model/run_ops.hpp"
+#include "cad/ops/error_names.hpp"
+#include "cad/ops/face_mill.hpp"
+#include "cad/ops/pocket.hpp"
+#include "cad/ops/recess_op.hpp"
+
+namespace cad::cli {
+
+namespace detail {
+
+// The text of argument i of statement s: tree.exprs[tree.statements[s].args[i]].text, so a Name's
+// spelling or a String's decoded contents. Empty when s is not a statement of tree or s's statement has
+// no argument i. The text is a view into tree, which must outlive it.
+inline std::string_view stmt_arg_text(const cad::lang::SyntaxTree& tree, cad::lang::StmtId s,
+                                      std::size_t i) {
+  if (s >= tree.statements.size())
+    return {};
+  const cad::lang::Statement& st = tree.statements[static_cast<std::size_t>(s)];
+  if (i >= st.args.size())
+    return {};
+  return tree.exprs[static_cast<std::size_t>(st.args[i])].text;
+}
+
+// The detail word of a runner's failure r for the op statement `op` — what comes after the stage word in
+// an op message, empty when the failure has none:
+//   setup, argument: error_name(r.arg);   profile: error_name(r.profile);
+//   pattern: error_name(r.pattern);       hole_type: error_name(r.hole);
+//   names: error_name(r.carry);           recess: the RecessOpError name of r.op_error;
+//   op: by the op's kind, the text of argument 0 of `op`: "face_mill" the FaceMillError name of
+//       r.op_error, "pocket" the PocketError name of r.op_error, any other kind empty;
+//   count, none: empty.
+// r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
+inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
+                              const cad::model::RunResult& r) {
+  switch (r.error) {
+    case cad::model::RunError::setup:
+    case cad::model::RunError::argument:
+      return std::string(cad::model::error_name(r.arg));
+    case cad::model::RunError::profile:
+      return std::string(cad::model::error_name(r.profile));
+    case cad::model::RunError::pattern:
+      return std::string(cad::model::error_name(r.pattern));
+    case cad::model::RunError::hole_type:
+      return std::string(cad::model::error_name(r.hole));
+    case cad::model::RunError::names:
+      return std::string(cad::model::error_name(r.carry));
+    case cad::model::RunError::recess:
+      return std::string(cad::ops::error_name(static_cast<cad::ops::RecessOpError>(r.op_error)));
+    case cad::model::RunError::op: {
+      const std::string_view kind = stmt_arg_text(tree, op, 0);
+      if (kind == "face_mill")
+        return std::string(cad::ops::error_name(static_cast<cad::ops::FaceMillError>(r.op_error)));
+      if (kind == "pocket")
+        return std::string(cad::ops::error_name(static_cast<cad::ops::PocketError>(r.op_error)));
+      return {};
+    }
+    case cad::model::RunError::count:
+    case cad::model::RunError::none:
+      break;
+  }
+  return {};
+}
+
+}  // namespace detail
+
+// The message of a failed build r: no location, no newline, no trailing space. By r.error:
+//   units:       "units: " + error_name(r.units)
+//   params:      "param: " + error_name(r.params)
+//   process:     "process: " + error_name(r.process)
+//   no_process:  "no process: the part needs `process mill_3axis { stock block(x, y, z) }`"
+//   setups:      "setup: " + error_name(r.setups)
+//   ops:         "op: " + error_name(r.ops)
+//   unsupported: "op " + the op's kind + " cannot be built yet"
+//   stock:       "stock: " + the StockError name of r.stock
+//   op:          "op \"" + the op's name + "\": " + error_name(r.run.error), then ": " + d when
+//                d = detail::run_detail(tree, r.stmt, r.run) is not empty, then " (instance " +
+//                r.run.instance + ")" when that instance is not 0
+//   none:        "build: none"
+// Precondition: the statements r names are in tree — r came from build_part on this tree.
+inline std::string build_message(const cad::lang::SyntaxTree& tree,
+                                 const cad::model::BuildResult& r) {
+  switch (r.error) {
+    case cad::model::BuildError::units:
+      return "units: " + std::string(cad::model::error_name(r.units));
+    case cad::model::BuildError::params:
+      return "param: " + std::string(cad::model::error_name(r.params));
+    case cad::model::BuildError::process:
+      return "process: " + std::string(cad::model::error_name(r.process));
+    case cad::model::BuildError::no_process:
+      return "no process: the part needs `process mill_3axis { stock block(x, y, z) }`";
+    case cad::model::BuildError::setups:
+      return "setup: " + std::string(cad::model::error_name(r.setups));
+    case cad::model::BuildError::ops:
+      return "op: " + std::string(cad::model::error_name(r.ops));
+    case cad::model::BuildError::unsupported:
+      return "op " + std::string(detail::stmt_arg_text(tree, r.stmt, 0)) + " cannot be built yet";
+    case cad::model::BuildError::stock:
+      return "stock: " + std::string(cad::ops::error_name(r.stock));
+    case cad::model::BuildError::op: {
+      std::string out = "op \"" + std::string(detail::stmt_arg_text(tree, r.stmt, 1)) + "\": " +
+                        std::string(cad::model::error_name(r.run.error));
+      const std::string d = detail::run_detail(tree, r.stmt, r.run);
+      if (!d.empty())
+        out += ": " + d;
+      if (r.run.instance != 0)
+        out += " (instance " + std::to_string(r.run.instance) + ")";
+      return out;
+    }
+    case cad::model::BuildError::none:
+      break;
+  }
+  return "build: none";
+}
+
+// The line `cad build` prints: name + ":" + line + ":" + column + ": error: " +
+// build_message(tree, r) + "\n", the two numbers in decimal. name is passed through as written (a path,
+// or "<stdin>"). The place is tree.exprs[x]'s line and column when x is not 0, else tree.statements[s]'s,
+// where x = r.expr and s = r.stmt, except for r.error == op, where x = r.run.expr and s = r.run.stmt
+// when that is not 0 and r.stmt when it is. Precondition: the expressions and statements r names are in
+// tree.
+inline std::string build_error_line(const cad::lang::SyntaxTree& tree,
+                                    const cad::model::BuildResult& r, std::string_view name) {
+  cad::lang::ExprId x = r.expr;
+  cad::lang::StmtId s = r.stmt;
+  if (r.error == cad::model::BuildError::op) {
+    x = r.run.expr;
+    if (r.run.stmt != 0)
+      s = r.run.stmt;
+  }
+  std::uint32_t line = 1;
+  std::uint32_t column = 1;
+  if (x != 0) {
+    const cad::lang::Expr& e = tree.exprs[static_cast<std::size_t>(x)];
+    line = e.line;
+    column = e.column;
+  } else {
+    const cad::lang::Statement& st = tree.statements[static_cast<std::size_t>(s)];
+    line = st.line;
+    column = st.column;
+  }
+  return std::string(name) + ":" + std::to_string(line) + ":" + std::to_string(column) +
+         ": error: " + build_message(tree, r) + "\n";
+}
+
+}  // namespace cad::cli
