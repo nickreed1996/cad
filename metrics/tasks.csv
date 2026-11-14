@@ -145,3 +145,4 @@ T-143,2026-11-13,S,1,pass,none,2020,ops error names passed first round
 T-136,2026-11-14,M,2,pass,other,5318,round 1 cut off by a model server outage; round 2 finished from the branch
 T-139,2026-11-14,S,1,pass,none,3443,pocket runner passed first round
 T-156,2026-11-14,S,1,pass,none,4424,ray casting passed first round
+T-153,2026-11-14,S,1,pass,none,4021,rule sets passed first round
