@@ -1,4 +1,32 @@
-// run_ops.hpp — the op runners: a part being built (PartState) and the first runner, run_face_mill.
+// run_ops.hpp — the op runners: the build applies a part file's ops one after another (SPEC §0, §3.1,
+// §4). That build task comes later and dispatches on OpKind, calling one runner per op; a runner reads
+// its own arguments from the tree and applies its op to the part so far. run_face_mill is the first.
+//
+// PartState is the part while it is built: the body and the name of each of its faces. Its invariant
+// is names.size() == body.faces.size(), so a face index is always a name index.
+//
+// Naming the result of a boolean op happens in the two steps T-127 and T-128 set up. carry_names
+// carries the old names onto the faces they came from and gives the faces the op added the name
+// "<op>.<role>"; the roles come from the op's tool names, where an empty entry is a tool face that
+// made no face and so stays unnamed. split_names then tells apart the faces one old face was split
+// into. That split rule names a piece by the neighbours it gained, so it needs the neighbours of the
+// body before the op as well as those of the body after it: name_boolean_result therefore takes both
+// bodies and runs face_neighbours on each.
+//
+// A failing runner leaves the state exactly as it was: a build stops at the first failing op and
+// reports it, and the body and names so far are still valid to report against. RunError says which
+// step failed; RunResult carries that step's own error with the statement, and for an argument the
+// expression, to blame.
+//
+// A fresh stock body is named by stock_state: "stock." + stock_face_role(f) for face f in order, so
+// the stock's faces read stock.top, stock.bottom, stock.side[-Y] and so on.
+//
+// Cost of naming one op: two face_neighbours calls, O(E + F log F) each, carry_names at
+// O(faces + total name length) and split_names at O(n^2) name comparisons for n result faces.
+//
+// Thread safety: the runners use no state outside their arguments. They read the OpContext and the
+// OpRecord and write only the PartState they are given, and the naming helpers read their inputs only,
+// so two builds of different parts may run in parallel.
 #pragma once
 
 #include <cstddef>
