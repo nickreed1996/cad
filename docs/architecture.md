@@ -24,7 +24,7 @@ its own headers and those of modules with a **strictly lower rank**; never the s
 | 7 | `diff` | Semantic diff and three-way merge (SPEC §7) | design note docs/algorithms/diff.md; canonical statement text (T-148), statement keys (T-149), tree diff (T-150), text form (T-151); cad diff decisions in cli (T-152) |
 | 7 | `io` | STEP AP242, STL, 3MF, DXF readers and writers (SPEC §11) | binary STL writer (T-084), ASCII STL writer (T-086), stored-entry ZIP writer (T-093), 3MF writer (T-095), binary STL reader (T-099), OBJ writer (T-102), ASCII STL reader (T-104), OBJ reader (T-105) |
 | 8 | `api` | C11 API over everything below (`include/cad/cad.h`) (D-002) | not started |
-| 9 | `cli` | The `cad` command-line tool (SPEC §10) | cad fmt core: format_source and parse_fmt_args (T-042), the cad program with fmt (T-043, app/cad.cpp), cad diff decisions: parse_diff_args and run_diff (T-152), cad build error line (T-144), options, names, summary and mesh (T-145) |
+| 9 | `cli` | The `cad` command-line tool (SPEC §10) | cad fmt core: format_source and parse_fmt_args (T-042), the cad program with fmt (T-043, app/cad.cpp), cad diff decisions: parse_diff_args and run_diff (T-152), cad build error line (T-144), options, names, summary and mesh (T-145), run_build (T-146) |
 
 `lang` sits low on purpose: parsing and formatting part files needs no geometry, so it can be built
 and tested in parallel with the kernel.
