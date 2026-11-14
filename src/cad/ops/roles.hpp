@@ -1,0 +1,154 @@
+// roles.hpp — the role of each face an op makes (T-135): floor, wall[<side>], corner[<side><side>],
+// bore. A role is the part of a generated face's name that says what the face is (SPEC §3.1.1, the
+// role table of docs/algorithms/naming.md); a later model task joins it to the op's name as
+// op name + "." + role, e.g. top_face.floor, cable_slot.wall[-Y], cable_slot.corner[+X-Y],
+// mount[k].bore. This file only produces the roles.
+//
+// How each op's roles are found:
+// - face_mill (T-123): every slab face in the result is the floor, so every tool face the floor
+//   came from is "floor".
+// - pocket (T-125, square corners): the tool faces the floor came from are "floor"; each wall is
+//   "wall[<side>]", the side of the profile it bounds, read from the wall's outward normal.
+// - the recess ops (T-133): the floor; plane walls "wall[<side>]" the same way; cylinder walls
+//   "corner[<s><s>]", the two profile-axis signs of the corner arc's midpoint seen from its centre;
+//   a hole's wall is the "bore".
+//
+// A wall's side comes from its normal, never from a fixed tool face order: the tool's corner order
+// depends on the access direction (T-125) and a recess ring's edge order on the face's frame
+// (T-133), while the normal is the same answer either way. A corner's sides come from the arc's
+// midpoint because both signs are nonzero there: the arc is a quarter turn about its centre.
+//
+// The boolean ops get lists indexed by tool face because those lists go to carry_names (T-127) as
+// tool names; a recess gets one indexed by result face because it keeps every old face's index and
+// appends its own.
+//
+// side_of breaks ties by keeping the first (lower) axis, and a zero vector gives "-X" because a
+// component of 0.0 is not greater than 0.0; no tolerance is taken.
+//
+// Cost: one pass over the op's floor and wall lists, plus one curve point per cylindrical wall for
+// recess_roles. Thread safety: the functions hold no state, read their body and return a new
+// vector, so calls may run concurrently.
+#pragma once
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "cad/geom/circle.hpp"
+#include "cad/math/point3.hpp"
+#include "cad/math/vec3.hpp"
+#include "cad/ops/face_mill.hpp"
+#include "cad/ops/pocket.hpp"
+#include "cad/ops/recess_topology.hpp"
+#include "cad/topo/body.hpp"
+#include "cad/topo/geometry.hpp"
+
+namespace cad::ops {
+
+// The side a direction points to: k = the axis (0 x, 1 y, 2 z) of the component with the largest
+// absolute value (k starts at 0 and moves to i = 1, 2 only when |c[i]| > |c[k]|, so ties keep the
+// first); the result is '+' if that component > 0.0, else '-', followed by "XYZ"[k]. So "+X" or
+// "-Z"; a zero vector gives "-X". The only comparison is against 0.0, so no tolerance is taken.
+inline std::string side_of(cad::math::Vec3 d) {
+  const double c[3] = {d.x, d.y, d.z};
+  std::size_t k = 0;
+  for (std::size_t i = 1; i < 3; ++i) {
+    if (std::fabs(c[i]) > std::fabs(c[k]))
+      k = i;
+  }
+  std::string s;
+  s += (c[k] > 0.0) ? '+' : '-';
+  s += "XYZ"[k];
+  return s;
+}
+
+// The outward normal of planar face f: its plane's normal, negated when the face is reversed.
+// Precondition: f is a planar face of b with its surface in range.
+inline cad::math::Vec3 outward_normal(const cad::topo::Body& b, cad::topo::FaceId f) {
+  const cad::topo::Face& fa = cad::topo::at(b, f);
+  const cad::math::Vec3 n = b.planes[fa.surface.index].normal;
+  return fa.reversed ? -n : n;
+}
+
+namespace detail {
+
+// out[k] = role, growing out with "" entries as needed.
+inline void set_role(std::vector<std::string>& out, std::uint32_t k, std::string role) {
+  if (out.size() <= static_cast<std::size_t>(k))
+    out.resize(static_cast<std::size_t>(k) + 1);
+  out[static_cast<std::size_t>(k)] = std::move(role);
+}
+
+}  // namespace detail
+
+// Tool names for face_mill: for each f in r.floor, out[r.source[f].face.index] = "floor". The list
+// is indexed by tool face and grows with "" entries as needed, so its size is the largest such
+// index + 1; it is empty if r.floor is.
+inline std::vector<std::string> face_mill_tool_names(const FaceMillResult& r) {
+  std::vector<std::string> out;
+  for (const std::uint32_t f : r.floor)
+    detail::set_role(out, r.source[static_cast<std::size_t>(f)].face.index, "floor");
+  return out;
+}
+
+// Tool names for pocket, indexed by tool face and grown with "" entries as needed: for each f in
+// r.floor (in order), out[k] = "floor"; then for each f in r.walls (in order),
+// out[k] = "wall[" + side_of(-outward_normal(r.body, f)) + "]". A wall bounds the profile side its
+// negated outward normal points to, because the wall's outward normal points into the pocket, away
+// from that side. k = r.source[f].face.index; entries for tool faces that made no face stay "".
+inline std::vector<std::string> pocket_tool_names(const PocketResult& r) {
+  std::vector<std::string> out;
+  for (const std::uint32_t f : r.floor)
+    detail::set_role(out, r.source[static_cast<std::size_t>(f)].face.index, "floor");
+  for (const std::uint32_t f : r.walls) {
+    const cad::topo::FaceId face = cad::topo::make_handle<cad::topo::FaceTag>(f);
+    detail::set_role(out, r.source[static_cast<std::size_t>(f)].face.index,
+                     "wall[" + side_of(-outward_normal(r.body, face)) + "]");
+  }
+  return out;
+}
+
+// Roles of a recess's faces, indexed by result face: out has b.faces.size() entries, "" for every
+// face the op did not make, except out[t.floor] = "floor" and, for each k, out[t.walls[k]] =
+// "bore" when hole; otherwise a planar wall gives "wall[" + side_of(-outward_normal(b, wall)) + "]"
+// and a cylinder wall gives "corner[" with, for each axis i = 0, 1, 2 in order except `axis`, the
+// sign of component i of d = m - c, where m = curve_point(b, e.curve, 0.5 * (e.t0 + e.t1)) for the
+// edge e = t.top_edges[k] and c = b.circles[e.curve.index].frame.origin.
+// Precondition: t came from add_recess on b (walls planar or cylindrical, top edges lines or
+// circles).
+inline std::vector<std::string> recess_roles(const cad::topo::Body& b, const RecessTopology& t,
+                                             std::uint8_t axis, bool hole) {
+  std::vector<std::string> out(b.faces.size());
+  out[t.floor.index] = "floor";
+  const std::size_t ax = static_cast<std::size_t>(axis);
+  for (std::size_t k = 0; k < t.walls.size(); ++k) {
+    const cad::topo::FaceId wall = t.walls[k];
+    if (hole) {
+      out[wall.index] = "bore";
+      continue;
+    }
+    if (cad::topo::at(b, wall).surface.kind == cad::topo::SurfaceKind::plane) {
+      out[wall.index] = "wall[" + side_of(-outward_normal(b, wall)) + "]";
+      continue;
+    }
+    const cad::topo::Edge& e = cad::topo::at(b, t.top_edges[k]);
+    const cad::math::Point3 m = cad::topo::curve_point(b, e.curve, 0.5 * (e.t0 + e.t1));
+    const cad::geom::Circle& c = b.circles[e.curve.index];
+    const cad::math::Vec3 d = m - c.frame.origin;
+    const double dc[3] = {d.x, d.y, d.z};
+    std::string s = "corner[";
+    for (std::size_t i = 0; i < 3; ++i) {
+      if (i == ax)
+        continue;
+      s += (dc[i] > 0.0) ? '+' : '-';
+      s += "XYZ"[i];
+    }
+    s += ']';
+    out[wall.index] = std::move(s);
+  }
+  return out;
+}
+
+}  // namespace cad::ops
