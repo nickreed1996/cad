@@ -314,12 +314,18 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-162.md")
     set(cad_usage_diff ON)
   endif()
+  # T-163 adds `cad check` (after T-161 and T-162): one more usage line once its notes exist.
+  set(cad_usage_check OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
+    set(cad_usage_check ON)
+  endif()
   add_test(NAME cli_cad_fmt
            COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_fmt_work"
                    "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BUILD=${cad_usage_build}"
                    "-DUSAGE_DIFF=${cad_usage_diff}"
+                   "-DUSAGE_CHECK=${cad_usage_check}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
   if(cad_usage_build)
@@ -329,6 +335,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_DIFF=${cad_usage_diff}"
+                     "-DUSAGE_CHECK=${cad_usage_check}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
     add_test(NAME cli_cad_build
@@ -343,12 +350,27 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_diff_work"
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_CHECK=${cad_usage_check}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
     add_test(NAME cli_cad_diff
              COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_diff needs agent-notes/T-162.md"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(cli_cad_diff PROPERTIES LABELS pending)
+  endif()
+  # `cad check` end to end (T-163): the bracket, SPEC §5.5's tool, a project rule file.
+  if(cad_usage_check)
+    add_test(NAME cli_cad_check
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_check_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
+  else()
+    add_test(NAME cli_cad_check
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_check needs agent-notes/T-163.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_check PROPERTIES LABELS pending)
   endif()
 else()
   add_test(NAME cli_cad_fmt

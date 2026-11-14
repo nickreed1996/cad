@@ -6,7 +6,7 @@
 # line on stderr, the other files still handled), standard input, "--", and that no temporary file is
 # left behind.
 #
-# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON] [-DUSAGE_DIFF=ON]
+# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON] [-DUSAGE_DIFF=ON] [-DUSAGE_CHECK=ON]
 #              -P check_cad_fmt.cmake
 
 if(NOT EXE OR NOT WORK)
@@ -28,6 +28,11 @@ endif()
 if(USAGE_DIFF)
   string(APPEND usage "       cad diff [--] OLD NEW\n")
   string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE\n")
+endif()
+# With `cad check` (T-163) the usage has one more line; tests/CMakeLists.txt passes USAGE_CHECK once
+# that task's notes exist.
+if(USAGE_CHECK)
+  string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
 endif()
 set(unformatted "part  { a\n     b 1 }")
 set(formatted "part {\n  a\n  b 1\n}\n")

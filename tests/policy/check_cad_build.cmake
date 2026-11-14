@@ -25,6 +25,11 @@ if(USAGE_DIFF)
   string(APPEND usage "       cad diff [--] OLD NEW\n")
   string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE\n")
 endif()
+# With `cad check` (T-163) the usage has one more line; tests/CMakeLists.txt passes USAGE_CHECK once
+# that task's notes exist.
+if(USAGE_CHECK)
+  string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
+endif()
 set(summary "bracket: 23 faces, volume 109668.881 mm^3\n")
 set(names "stock.bottom\nstock.side[-Y]\nstock.side[+X]\nstock.side[+Y]\nstock.side[-X]\ntop_face.floor\n")
 string(APPEND names "cable_slot.floor\ncable_slot.wall[-Y]\ncable_slot.corner[+X-Y]\ncable_slot.wall[+X]\n")
