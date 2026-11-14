@@ -1,0 +1,181 @@
+// build.hpp — build_part(): a whole parsed part file to the part's body and the name of every face
+// (SPEC §0 the worked example, §2.2 the file as an ordered list of ops, §8 the build;
+// docs/roadmap.md M5 exit).
+//
+// The steps, in order, the first failure ending the call: file_units, collect_params, read_process,
+// collect_setups, collect_ops, the check that every op kind has a runner, make_stock, then each op in
+// file order through run_op. Each collector checks one part of the file and reports its own error with
+// the statement it is in, so BuildResult names the statement a person has to fix; a failing op adds
+// that runner's RunResult.
+//
+// An op kind with no runner is refused before the stock is made: a file that cannot be built fully is
+// refused before any work, rather than after some of its ops have been applied.
+//
+// On error == op, state is the part as it was before the failing op — a failing runner leaves the
+// state unchanged — so the body and names so far are valid and can be shown. Before the stock is made,
+// state is empty.
+//
+// Names come from the runners: carry_names and split_names (T-127, T-128) name a boolean op's result,
+// recess_names names a recess op's faces. The SPEC §0 worked example therefore reads stock.bottom ...
+// top_face.floor, cable_slot.floor, cable_slot.wall[-Y], cable_slot.corner[+X-Y], ..., mount[1].bore,
+// mount[1].floor, ..., mount[4].floor.
+//
+// Determinism (D-004): the same file and tol in the same build give the same body and the same names.
+//
+// Cost: the sum of the ops, plus the collectors' passes over the part's statements. Thread safety:
+// build_part reads the tree and allocates only its result, so separate builds may run on separate
+// threads.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+
+#include "cad/lang/ast.hpp"
+#include "cad/lang/parser.hpp"
+#include "cad/model/op_list.hpp"
+#include "cad/model/params.hpp"
+#include "cad/model/process.hpp"
+#include "cad/model/run_hole.hpp"
+#include "cad/model/run_ops.hpp"
+#include "cad/model/run_pocket.hpp"
+#include "cad/model/setups.hpp"
+#include "cad/model/units.hpp"
+#include "cad/ops/stock.hpp"
+
+namespace cad::model {
+
+// Why build_part stopped. none on success.
+enum class BuildError : std::uint8_t {
+  none,
+  units,        // file_units failed (units = its error, stmt = its stmt)
+  params,       // collect_params failed (params = its error, stmt = its stmt, expr = its eval.at)
+  process,      // read_process failed (process = its error, stmt and expr = its stmt and expr)
+  no_process,   // the part has no process statement: phase 1 starts from the stock (stmt = part)
+  setups,       // collect_setups failed (setups = its error, stmt = its stmt)
+  ops,          // collect_ops failed (ops = its error, stmt = its stmt)
+  unsupported,  // an op kind with no runner yet (op = its index, stmt = its statement)
+  stock,        // make_stock failed (stock = its error, stmt = the process statement)
+  op,           // a runner failed (op = the op's index, stmt = its statement, run = the runner's result)
+};
+
+// On success error == none and state is the built part. On failure error, and the fields it names
+// above, are set; the others keep their defaults. state is empty before the stock is made; after
+// that, on error == op, it is the part as it was before the failing op (the ops before it applied).
+struct BuildResult {
+  BuildError error = BuildError::none;
+  PartState state;
+  std::size_t op = 0;
+  cad::lang::StmtId stmt = 0;
+  cad::lang::ExprId expr = 0;
+  UnitsError units = UnitsError::none;
+  ParamError params = ParamError::none;
+  ProcessError process = ProcessError::none;
+  SetupsError setups = SetupsError::none;
+  OpsError ops = OpsError::none;
+  cad::ops::StockError stock = cad::ops::StockError::none;
+  RunResult run{};
+};
+
+// True for the op kinds with a runner: face_mill, pocket and hole. False for every other kind.
+inline bool has_runner(OpKind k) noexcept {
+  return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole;
+}
+
+// The runner for op.kind: run_face_mill, run_pocket or run_hole, with the same arguments, returning
+// its result. Precondition: has_runner(op.kind) (anything else is given to run_hole).
+inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& op) {
+  switch (op.kind) {
+    case OpKind::face_mill:
+      return run_face_mill(state, ctx, op);
+    case OpKind::pocket:
+      return run_pocket(state, ctx, op);
+    default:
+      return run_hole(state, ctx, op);
+  }
+}
+
+// Build the part whose block is `part` (normally tree.root) with body tolerance tol.
+inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::StmtId part, double tol) {
+  BuildResult out;
+  // 1. units
+  const FileUnits u = file_units(tree, part);
+  if (u.error != UnitsError::none) {
+    out.error = BuildError::units;
+    out.units = u.error;
+    out.stmt = u.stmt;
+    return out;
+  }
+  // 2. params
+  const ParamsResult p = collect_params(tree, part);
+  if (p.error != ParamError::none) {
+    out.error = BuildError::params;
+    out.params = p.error;
+    out.stmt = p.stmt;
+    out.expr = p.eval.at;
+    return out;
+  }
+  // 3. process, then the stock it asks for
+  const ProcessResult pr = read_process(tree, part, p.params, u.factor);
+  if (pr.error != ProcessError::none) {
+    out.error = BuildError::process;
+    out.process = pr.error;
+    out.stmt = pr.stmt;
+    out.expr = pr.expr;
+    return out;
+  }
+  if (!pr.present) {
+    out.error = BuildError::no_process;
+    out.stmt = part;
+    return out;
+  }
+  // 4. setups
+  const SetupsResult su = collect_setups(tree, part);
+  if (su.error != SetupsError::none) {
+    out.error = BuildError::setups;
+    out.setups = su.error;
+    out.stmt = su.stmt;
+    return out;
+  }
+  // 5. ops
+  const OpsResult os = collect_ops(tree, part);
+  if (os.error != OpsError::none) {
+    out.error = BuildError::ops;
+    out.ops = os.error;
+    out.stmt = os.stmt;
+    return out;
+  }
+  // 6. every op must have a runner before any work is done
+  for (std::size_t i = 0; i < os.ops.size(); ++i) {
+    if (has_runner(os.ops[i].kind))
+      continue;
+    out.error = BuildError::unsupported;
+    out.op = i;
+    out.stmt = os.ops[i].stmt;
+    return out;
+  }
+  // 7. the stock
+  cad::ops::StockBuild sb = cad::ops::make_stock(pr.size, tol);
+  if (sb.error != cad::ops::StockError::none) {
+    out.error = BuildError::stock;
+    out.stock = sb.error;
+    out.stmt = pr.stmt;
+    return out;
+  }
+  out.state = stock_state(std::move(sb.body));
+  // 8. the ops in file order
+  const OpContext ctx{&tree, p.params, u.factor, su.setups, tol};
+  for (std::size_t i = 0; i < os.ops.size(); ++i) {
+    const RunResult r = run_op(out.state, ctx, os.ops[i]);
+    if (r.error != RunError::none) {
+      out.error = BuildError::op;
+      out.op = i;
+      out.stmt = os.ops[i].stmt;
+      out.run = r;
+      return out;
+    }
+  }
+  return out;
+}
+
+}  // namespace cad::model
