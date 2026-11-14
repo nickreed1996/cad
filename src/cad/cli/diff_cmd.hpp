@@ -1,0 +1,199 @@
+// diff_cmd.hpp — the two pure decisions of `cad diff` (SPEC §7.1 source-level diff, SPEC §7.4.1 the
+// git diff driver): read the arguments that follow `diff`, and decide what one diff prints and what
+// exit status it returns.
+//
+// Two forms, for two callers.
+//
+// `cad diff OLD NEW` is for people and scripts. It prints the diff as text (diff_text, T-151) and
+// uses diff(1)'s exit statuses: 0 the two files mean the same, 1 there are changes, 2 trouble (here:
+// a file that does not parse). A script branches on the status without reading the text.
+//
+// `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` is for git, which runs it
+// when a repository turns on an external driver for these files:
+//   git config diff.cad.command "cad diff --git"
+//   *.part diff=cad            (in .gitattributes)
+// git appends the seven arguments and reads the driver's standard output as the patch. This form
+// always exits 0 and reports its problems in that output instead: a non-zero exit makes git stop
+// `git diff` altogether, which would hide every other file's diff. The hex and mode arguments are
+// git's own bookkeeping and are not used here.
+//
+// git passes /dev/null for a side that does not exist in that comparison — a file added on one side
+// of a commit, deleted on the other — so present is false for exactly the added and deleted cases,
+// and the output says "new file" or "deleted file" rather than diffing against an empty file.
+//
+// A file that does not parse is reported, not hidden: the reader needs to know the diff is missing
+// (a line silently absent from a patch is indistinguishable from a file that did not change). The
+// line is the compiler format that format_source uses, `name:line:column: error: message`, built from
+// the one Diagnostic parse_file appends.
+//
+// Layering: the program (app/cad.cpp, a later task) only reads the files git or the user named and
+// prints what comes back; every decision — which arguments mean what, the statuses, the lines — is
+// here, where it is unit-testable without a file system.
+//
+// Cost: two tokenizes and two parses (linear in the two file sizes), then one pass over the tree diff.
+// Thread safety: every function here only reads what it is given and writes state local to the call,
+// so they may run concurrently on any number of threads; the strings a call returns may not.
+#pragma once
+
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "cad/diff/diff_text.hpp"
+#include "cad/diff/tree_diff.hpp"
+#include "cad/lang/expr_parser.hpp"
+#include "cad/lang/lexer.hpp"
+#include "cad/lang/parser.hpp"
+
+namespace cad::cli {
+
+// The options of `cad diff`. git is true for the driver form; path is the path git names and is
+// empty in the plain form; old_file and new_file are the two files to compare.
+struct DiffOptions {
+  bool git = false;      // the driver form
+  std::string path;      // the path git names (git form only)
+  std::string old_file;  // the old side
+  std::string new_file;  // the new side
+};
+
+// Parses the arguments that follow `diff` (args[0] is the first one after it).
+//   - args[0] == "--git": the git form. It needs exactly 8 arguments in all, else the error
+//     "--git takes 7 arguments: path old-file old-hex old-mode new-file new-hex new-mode". Then
+//     git = true, path = args[1], old_file = args[2], new_file = args[5]; the hex and mode arguments
+//     are not used.
+//   - otherwise, for each argument a in order: "--" turns on files-only the first time and is not a
+//     file; before that, an a starting with '-' is an error "unknown option '" + a + "'" (so "--git"
+//     in any other position is one too); anything else is a file. Then exactly two files, else the
+//     error "expected two files". old_file and new_file are the two, in order.
+// Returns the options, or std::nullopt with error set (no newline); error is left unchanged on
+// success.
+inline std::optional<DiffOptions> parse_diff_args(std::span<const std::string_view> args,
+                                                  std::string& error) {
+  DiffOptions opt;
+  // The git driver form: --git plus git's seven arguments.
+  if (!args.empty() && args[0] == "--git") {
+    if (args.size() != 8) {
+      error = "--git takes 7 arguments: path old-file old-hex old-mode new-file new-hex new-mode";
+      return std::nullopt;
+    }
+    opt.git = true;
+    opt.path = std::string(args[1]);
+    opt.old_file = std::string(args[2]);
+    opt.new_file = std::string(args[5]);
+    return opt;
+  }
+  std::vector<std::string> files;
+  bool files_only = false;
+  for (const std::string_view a : args) {
+    if (files_only) {
+      files.emplace_back(a);
+      continue;
+    }
+    if (a == "--") {
+      files_only = true;
+      continue;
+    }
+    if (!a.empty() && a[0] == '-') {
+      error = "unknown option '" + std::string(a) + "'";
+      return std::nullopt;
+    }
+    files.emplace_back(a);
+  }
+  if (files.size() != 2) {
+    error = "expected two files";
+    return std::nullopt;
+  }
+  opt.old_file = files[0];
+  opt.new_file = files[1];
+  return opt;
+}
+
+// One side of the diff. name is how messages refer to it (the path git named, or the one the user
+// gave); present is false when git passed /dev/null, i.e. the file is new or deleted; text is the
+// file's contents.
+struct DiffInput {
+  std::string name;     // how messages refer to it
+  bool present = true;  // false when git passes /dev/null
+  std::string text;     // the file's contents
+};
+
+// What `cad diff` prints and its exit status: status the value the program exits with, out its
+// standard output, err its standard error.
+struct DiffRun {
+  int status = 0;
+  std::string out;
+  std::string err;
+};
+
+namespace detail {
+
+// Parses in.text into tree, which must be default-constructed: tokens = tokenize(in.text), then
+// parse_file(tokens, tree, diagnostics).
+// Success: returns true and leaves error unchanged.
+// Failure: returns false and sets error to in.name + ":" + line + ":" + column + ": error: " +
+// message + "\n", from the one diagnostic parse_file appended, the numbers in decimal.
+inline bool parse_input(const DiffInput& in, cad::lang::SyntaxTree& tree, std::string& error) {
+  const std::vector<cad::lang::Token> tokens = cad::lang::tokenize(in.text);
+  std::vector<cad::lang::Diagnostic> diags;
+  if (cad::lang::parse_file(tokens, tree, diags)) return true;
+  const cad::lang::Diagnostic& d = diags.front();
+  error = in.name + ":" + std::to_string(d.line) + ":" + std::to_string(d.column) + ": error: " +
+          d.message + "\n";
+  return false;
+}
+
+}  // namespace detail
+
+// Decides what one `cad diff` prints and exits with. Steps:
+//   1. Git form only: out = "cad diff " + opt.path + "\n"; then if neither side is present return; if
+//      the old side is not present, out += "new file\n" and return; if the new side is not present,
+//      out += "deleted file\n" and return.
+//   2. Parse the old side, then the new side (detail::parse_input; the old side's error wins). On
+//      failure: git form: out += "cannot compare: " + error, status 0; plain form: status 2, err =
+//      error, out empty.
+//   3. changes = diff_trees(old, new); text = diff_text(changes). Git form: out += text, or
+//      "no change in meaning\n" when there are no changes; status 0. Plain form: out = text; status 0
+//      when there are no changes, else 1.
+// The plain form never looks at present. May throw std::bad_alloc; nothing else.
+inline DiffRun run_diff(const DiffOptions& opt, const DiffInput& old_in, const DiffInput& new_in) {
+  DiffRun run;
+  if (opt.git) {
+    run.out = "cad diff " + opt.path + "\n";
+    if (!old_in.present && !new_in.present) return run;
+    if (!old_in.present) {
+      run.out += "new file\n";
+      return run;
+    }
+    if (!new_in.present) {
+      run.out += "deleted file\n";
+      return run;
+    }
+  }
+  std::string error;
+  cad::lang::SyntaxTree old_tree;
+  cad::lang::SyntaxTree new_tree;
+  bool ok = detail::parse_input(old_in, old_tree, error);
+  if (ok) ok = detail::parse_input(new_in, new_tree, error);
+  if (!ok) {
+    if (opt.git) {
+      run.out += "cannot compare: " + error;
+      return run;
+    }
+    run.status = 2;
+    run.err = error;
+    return run;
+  }
+  const std::vector<cad::diff::Change> changes = cad::diff::diff_trees(old_tree, new_tree);
+  const std::string text = cad::diff::diff_text(changes);
+  if (opt.git) {
+    run.out += changes.empty() ? std::string("no change in meaning\n") : text;
+    return run;
+  }
+  run.out = text;
+  run.status = changes.empty() ? 0 : 1;
+  return run;
+}
+
+}  // namespace cad::cli
