@@ -16,6 +16,14 @@ is done.
   not started.
 - M5 begun: prisms, through holes, plates (T-101, T-103), meshing, STL/3MF/OBJ export, STL/OBJ import.
 
+## Where things stand (2026-11-14)
+- **M5 exit reached** (T-147): `cad build examples/bracket.part` (SPEC §0 verbatim) prints
+  `bracket: 23 faces, volume 109668.881 mm^3`, `--names` lists the 23 generated names, `-o` writes a
+  binary STL. Every task of the chain below passed review; most in one round.
+- M6: the source diff is merged up to `run_diff` (T-148 to T-152); the checks are merged up to the hole
+  ratios (T-153 to T-158). Left: T-159 to T-161 and the commands T-162 (`cad diff`) and T-163
+  (`cad check`).
+
 ## Where things stand (2026-11-13)
 - Planar booleans (T-113 to T-117), stock, face_mill and the square-cornered pocket (T-121 to T-125),
   names through an op and split names (T-127, T-128), patterns (T-126) and rings (T-129) are merged.
