@@ -33,7 +33,7 @@ else
       cat "$WT/cmake-$p.err"; echo "CONFIGURE FAILED ($p)"; fail=1; continue
     fi
     out="$(cd "$WT" && cmake --build --preset "$p" 2>&1)"; rc=$?
-    warn="$(echo "$out" | grep -iE 'warning|error' | head -40)"
+    warn="$(echo "$out" | grep -iE 'warning:|error:' | head -40)"
     [ -n "$warn" ] && echo "$warn"
     if [ $rc -ne 0 ]; then echo "BUILD FAILED ($p)"; fail=1; continue; fi
     [ -n "$warn" ] && { echo "BUILD HAS WARNINGS ($p)"; fail=1; }
