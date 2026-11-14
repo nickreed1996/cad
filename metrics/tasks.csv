@@ -143,3 +143,4 @@ T-135,2026-11-13,S,2,pass,timeout,8345,code done in round 1 without docs; docs a
 T-152,2026-11-13,S,1,pass,none,3258,cad diff decisions passed first round
 T-143,2026-11-13,S,1,pass,none,2020,ops error names passed first round
 T-136,2026-11-14,M,2,pass,other,5318,round 1 cut off by a model server outage; round 2 finished from the branch
+T-139,2026-11-14,S,1,pass,none,3443,pocket runner passed first round
