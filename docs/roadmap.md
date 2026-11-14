@@ -34,9 +34,10 @@ is done.
 - Known limit of phase 1: the planar boolean (face_mill, the square pocket) cannot cut a body that
   already has cylinder faces, so those ops must come before any hole or rounded pocket in a part file.
   The general boolean with cylinders (booleans.md phase 2) lifts it.
-- M6 written so far: source diff T-148 to T-152 (docs/algorithms/diff.md); checks T-153 to T-159
+- M6 written so far: source diff T-148 to T-152 (docs/algorithms/diff.md); checks T-153 to T-161
   (docs/algorithms/checks.md: rules and tools, inside corners, corner rules, ray cast, thickness,
-  hole ratios, run_checks).
+  hole ratios, run_checks, the report, `run_check`); the commands in app/cad.cpp: T-162 `cad diff`
+  (both forms, after T-147) and T-163 `cad check` (after T-161 and T-162), the M6 exit end to end.
 
 ## The critical path: the §0 bracket (M5 exit)
 "The §0 bracket builds with correct names and volume." What it needs, in order:
