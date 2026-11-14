@@ -1,17 +1,22 @@
-// cad.cpp — the `cad` command-line program (SPEC §10). It has one command so far, `fmt`:
+// cad.cpp — the `cad` command-line program (SPEC §10). It has two commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
-// file is given; `cad --version` prints the version.
+// file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
+// build returned and writes the STL file; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
-// usage": 0 success; 1 a file could not be read, parsed or written, or --check found an unformatted
-// input; 2 bad usage. Everything about usage and errors goes to stderr.
+// usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
+// unformatted input; 2 bad usage. For build: 0 the part built; 1 the file could not be read, does not
+// parse, does not build, cannot be meshed or the STL file cannot be written; 2 bad usage. Everything
+// about usage and errors goes to stderr.
 //
 // A file is replaced by writing the new text to `F.fmt-tmp`, closing it and std::rename-ing it onto
 // F, so a write that fails or is interrupted never leaves F half-written. The temporary file is
-// removed when any of those steps fails.
+// removed when any of those steps fails. The STL file of `cad build` goes through the same temporary
+// file and rename.
 //
-// Every decision (what canonical formatting is, which arguments are valid, what an error says) lives
-// in cad/cli/fmt.hpp; this file only reads files, calls it, writes files and prints.
+// Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
+// build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp and
+// cad/cli/build_run.hpp; this file only reads files, calls them, writes files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -21,12 +26,15 @@
 #include <string_view>
 #include <vector>
 
+#include "cad/cli/build_cmd.hpp"
+#include "cad/cli/build_run.hpp"
 #include "cad/cli/fmt.hpp"
 #include "cad/core/version.hpp"
 
 namespace {
 
-constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n";
+constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
+                                "       cad build [--names] [-o OUT.stl] [--] FILE\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -154,6 +162,41 @@ int run_fmt(std::span<const std::string_view> args) {
   return status;
 }
 
+// Handles `cad build` with the arguments after the command word; returns the exit status. What the
+// build decided (status, stdout text, stderr text, STL bytes) comes from cad::cli::run_build; this
+// reads the one input file, prints that text and writes the STL file when -o named one.
+int run_build_command(std::span<const std::string_view> args) {
+  std::string error;
+  const std::optional<cad::cli::BuildOptions> options = cad::cli::parse_build_args(args, error);
+  if (!options) {
+    write_all(stderr, "cad build: " + error + "\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
+  const std::optional<std::string> contents = read_file(options->file);
+  if (!contents) {
+    write_all(stderr, "cad build: cannot read '" + options->file + "'\n");
+    return 1;
+  }
+
+  const cad::cli::BuildRun run = cad::cli::run_build(*contents, options->file, *options);
+  write_all(stdout, run.out);
+  write_all(stderr, run.err);
+  if (run.status != 0) {
+    return run.status;
+  }
+
+  if (!options->stl.empty()) {
+    const std::string_view bytes(reinterpret_cast<const char*>(run.stl.data()), run.stl.size());
+    if (!write_replacing(options->stl, bytes)) {
+      write_all(stderr, "cad build: cannot write '" + options->stl + "'\n");
+      return 1;
+    }
+  }
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -170,6 +213,13 @@ int main(int argc, char** argv) {
       args.emplace_back(argv[i]);
     }
     status = run_fmt(std::span<const std::string_view>(args));
+  } else if (command == "build") {
+    std::vector<std::string_view> args;
+    args.reserve(static_cast<std::size_t>(argc) - 2);
+    for (int i = 2; i < argc; ++i) {
+      args.emplace_back(argv[i]);
+    }
+    status = run_build_command(std::span<const std::string_view>(args));
   } else {
     write_all(stderr, "cad: unknown command '" + std::string(command) + "'\n");
     write_all(stderr, kUsage);
