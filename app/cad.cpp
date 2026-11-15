@@ -1,9 +1,11 @@
-// cad.cpp — the `cad` command-line program (SPEC §10). It has three commands:
+// cad.cpp — the `cad` command-line program (SPEC §10). It has four commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
 // build returned and writes the STL file; `cad diff [--] OLD NEW` prints the semantic diff of two
 // part files, and `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
-// the same diff the way git's external diff driver reads it; `cad --version` prints the version.
+// the same diff the way git's external diff driver reads it; `cad check [--all] [--rules FILE] [--]
+// FILE` checks one part file against the project rules, printing the failed checks or, with --all,
+// every check; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -11,6 +13,8 @@
 // parse, does not build, cannot be meshed or the STL file cannot be written; 2 bad usage. For the
 // plain diff form: 0 the two files mean the same, 1 there are changes, 2 bad usage, a file that cannot
 // be read or does not parse. The git form always exits 0 and reports its problems on standard output.
+// For check: 0 every check passes; 1 a check fails; 2 bad usage or the part cannot be checked: a file
+// that cannot be read or does not parse, a part that does not build, or a rule error.
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
@@ -24,8 +28,8 @@
 //
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
-// cad/cli/build_run.hpp and cad/cli/diff_cmd.hpp; this file only reads files, calls them, writes files
-// and prints.
+// cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp and cad/cli/check_cmd.hpp; this file only reads files,
+// calls them, writes files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -37,6 +41,7 @@
 
 #include "cad/cli/build_cmd.hpp"
 #include "cad/cli/build_run.hpp"
+#include "cad/cli/check_cmd.hpp"
 #include "cad/cli/diff_cmd.hpp"
 #include "cad/cli/fmt.hpp"
 #include "cad/core/version.hpp"
@@ -47,7 +52,8 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad build [--names] [-o OUT.stl] [--] FILE\n"
                                 "       cad diff [--] OLD NEW\n"
                                 "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE "
-                                "NEW-HEX NEW-MODE\n";
+                                "NEW-HEX NEW-MODE\n"
+                                "       cad check [--all] [--rules FILE] [--] FILE\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -253,6 +259,41 @@ int run_diff_command(std::span<const std::string_view> args) {
   return run.status;
 }
 
+// Handles `cad check` with the arguments after the command word; returns the exit status. What the
+// checks decided (status, stdout text, stderr text) comes from cad::cli::run_check; this reads the part
+// file and, when --rules named one, the project rule file. The part is read first, so a part that
+// cannot be read is reported even when the rule file is missing too.
+int run_check_command(std::span<const std::string_view> args) {
+  std::string error;
+  const std::optional<cad::cli::CheckOptions> options = cad::cli::parse_check_args(args, error);
+  if (!options) {
+    write_all(stderr, "cad check: " + error + "\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
+  const std::optional<std::string> contents = read_file(options->file);
+  if (!contents) {
+    write_all(stderr, "cad check: cannot read '" + options->file + "'\n");
+    return 2;
+  }
+
+  std::optional<std::string> rules;
+  if (!options->rules.empty()) {
+    rules = read_file(options->rules);
+    if (!rules) {
+      write_all(stderr, "cad check: cannot read '" + options->rules + "'\n");
+      return 2;
+    }
+  }
+
+  const cad::cli::CheckRun run =
+      cad::cli::run_check(*contents, *options, rules ? &*rules : nullptr);
+  write_all(stdout, run.out);
+  write_all(stderr, run.err);
+  return run.status;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -283,6 +324,13 @@ int main(int argc, char** argv) {
       args.emplace_back(argv[i]);
     }
     status = run_diff_command(std::span<const std::string_view>(args));
+  } else if (command == "check") {
+    std::vector<std::string_view> args;
+    args.reserve(static_cast<std::size_t>(argc) - 2);
+    for (int i = 2; i < argc; ++i) {
+      args.emplace_back(argv[i]);
+    }
+    status = run_check_command(std::span<const std::string_view>(args));
   } else {
     write_all(stderr, "cad: unknown command '" + std::string(command) + "'\n");
     write_all(stderr, kUsage);
