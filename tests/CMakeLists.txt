@@ -168,6 +168,10 @@ cad_add_test(io_step_geometry SOURCES unit/io/step_geometry_test.cpp
 cad_add_test(io_step_brep_edges SOURCES unit/io/step_brep_edges_test.cpp
              REQUIRES src/cad/io/step_brep_edges.hpp src/cad/io/step_geometry.hpp
                       src/cad/io/step_file.hpp src/cad/io/step_text.hpp agent-notes/T-167.md)
+cad_add_test(io_step_brep SOURCES unit/io/step_brep_test.cpp
+             REQUIRES src/cad/io/step_brep.hpp src/cad/io/step_brep_edges.hpp
+                      src/cad/io/step_geometry.hpp src/cad/io/step_file.hpp src/cad/io/step_text.hpp
+                      src/cad/ops/recess_op.hpp src/cad/ops/stock.hpp agent-notes/T-168.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
