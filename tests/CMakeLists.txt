@@ -574,6 +574,8 @@ cad_add_test(check_run_checks SOURCES unit/check/run_checks_test.cpp
                       src/cad/geom/ring2.hpp agent-notes/T-159.md)
 cad_add_test(check_report SOURCES unit/check/report_test.cpp
              REQUIRES src/cad/check/report.hpp src/cad/check/result.hpp agent-notes/T-160.md)
+cad_add_test(cli_export_cmd SOURCES unit/cli/export_cmd_test.cpp
+             REQUIRES src/cad/cli/export_cmd.hpp agent-notes/T-170.md)
 cad_add_test(cli_check_cmd SOURCES unit/cli/check_cmd_test.cpp
              REQUIRES src/cad/cli/check_cmd.hpp src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp
                       src/cad/cli/build_errors.hpp src/cad/check/report.hpp src/cad/check/run_checks.hpp
