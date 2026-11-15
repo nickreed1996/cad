@@ -1,0 +1,264 @@
+// check_cmd.hpp — the decisions of `cad check` (SPEC §5, §10): from a part file's text and, when one was
+// given, a project rule file's text, to what the command prints and the status it exits with. The program
+// (app/cad.cpp, a later task) only reads the files and writes what this returns; every decision is here,
+// so all of it is unit-testable without a file system.
+//
+// Usage: cad check [--all] [--rules FILE] [--] FILE
+//
+// The statuses: 0 every check passed; 1 some check failed; 2 the part could not be checked at all — the
+// part file or the rule file does not parse, the file is not a `part`, build_part fails, or a rule is
+// wrong. 1 and 2 stay separate because a CI script needs the distinction: both are non-zero, and only 2
+// says the part was never measured, so a file that does not build cannot read as a clean run.
+//
+// Why failures only by default: a part's passing results outnumber its failures and bury them, so the
+// report holds the failures plus the "N checks, M failed" count that says how many checks ran; --all
+// prints every result, which is the full record a person archives or diffs.
+//
+// Where the rule file comes from: --rules names it and the program reads it (opt.rules). Finding one on
+// its own is a later task; until then, with no --rules the checks run on the built-in defaults and the
+// part's own `process` block, which is what run_checks applies (T-159).
+//
+// The error lines are build_errors.hpp's form (T-144) — name:line:column: error: message\n — so an editor
+// or CI log links each line to a place in a file. A rejected rule names the project file when the
+// rejection came from it and the part file otherwise (ChecksRun::project says which, T-159); the place is
+// the expression apply_rules blamed, or the statement it names when it blames no expression.
+//
+// Cost: one tokenize and parse_file per file, then build_part plus run_checks on the part; those two
+// dominate, the rest being string building.
+//
+// Thread safety: every function is a pure function of its arguments and allocates only what it returns, so
+// concurrent calls on shared read-only inputs (one const CheckOptions each) are safe.
+//
+// Only <cstddef>, <cstdint>, <iterator>, <optional>, <span>, <string>, <string_view>, <vector>,
+// cad/check/report.hpp, cad/check/rules.hpp, cad/check/run_checks.hpp, cad/cli/build_errors.hpp,
+// cad/cli/build_run.hpp, cad/lang/expr_parser.hpp, cad/lang/lexer.hpp, cad/lang/parser.hpp,
+// cad/model/build.hpp and cad/model/error_names.hpp.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "cad/check/report.hpp"
+#include "cad/check/rules.hpp"
+#include "cad/check/run_checks.hpp"
+#include "cad/cli/build_errors.hpp"
+#include "cad/cli/build_run.hpp"
+#include "cad/lang/expr_parser.hpp"
+#include "cad/lang/lexer.hpp"
+#include "cad/lang/parser.hpp"
+#include "cad/model/build.hpp"
+#include "cad/model/error_names.hpp"
+
+namespace cad::cli {
+
+// The options of `cad check`.
+struct CheckOptions {
+  std::string file;   // the part file
+  std::string rules;  // --rules: a project rule file; empty: none
+  bool all = false;   // --all: every result, not only failures
+};
+
+// Parses the arguments that follow `check` (args[0] is the first one after it), the rules of
+// parse_build_args (cad/cli/build_cmd.hpp). For each argument a, in order, with files_only false at the
+// start:
+//   - when !files_only:
+//       "--": files_only = true, next argument;
+//       "--all": all = true, next argument (more than once is the same as once);
+//       "--rules": if a is the last argument: error "option '--rules' needs a file name"; if --rules was
+//             already given: error "option '--rules' given twice"; else rules = the next argument,
+//             whatever it is (even "-x" or "--"), and that argument is skipped;
+//       any other a starting with '-' (including "-" alone): error "unknown option '" + a + "'";
+//   - otherwise (a file, or anything once files_only): if a file was already given: error "more than one
+//     input file"; else file = a.
+// After the loop, no file given: error "no input file".
+// Returns the options, or std::nullopt on the first refusal with error set to its text (no newline); the
+// first error in argument order wins and error is left unchanged on success. Reads args only.
+inline std::optional<CheckOptions> parse_check_args(std::span<const std::string_view> args,
+                                                    std::string& error) {
+  CheckOptions opt;
+  bool files_only = false;
+  bool rules_given = false;
+  bool file_given = false;
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string_view a = args[i];
+    if (!files_only) {
+      if (a == "--") {
+        files_only = true;
+        continue;
+      }
+      if (a == "--all") {
+        opt.all = true;
+        continue;
+      }
+      if (a == "--rules") {
+        if (i + 1 >= args.size()) {
+          error = "option '--rules' needs a file name";
+          return std::nullopt;
+        }
+        if (rules_given) {
+          error = "option '--rules' given twice";
+          return std::nullopt;
+        }
+        rules_given = true;
+        opt.rules = std::string(args[i + 1]);
+        ++i;
+        continue;
+      }
+      if (!a.empty() && a[0] == '-') {
+        error = "unknown option '" + std::string(a) + "'";
+        return std::nullopt;
+      }
+    }
+    if (file_given) {
+      error = "more than one input file";
+      return std::nullopt;
+    }
+    file_given = true;
+    opt.file = std::string(a);
+  }
+  if (!file_given) {
+    error = "no input file";
+    return std::nullopt;
+  }
+  return opt;
+}
+
+// What `cad check` prints and its exit status: status 0 (every check passed) or 1 (some failed) with the
+// report in out and err empty, or 2 (the part could not be checked) with the one line in err and out
+// empty.
+struct CheckRun {
+  int status = 0;
+  std::string out;
+  std::string err;
+};
+
+namespace detail {
+
+// The spelling of e's enumerator exactly as declared in cad/check/rules.hpp ("none" for none, "bad_tool",
+// "tool_value", "bad_rule", "unknown_rule", "eval", "not_length", "not_number", "not_positive");
+// "unknown" for a value past the last. The array is correct only while the enumerators stay 0, 1, ..., 8
+// in that order, so a new enumerator goes into this array in the same place. O(1), reads constexpr data
+// only.
+inline std::string_view rule_error_name(cad::check::RuleError e) noexcept {
+  constexpr std::string_view k[] = {"none",      "bad_tool",   "tool_value", "bad_rule",
+                                    "unknown_rule", "eval",     "not_length", "not_number",
+                                    "not_positive"};
+  const std::size_t i = static_cast<std::size_t>(e);
+  return i < std::size(k) ? k[i] : "unknown";
+}
+
+// tokenize(text) and parse_file into tree, the two steps `cad fmt` runs on a file.
+// In: text, the file's text; name, how a failure refers to it (the path as the user typed it), copied into
+// the message verbatim; tree, default-constructed on entry, as parse_file requires.
+// Out: true on success, and tree holds the tree. false on the first parse error, tree unspecified, and
+// err = name + ":" + line + ":" + column + ": error: " + message + "\n" from the one Diagnostic
+// parse_file appends — the same line `cad build` prints for a parse error.
+inline bool parse_text(std::string_view text, std::string_view name, cad::lang::SyntaxTree& tree,
+                       std::string& err) {
+  const std::vector<cad::lang::Token> tokens = cad::lang::tokenize(text);
+  std::vector<cad::lang::Diagnostic> diags;
+  if (cad::lang::parse_file(tokens, tree, diags)) {
+    return true;
+  }
+  const cad::lang::Diagnostic& d = diags.front();
+  err = std::string(name) + ":" + std::to_string(d.line) + ":" + std::to_string(d.column) +
+        ": error: " + d.message + "\n";
+  return false;
+}
+
+}  // namespace detail
+
+// Runs `cad check` on one part file's text: the steps the file header gives, from the text to the status
+// and the two texts.
+// In: source, the part file's text; opt, the options of parse_check_args — opt.file and opt.rules name the
+//   two files in the messages and are otherwise not read, since this opens no file; rules_source, the rule
+//   file's text, or nullptr when --rules gave none.
+// Out, in order, the first failure of each step ending the call with status 2, its line in err and out
+//   empty:
+//   1. detail::parse_text of source as opt.file, then of *rules_source as opt.rules when given;
+//   2. the root statement's keyword is not "part": opt.file:line:column: error: not a part: cad check
+//      checks `part` files (the root's own line and column);
+//   3. build_part(tree, tree.root, kBuildTolerance) fails: build_error_line (T-144), the place and message
+//      of the step that failed;
+//   4. run_checks(tree, b.state, the project tree or nullptr) reports !rules_ok: the tree and file name of
+//      the file at fault — project and opt.rules when ChecksRun::project, else tree and opt.file — the
+//      place the blamed expression when there is one else the blamed statement, and the message
+//      "rule: " + rule_error_name(error), plus ": " + error_name(arg) for tool_value;
+//   5. success: out = report_text(c.results, !opt.all) — the failures only unless --all — and status 0 when
+//      every check passed, 1 when some failed, with err empty.
+// Cost: the file header's. Reads source, opt and rules_source only, so concurrent calls are safe.
+inline CheckRun run_check(std::string_view source, const CheckOptions& opt,
+                          const std::string* rules_source) {
+  CheckRun run;
+
+  // 1. parse the part file, then the rule file.
+  cad::lang::SyntaxTree tree;
+  if (!detail::parse_text(source, opt.file, tree, run.err)) {
+    run.status = 2;
+    return run;
+  }
+  cad::lang::SyntaxTree project;
+  if (rules_source != nullptr &&
+      !detail::parse_text(*rules_source, opt.rules, project, run.err)) {
+    run.status = 2;
+    return run;
+  }
+
+  // 2. the part file must describe a part.
+  const cad::lang::Statement& root = tree.statements[static_cast<std::size_t>(tree.root)];
+  if (root.keyword != "part") {
+    run.status = 2;
+    run.err = opt.file + ":" + std::to_string(root.line) + ":" + std::to_string(root.column) +
+              ": error: not a part: cad check checks `part` files\n";
+    return run;
+  }
+
+  // 3. build.
+  const cad::model::BuildResult b = cad::model::build_part(tree, tree.root, kBuildTolerance);
+  if (b.error != cad::model::BuildError::none) {
+    run.status = 2;
+    run.err = build_error_line(tree, b, opt.file);
+    return run;
+  }
+
+  // 4. the checks; a rejected rule set names the file and place apply_rules blamed.
+  const cad::check::ChecksRun c =
+      cad::check::run_checks(tree, b.state, rules_source != nullptr ? &project : nullptr);
+  if (!c.rules_ok) {
+    run.status = 2;
+    const cad::lang::SyntaxTree& t = c.project ? project : tree;
+    const std::string& name = c.project ? opt.rules : opt.file;
+    std::uint32_t line = 1;
+    std::uint32_t column = 1;
+    if (c.rules_error.expr != 0) {
+      const cad::lang::Expr& e = t.exprs[static_cast<std::size_t>(c.rules_error.expr)];
+      line = e.line;
+      column = e.column;
+    } else {
+      const cad::lang::Statement& st = t.statements[static_cast<std::size_t>(c.rules_error.stmt)];
+      line = st.line;
+      column = st.column;
+    }
+    std::string message = "rule: " + std::string(detail::rule_error_name(c.rules_error.error));
+    if (c.rules_error.error == cad::check::RuleError::tool_value) {
+      message += ": ";
+      message += cad::model::error_name(c.rules_error.arg);
+    }
+    run.err = name + ":" + std::to_string(line) + ":" + std::to_string(column) + ": error: " +
+              message + "\n";
+    return run;
+  }
+
+  // 5. the report.
+  run.out = cad::check::report_text(c.results, !opt.all);
+  run.status = c.ok ? 0 : 1;
+  return run;
+}
+
+}  // namespace cad::cli
