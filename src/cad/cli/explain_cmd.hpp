@@ -14,6 +14,8 @@
 // in the file that made it, the second says what geometry carries it, and the third lists the rules that
 // looked at it, which is what references it today.
 //
+// Usage: `cad explain [--] FILE NAME`. A name like `cable_slot.corner[+X+Y]` needs quoting in most shells.
+//
 // What it absorbed — the faces a boolean merged into this one — needs the history records the kernel does
 // not keep yet, so a later task adds that line.
 //
@@ -33,12 +35,13 @@
 // Cost: one build_part over the file (dominant) plus one run_checks. Thread safety: every function reads its
 // arguments and allocates only what it returns, so concurrent calls on shared read-only inputs are safe.
 //
-// Only <cstddef>, <span>, <string>, <string_view>, <vector>, cad/check/report.hpp,
+// Only <cstddef>, <optional>, <span>, <string>, <string_view>, <vector>, cad/check/report.hpp,
 // cad/check/run_checks.hpp, cad/cli/build_errors.hpp, cad/cli/build_run.hpp, cad/cli/check_cmd.hpp,
 // cad/cli/names_cmd.hpp, cad/model/build.hpp and cad/topo/body.hpp.
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -54,6 +57,40 @@
 #include "cad/topo/body.hpp"
 
 namespace cad::cli {
+
+// The operands of `cad explain`: the part file and the face name.
+struct ExplainOptions {
+  std::string file;
+  std::string name;
+};
+
+// The arguments after `explain`, which is `cad explain [--] FILE NAME`.
+// In: args, the arguments after the command word, in order; error, left unchanged on success.
+// Out: {operand 0, operand 1}, or std::nullopt with error set (no newline) when an argument is an
+// unknown option or the number of operands is not 2. A "--" makes every later argument an operand and is
+// not one itself; any other argument starting with '-' (including "-" alone) before that is the error
+// "unknown option '<arg>'"; any other argument is an operand. Reads args only. O(args).
+inline std::optional<ExplainOptions> parse_explain_args(std::span<const std::string_view> args,
+                                                        std::string& error) {
+  bool files_only = false;
+  std::vector<std::string_view> operands;
+  for (const std::string_view arg : args) {
+    if (!files_only && arg == "--") {
+      files_only = true;
+      continue;
+    }
+    if (!files_only && !arg.empty() && arg.front() == '-') {
+      error = "unknown option '" + std::string(arg) + "'";
+      return std::nullopt;
+    }
+    operands.push_back(arg);
+  }
+  if (operands.size() != 2) {
+    error = "expected a file and a name";
+    return std::nullopt;
+  }
+  return ExplainOptions{std::string(operands[0]), std::string(operands[1])};
+}
 
 // What face lies on, as one line of text: "plane" for a plane face, "cylinder, radius " +
 // number_text(the cylinder's radius) for a cylinder face, "other" for every other kind (none, cone,
