@@ -20,8 +20,10 @@ is done.
 - **M6 exit reached in the CLI** (T-174): `cad export examples/bracket.part` writes bracket.step, the
   bracket as an AP242 solid (planes, cylinders, lines, circles) with its 23 generative face names in
   the faces' name attribute; -o picks STL, 3MF or OBJ by extension. The STEP writer is T-164 to T-169,
-  the command T-170, T-171, T-174. Still to confirm by hand: the file opened in another CAD tool (no
-  STEP reader on the build machine).
+  the command T-170, T-171, T-174. Checked 2026-11-15 with Open CASCADE (gmsh 4.15.2's STEP import):
+  one solid, 23 faces (15 planes, 8 cylinders), volume 109667.6284 mm^3, equal to the exact volume of
+  SPEC §0's bracket, and it meshes. Not yet checked: that a CAD GUI shows the face names (OCC imports
+  sub-shape names only with read.stepcaf.subshapes.name on; gmsh leaves it off).
 - Diff levels (SPEC §7.1): source (T-148 to T-152, T-162), identity `cad diff --faces` (T-172, T-173,
   T-175), checks `cad diff --checks` (T-176, T-177), geometry `cad diff --geometry` with volume and
   mass from a table of nominal densities (T-181, T-182).
