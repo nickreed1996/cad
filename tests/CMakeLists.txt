@@ -525,6 +525,8 @@ cad_add_test(diff_stmt_key SOURCES unit/diff/stmt_key_test.cpp
 cad_add_test(diff_tree_diff SOURCES unit/diff/tree_diff_test.cpp
              REQUIRES src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp
                       agent-notes/T-150.md)
+cad_add_test(diff_identity_diff SOURCES unit/diff/identity_diff_test.cpp
+             REQUIRES src/cad/diff/identity_diff.hpp agent-notes/T-172.md)
 cad_add_test(diff_diff_text SOURCES unit/diff/diff_text_test.cpp
              REQUIRES src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp
                       src/cad/diff/stmt_text.hpp agent-notes/T-151.md)
@@ -576,6 +578,12 @@ cad_add_test(check_report SOURCES unit/check/report_test.cpp
              REQUIRES src/cad/check/report.hpp src/cad/check/result.hpp agent-notes/T-160.md)
 cad_add_test(cli_export_cmd SOURCES unit/cli/export_cmd_test.cpp
              REQUIRES src/cad/cli/export_cmd.hpp agent-notes/T-170.md)
+cad_add_test(cli_export_run SOURCES unit/cli/export_run_test.cpp
+             REQUIRES src/cad/cli/export_run.hpp src/cad/cli/export_cmd.hpp src/cad/io/step_part.hpp
+                      src/cad/io/step_brep.hpp src/cad/io/step_brep_edges.hpp src/cad/io/step_geometry.hpp
+                      src/cad/io/step_file.hpp src/cad/io/step_text.hpp src/cad/cli/check_cmd.hpp
+                      src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp src/cad/cli/build_errors.hpp
+                      agent-notes/T-171.md)
 cad_add_test(cli_check_cmd SOURCES unit/cli/check_cmd_test.cpp
              REQUIRES src/cad/cli/check_cmd.hpp src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp
                       src/cad/cli/build_errors.hpp src/cad/check/report.hpp src/cad/check/run_checks.hpp
