@@ -1,13 +1,21 @@
-// cad.cpp — the `cad` command-line program (SPEC §10). It has two commands:
+// cad.cpp — the `cad` command-line program (SPEC §10). It has three commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
-// build returned and writes the STL file; `cad --version` prints the version.
+// build returned and writes the STL file; `cad diff [--] OLD NEW` prints the semantic diff of two
+// part files, and `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
+// the same diff the way git's external diff driver reads it; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
 // unformatted input; 2 bad usage. For build: 0 the part built; 1 the file could not be read, does not
-// parse, does not build, cannot be meshed or the STL file cannot be written; 2 bad usage. Everything
-// about usage and errors goes to stderr.
+// parse, does not build, cannot be meshed or the STL file cannot be written; 2 bad usage. For the
+// plain diff form: 0 the two files mean the same, 1 there are changes, 2 bad usage, a file that cannot
+// be read or does not parse. The git form always exits 0 and reports its problems on standard output.
+// Apart from that git form, everything about usage and errors goes to stderr.
+//
+// A repository turns the diff command on as git's diff driver with these two settings:
+//   git config diff.cad.command "cad diff --git"
+//   *.part diff=cad            (in .gitattributes)
 //
 // A file is replaced by writing the new text to `F.fmt-tmp`, closing it and std::rename-ing it onto
 // F, so a write that fails or is interrupted never leaves F half-written. The temporary file is
@@ -15,8 +23,9 @@
 // file and rename.
 //
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
-// build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp and
-// cad/cli/build_run.hpp; this file only reads files, calls them, writes files and prints.
+// build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
+// cad/cli/build_run.hpp and cad/cli/diff_cmd.hpp; this file only reads files, calls them, writes files
+// and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -28,13 +37,17 @@
 
 #include "cad/cli/build_cmd.hpp"
 #include "cad/cli/build_run.hpp"
+#include "cad/cli/diff_cmd.hpp"
 #include "cad/cli/fmt.hpp"
 #include "cad/core/version.hpp"
 
 namespace {
 
 constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
-                                "       cad build [--names] [-o OUT.stl] [--] FILE\n";
+                                "       cad build [--names] [-o OUT.stl] [--] FILE\n"
+                                "       cad diff [--] OLD NEW\n"
+                                "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE "
+                                "NEW-HEX NEW-MODE\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -197,6 +210,49 @@ int run_build_command(std::span<const std::string_view> args) {
   return 0;
 }
 
+// Handles `cad diff` with the arguments after the command word; returns the exit status. What the diff
+// decided (status, stdout text, stderr text) comes from cad::cli::run_diff; this reads the two files
+// and prints that text. A file that cannot be read ends the call: the plain form reports it on stderr
+// with status 2, the git form on stdout with status 0. The git form never exits non-zero because a
+// non-zero exit makes git stop the whole `git diff`, which would hide every other file's diff.
+int run_diff_command(std::span<const std::string_view> args) {
+  std::string error;
+  const std::optional<cad::cli::DiffOptions> options = cad::cli::parse_diff_args(args, error);
+  if (!options) {
+    write_all(stderr, "cad diff: " + error + "\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
+  const std::string* const files[2] = {&options->old_file, &options->new_file};
+  cad::cli::DiffInput inputs[2];
+  for (std::size_t side = 0; side < 2; ++side) {
+    const std::string& file = *files[side];
+    cad::cli::DiffInput& input = inputs[side];
+    input.name = options->git ? options->path : file;
+    if (options->git && file == "/dev/null") {
+      input.present = false;
+      continue;
+    }
+    const std::optional<std::string> contents = read_file(file);
+    if (!contents) {
+      if (options->git) {
+        write_all(stdout, "cad diff " + options->path +
+                              "\ncannot compare: cannot read '" + file + "'\n");
+        return 0;
+      }
+      write_all(stderr, "cad diff: cannot read '" + file + "'\n");
+      return 2;
+    }
+    input.text = *contents;
+  }
+
+  const cad::cli::DiffRun run = cad::cli::run_diff(*options, inputs[0], inputs[1]);
+  write_all(stdout, run.out);
+  write_all(stderr, run.err);
+  return run.status;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -220,6 +276,13 @@ int main(int argc, char** argv) {
       args.emplace_back(argv[i]);
     }
     status = run_build_command(std::span<const std::string_view>(args));
+  } else if (command == "diff") {
+    std::vector<std::string_view> args;
+    args.reserve(static_cast<std::size_t>(argc) - 2);
+    for (int i = 2; i < argc; ++i) {
+      args.emplace_back(argv[i]);
+    }
+    status = run_diff_command(std::span<const std::string_view>(args));
   } else {
     write_all(stderr, "cad: unknown command '" + std::string(command) + "'\n");
     write_all(stderr, kUsage);
