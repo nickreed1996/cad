@@ -337,6 +337,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
     set(cad_usage_check ON)
   endif()
+  # T-178 names --faces and --checks in the diff usage line (after T-174, T-177) once its notes exist.
+  set(cad_usage_levels OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-178.md")
+    set(cad_usage_levels ON)
+  endif()
   # T-174 adds `cad export` (after T-171): one more usage line once its notes exist.
   set(cad_usage_export OFF)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-174.md")
@@ -350,6 +355,7 @@ if(TARGET cad)
                    "-DUSAGE_DIFF=${cad_usage_diff}"
                    "-DUSAGE_CHECK=${cad_usage_check}"
                    "-DUSAGE_EXPORT=${cad_usage_export}"
+                   "-DUSAGE_LEVELS=${cad_usage_levels}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
   if(cad_usage_build)
@@ -361,6 +367,7 @@ if(TARGET cad)
                      "-DUSAGE_DIFF=${cad_usage_diff}"
                      "-DUSAGE_CHECK=${cad_usage_check}"
                      "-DUSAGE_EXPORT=${cad_usage_export}"
+                     "-DUSAGE_LEVELS=${cad_usage_levels}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
     add_test(NAME cli_cad_build
@@ -377,6 +384,7 @@ if(TARGET cad)
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_CHECK=${cad_usage_check}"
                      "-DUSAGE_EXPORT=${cad_usage_export}"
+                     "-DUSAGE_LEVELS=${cad_usage_levels}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
     add_test(NAME cli_cad_diff
@@ -392,6 +400,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_EXPORT=${cad_usage_export}"
+                     "-DUSAGE_LEVELS=${cad_usage_levels}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
   else()
     add_test(NAME cli_cad_check
@@ -406,6 +415,7 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_export_work"
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DVERSION=${PROJECT_VERSION}"
+                     "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
   else()

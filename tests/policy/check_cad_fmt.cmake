@@ -7,7 +7,7 @@
 # left behind.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON] [-DUSAGE_DIFF=ON] [-DUSAGE_CHECK=ON] [-DUSAGE_EXPORT=ON]
-#              -P check_cad_fmt.cmake
+#              [-DUSAGE_LEVELS=ON] -P check_cad_fmt.cmake
 
 if(NOT EXE OR NOT WORK)
   message(FATAL_ERROR "EXE and WORK must be set")
@@ -41,6 +41,12 @@ if(USAGE_EXPORT)
 endif()
 set(unformatted "part  { a\n     b 1 }")
 set(formatted "part {\n  a\n  b 1\n}\n")
+
+# With `cad diff --faces` / `--checks` (T-178) the diff usage line names them; tests/CMakeLists.txt
+# passes USAGE_LEVELS once that task's notes exist.
+if(USAGE_LEVELS)
+  string(REPLACE "cad diff [--] OLD NEW" "cad diff [--faces | --checks] [--] OLD NEW" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> [INPUT <file>] ARGS <args...>)
 function(run name want_rc want_out want_err)

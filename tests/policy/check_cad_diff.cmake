@@ -12,7 +12,7 @@
 #   temporary file git passes).
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_CHECK=ON] [-DUSAGE_EXPORT=ON] -P check_cad_diff.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_CHECK=ON] [-DUSAGE_EXPORT=ON] [-DUSAGE_LEVELS=ON] -P check_cad_diff.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -38,6 +38,12 @@ if(USAGE_EXPORT)
   string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
 endif()
 string(ASCII 226 134 146 arrow)
+
+# With `cad diff --faces` / `--checks` (T-178) the diff usage line names them; tests/CMakeLists.txt
+# passes USAGE_LEVELS once that task's notes exist.
+if(USAGE_LEVELS)
+  string(REPLACE "cad diff [--] OLD NEW" "cad diff [--faces | --checks] [--] OLD NEW" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
@@ -115,6 +121,24 @@ run(git_does_not_parse 0 "cad diff parts/p.part\ncannot compare: parts/p.part:2:
     ARGS diff --git parts/p.part old.part 1111111 100644 bad.part 2222222 100644)
 run(git_cannot_read 0 "cad diff parts/p.part\ncannot compare: cannot read 'nope.part'\n" ""
     ARGS diff --git parts/p.part nope.part 1111111 100644 old.part 2222222 100644)
+
+# --- the identity and checks levels (T-175, T-177; the program's usage since T-178) ------------------
+if(USAGE_LEVELS)
+  string(REPLACE "    depth 8\n" "    depth 10\n" deeper "${bracket}")
+  file(WRITE "${WORK}/deeper.part" "${deeper}")
+  run(faces 1 "> cable_slot.floor moved -2 Z\n" "" ARGS diff --faces old.part deeper.part)
+  run(faces_same 0 "" "" ARGS diff --faces old.part old.part)
+  set(checks_out "")
+  foreach(corner "+X-Y" "+X+Y" "-X+Y" "-X-Y")
+    string(APPEND checks_out "~ cable_slot.corner[${corner}]: corner_depth_ratio 2.667 ${arrow} 3.333 ok\n")
+  endforeach()
+  string(APPEND checks_out "~ cable_slot.floor: floor_thickness 11 ${arrow} 9 ok\n")
+  run(checks 1 "${checks_out}" "" ARGS diff --checks old.part deeper.part)
+  run(checks_same 0 "" "" ARGS diff old.part --checks old.part)
+  run(both_levels 2 "" "cad diff: --faces and --checks cannot be combined\n${usage}"
+      ARGS diff --faces --checks old.part deeper.part)
+  run(faces_not_part 2 "" "bad.part:2:1: error: expected '}'\n" ARGS diff --faces bad.part old.part)
+endif()
 
 if(failures)
   list(JOIN failures "\n" text)

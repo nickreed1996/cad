@@ -7,7 +7,7 @@
 # be written (status 1, the summary still printed), and that no temporary file is left behind.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] -P check_cad_build.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_LEVELS=ON] -P check_cad_build.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -41,6 +41,12 @@ string(APPEND names "cable_slot.floor\ncable_slot.wall[-Y]\ncable_slot.corner[+X
 string(APPEND names "cable_slot.corner[+X+Y]\ncable_slot.wall[+Y]\ncable_slot.corner[-X+Y]\ncable_slot.wall[-X]\n")
 string(APPEND names "cable_slot.corner[-X-Y]\nmount[1].bore\nmount[1].floor\nmount[2].bore\nmount[2].floor\n")
 string(APPEND names "mount[3].bore\nmount[3].floor\nmount[4].bore\nmount[4].floor\n")
+
+# With `cad diff --faces` / `--checks` (T-178) the diff usage line names them; tests/CMakeLists.txt
+# passes USAGE_LEVELS once that task's notes exist.
+if(USAGE_LEVELS)
+  string(REPLACE "cad diff [--] OLD NEW" "cad diff [--faces | --checks] [--] OLD NEW" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
