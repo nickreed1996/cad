@@ -597,6 +597,8 @@ cad_add_test(model_build SOURCES unit/model/build_test.cpp
                       agent-notes/T-141.md)
 cad_add_test(model_materials SOURCES unit/model/materials_test.cpp
              REQUIRES src/cad/model/materials.hpp agent-notes/T-181.md)
+cad_add_test(model_build_report SOURCES unit/model/build_report_test.cpp
+             REQUIRES src/cad/model/build_report.hpp src/cad/mesh/part_mesh.hpp agent-notes/T-189.md)
 cad_add_test(model_error_names SOURCES unit/model/error_names_test.cpp
              REQUIRES src/cad/model/error_names.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
                       src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
