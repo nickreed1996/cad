@@ -16,6 +16,15 @@ is done.
   not started.
 - M5 begun: prisms, through holes, plates (T-101, T-103), meshing, STL/3MF/OBJ export, STL/OBJ import.
 
+## Where things stand (2026-11-15, later)
+- **M6 exit reached in the CLI** (T-174): `cad export examples/bracket.part` writes bracket.step, the
+  bracket as an AP242 solid (planes, cylinders, lines, circles) with its 23 generative face names in
+  the faces' name attribute; -o picks STL, 3MF or OBJ by extension. The STEP writer is T-164 to T-169,
+  the command T-170, T-171, T-174. Still to confirm by hand: the file opened in another CAD tool (no
+  STEP reader on the build machine).
+- Diff levels (SPEC §7.1): source (T-148 to T-152, T-162), identity `cad diff --faces` (T-172, T-173,
+  T-175), checks `cad diff --checks` (T-176, T-177 in progress). Geometry (volume, mass) not started.
+
 ## Where things stand (2026-11-15)
 - M6 `diff` and `check` commands done: `cad diff` (T-162, both forms) and `cad check` (T-159 to T-161,
   T-163); `cad check examples/bracket.part` runs 27 checks, 0 failed.
