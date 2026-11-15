@@ -11,7 +11,7 @@
 # - usage errors (status 2, the message and the usage).
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] -P check_cad_check.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_EXPORT=ON] -P check_cad_check.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -27,6 +27,11 @@ set(usage "usage: cad fmt [--check] [--] [FILE...]\n       cad build [--names] [
 string(APPEND usage "       cad diff [--] OLD NEW\n")
 string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE\n")
 string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
+# With `cad export` (T-174) the usage has one more line; tests/CMakeLists.txt passes USAGE_EXPORT once
+# that task's notes exist.
+if(USAGE_EXPORT)
+  string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)

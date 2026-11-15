@@ -12,7 +12,7 @@
 #   temporary file git passes).
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_CHECK=ON] -P check_cad_diff.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_CHECK=ON] [-DUSAGE_EXPORT=ON] -P check_cad_diff.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -31,6 +31,11 @@ string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FI
 # that task's notes exist.
 if(USAGE_CHECK)
   string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
+endif()
+# With `cad export` (T-174) the usage has one more line; tests/CMakeLists.txt passes USAGE_EXPORT once
+# that task's notes exist.
+if(USAGE_EXPORT)
+  string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
 endif()
 string(ASCII 226 134 146 arrow)
 

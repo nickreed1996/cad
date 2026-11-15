@@ -6,7 +6,7 @@
 # line on stderr, the other files still handled), standard input, "--", and that no temporary file is
 # left behind.
 #
-# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON] [-DUSAGE_DIFF=ON] [-DUSAGE_CHECK=ON]
+# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON] [-DUSAGE_DIFF=ON] [-DUSAGE_CHECK=ON] [-DUSAGE_EXPORT=ON]
 #              -P check_cad_fmt.cmake
 
 if(NOT EXE OR NOT WORK)
@@ -33,6 +33,11 @@ endif()
 # that task's notes exist.
 if(USAGE_CHECK)
   string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
+endif()
+# With `cad export` (T-174) the usage has one more line; tests/CMakeLists.txt passes USAGE_EXPORT once
+# that task's notes exist.
+if(USAGE_EXPORT)
+  string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
 endif()
 set(unformatted "part  { a\n     b 1 }")
 set(formatted "part {\n  a\n  b 1\n}\n")

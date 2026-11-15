@@ -30,6 +30,11 @@ endif()
 if(USAGE_CHECK)
   string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
 endif()
+# With `cad export` (T-174) the usage has one more line; tests/CMakeLists.txt passes USAGE_EXPORT once
+# that task's notes exist.
+if(USAGE_EXPORT)
+  string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
+endif()
 set(summary "bracket: 23 faces, volume 109668.881 mm^3\n")
 set(names "stock.bottom\nstock.side[-Y]\nstock.side[+X]\nstock.side[+Y]\nstock.side[-X]\ntop_face.floor\n")
 string(APPEND names "cable_slot.floor\ncable_slot.wall[-Y]\ncable_slot.corner[+X-Y]\ncable_slot.wall[+X]\n")

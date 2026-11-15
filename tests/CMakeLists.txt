@@ -337,6 +337,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
     set(cad_usage_check ON)
   endif()
+  # T-174 adds `cad export` (after T-171): one more usage line once its notes exist.
+  set(cad_usage_export OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-174.md")
+    set(cad_usage_export ON)
+  endif()
   add_test(NAME cli_cad_fmt
            COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_fmt_work"
@@ -344,6 +349,7 @@ if(TARGET cad)
                    "-DUSAGE_BUILD=${cad_usage_build}"
                    "-DUSAGE_DIFF=${cad_usage_diff}"
                    "-DUSAGE_CHECK=${cad_usage_check}"
+                   "-DUSAGE_EXPORT=${cad_usage_export}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
   if(cad_usage_build)
@@ -354,6 +360,7 @@ if(TARGET cad)
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_DIFF=${cad_usage_diff}"
                      "-DUSAGE_CHECK=${cad_usage_check}"
+                     "-DUSAGE_EXPORT=${cad_usage_export}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
     add_test(NAME cli_cad_build
@@ -369,6 +376,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_CHECK=${cad_usage_check}"
+                     "-DUSAGE_EXPORT=${cad_usage_export}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
     add_test(NAME cli_cad_diff
@@ -383,12 +391,28 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_check_work"
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_EXPORT=${cad_usage_export}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
   else()
     add_test(NAME cli_cad_check
              COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_check needs agent-notes/T-163.md"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(cli_cad_check PROPERTIES LABELS pending)
+  endif()
+  # `cad export` end to end (T-174): STEP by default, STL, 3MF and OBJ by extension.
+  if(cad_usage_export)
+    add_test(NAME cli_cad_export
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_export_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DVERSION=${PROJECT_VERSION}"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
+  else()
+    add_test(NAME cli_cad_export
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_export needs agent-notes/T-174.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_export PROPERTIES LABELS pending)
   endif()
 else()
   add_test(NAME cli_cad_fmt
