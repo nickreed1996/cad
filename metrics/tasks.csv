@@ -168,3 +168,4 @@ T-163,2026-11-15,S,1,pass,none,2891,cad check command passed first round
 T-167,2026-11-15,S,1,pass,none,3320,STEP vertices curves and edges passed first round
 T-170,2026-11-15,S,1,pass,none,3151,cad export arguments passed first round
 T-172,2026-11-15,S,1,pass,none,4179,identity diff passed first round
+T-168,2026-11-15,S,2,pass,timeout,7768,STEP faces shell and solid; round 1 timed out with correct code; round 2 wrote the notes
