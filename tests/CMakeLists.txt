@@ -53,6 +53,32 @@ add_test(NAME policy_sources
          COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_sources.cmake")
 
+# --- C API (T-190) ----------------------------------------------------------------------------
+# A C11 program, so the public header is proven to compile as C; its own main, no test harness.
+set(cad_api_required include/cad/cad.h src/cad/api/cad.cpp src/cad/model/build_report.hpp
+    src/cad/mesh/part_mesh.hpp agent-notes/T-190.md)
+set(cad_api_missing "")
+foreach(req IN LISTS cad_api_required)
+  if(NOT EXISTS "${PROJECT_SOURCE_DIR}/${req}")
+    list(APPEND cad_api_missing "${req}")
+  endif()
+endforeach()
+if(cad_api_missing)
+  list(JOIN cad_api_missing ", " cad_api_missing_text)
+  add_test(NAME api_c
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING (not a test failure): api_c needs ${cad_api_missing_text}. If those files are in your task's Scope, create them, then re-run cmake --preset (this choice is made at configure time). Otherwise ignore it."
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(api_c PROPERTIES LABELS pending)
+else()
+  add_executable(test_api_c unit/api/cad_c_test.c)
+  set_target_properties(test_api_c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
+                                              LINKER_LANGUAGE CXX)
+  target_link_libraries(test_api_c PRIVATE cad_kernel)
+  cad_strict_target(test_api_c)
+  add_test(NAME api_c COMMAND ${CAD_TEST_LAUNCHER} $<TARGET_FILE:test_api_c>)
+endif()
+set_tests_properties(api_c PROPERTIES TIMEOUT 120)
+
 # --- Benchmarks (T-027) ------------------------------------------------------------------------
 # The program is built by the root CMakeLists.txt when bench/cad_bench.cpp exists.
 if(TARGET cad_bench)

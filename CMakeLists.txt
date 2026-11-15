@@ -73,6 +73,8 @@ find_package(Threads REQUIRED)
 
 add_library(cad_kernel STATIC ${CAD_KERNEL_SOURCES})
 target_include_directories(cad_kernel PUBLIC "${PROJECT_SOURCE_DIR}/src")
+# The public C API header (include/cad/cad.h, D-002; docs/algorithms/c_api.md).
+target_include_directories(cad_kernel PUBLIC "${PROJECT_SOURCE_DIR}/include")
 target_link_libraries(cad_kernel PUBLIC Threads::Threads)
 target_compile_definitions(cad_kernel PRIVATE CAD_VERSION_STRING="${PROJECT_VERSION}")
 cad_strict_target(cad_kernel)
