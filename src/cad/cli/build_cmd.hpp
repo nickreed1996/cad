@@ -31,6 +31,9 @@
 // matches the exported file; the exact volume needs the analytic one, later. part_mesh is the mesh the
 // volume is measured on and the mesh written to the -o file.
 //
+// PartMesh, detail::mesh_error_name and part_mesh moved to cad/mesh/part_mesh.hpp (T-189) so the C API can
+// share them; this header keeps the cad::cli names as using-declarations.
+//
 // Cost: parse_build_args O(arguments); names_text O(sum of the name lengths); summary_line O(1);
 // part_mesh is mesh_body's cost.
 //
@@ -38,8 +41,7 @@
 // so concurrent calls — on one const Body for part_mesh — are safe.
 //
 // Only <cstddef>, <cstdio>, <iterator>, <optional>, <span>, <string>, <string_view>, <utility>,
-// <vector>, cad/mesh/body_mesh.hpp, cad/mesh/curved_mesh.hpp, cad/mesh/edge_samples.hpp and
-// cad/topo/body.hpp.
+// <vector>, cad/mesh/part_mesh.hpp and cad/topo/body.hpp.
 #pragma once
 
 #include <cstddef>
@@ -52,9 +54,7 @@
 #include <utility>
 #include <vector>
 
-#include "cad/mesh/body_mesh.hpp"
-#include "cad/mesh/curved_mesh.hpp"
-#include "cad/mesh/edge_samples.hpp"
+#include "cad/mesh/part_mesh.hpp"
 #include "cad/topo/body.hpp"
 
 namespace cad::cli {
@@ -161,43 +161,15 @@ inline std::string summary_line(std::string_view part, std::size_t faces, double
   return out;
 }
 
-// The mesh of a built part: on success ok is true, mesh is the mesh and error is empty; on failure ok is
-// false, mesh is empty (TriMesh{}) and error is the line naming the face that could not be meshed.
-struct PartMesh {
-  bool ok = false;
-  cad::mesh::TriMesh mesh;
-  std::string error;
-};
+// The mesh of a built part, and the spelling of a meshing failure's reason: both in
+// cad/mesh/part_mesh.hpp.
+using cad::mesh::PartMesh;
+using cad::mesh::part_mesh;
 
 namespace detail {
 
-// The spelling of e's enumerator exactly as declared in cad/mesh/curved_mesh.hpp ("none" for none,
-// "unsupported_face", "bridge_failed", "ear_clip_failed"); "unknown" for a value past the last. The
-// array is correct only while the enumerators stay 0, 1, 2, 3 in that order, so a new enumerator goes
-// into this array in the same place. O(1), reads constexpr data only.
-inline std::string_view mesh_error_name(cad::mesh::CurvedMeshError e) noexcept {
-  constexpr std::string_view k[] = {"none", "unsupported_face", "bridge_failed", "ear_clip_failed"};
-  const std::size_t i = static_cast<std::size_t>(e);
-  return i < std::size(k) ? k[i] : "unknown";
-}
+using cad::mesh::detail::mesh_error_name;
 
 }  // namespace detail
-
-// The part's mesh: m = cad::mesh::mesh_body(body, cad::mesh::kSegmentsPerTurn), the mesh the volume is
-// measured on and the mesh written to the -o file.
-// In: body, built and valid for mesh_body's precondition (cad/mesh/curved_mesh.hpp). Reads it only.
-// Out: on success ok and mesh = std::move(m.mesh), error empty. On failure ok false, an empty mesh and
-// error = "cannot mesh face " + std::to_string(m.face.index) + ": " + detail::mesh_error_name(m.error)
-// (no newline) — the failing face's index in the body's face array and the reason. Cost: mesh_body's.
-inline PartMesh part_mesh(const cad::topo::Body& body) {
-  cad::mesh::CurvedMesh m = cad::mesh::mesh_body(body, cad::mesh::kSegmentsPerTurn);
-  if (m.error != cad::mesh::CurvedMeshError::none) {
-    return PartMesh{false,
-                    cad::mesh::TriMesh{},
-                    "cannot mesh face " + std::to_string(m.face.index) + ": " +
-                        std::string(detail::mesh_error_name(m.error))};
-  }
-  return PartMesh{true, std::move(m.mesh), std::string{}};
-}
 
 }  // namespace cad::cli
