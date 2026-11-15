@@ -163,3 +163,4 @@ T-160,2026-11-14,S,1,pass,none,2752,check report text passed first round
 T-164,2026-11-14,S,1,pass,none,4467,STEP value text passed first round; supervisor fixed comment examples
 T-165,2026-11-14,S,1,pass,none,2280,STEP file text passed first round
 T-161,2026-11-14,M,1,pass,none,6885,cad check decisions passed first round
+T-166,2026-11-14,S,1,pass,none,3429,STEP geometry instances passed first round
