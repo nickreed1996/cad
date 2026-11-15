@@ -18,6 +18,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-010](D-010-statement-value.md) | A statement may end in `= expression` (parameters) | Accepted |
 | [D-011](D-011-mesh-below-ops.md) | `mesh` moves to rank 4, below `ops` | Accepted |
 | [D-012](D-012-profile-plane-and-depth.md) | Profile coordinates and depth of setup-based ops | Accepted |
+| [D-013](D-013-rename-record.md) | A rename is recorded in the source as `was "<old name>"` in the op | Accepted |
 
 ## Template
 ```

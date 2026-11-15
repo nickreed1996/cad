@@ -24,7 +24,7 @@ Each statement of a block gets a key:
 Keys repeated in one block get `#2`, `#3`, ... on the second, third, ... occurrence, in block order,
 so every key in a block is unique. Statements with the same key in the two versions are the same
 statement. A changed keyword or a renamed op is a removal and an addition (renames are recorded with
-`renamed from`, SPEC §3.5, a later task).
+`was`, D-013, docs/algorithms/rename.md).
 
 ## Text of a statement
 The head text of a statement is its arguments and value in canonical form: each argument with
