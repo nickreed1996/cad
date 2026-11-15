@@ -172,3 +172,4 @@ T-168,2026-11-15,S,2,pass,timeout,7768,STEP faces shell and solid; round 1 timed
 T-173,2026-11-15,S,1,pass,none,2852,identity text passed first round; supervisor fixed one header line from a task-file slip
 T-169,2026-11-15,S,1,pass,none,4252,AP242 part file passed first round
 T-175,2026-11-15,M,1,pass,none,4376,cad diff --faces passed first round
+T-171,2026-11-15,M,1,pass,none,3436,run_export passed first round
