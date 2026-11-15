@@ -1,5 +1,5 @@
-// The identity diff as text (docs/algorithms/diff.md, "Identity level"): one line per identity
-// change, which cad diff prints after the source diff. The prefixes line up with the source diff:
+// identity_text.hpp — the identity diff as text (docs/algorithms/diff.md, "Identity level"): one line
+// per identity change, which `cad diff --faces` prints. The prefixes line up with the source diff's:
 // "- " removed, "+ " added, "~ " changed, "> " moved. A shift along one axis reads like "-2 Z"
 // (SPEC §7.1's example "cable_slot.floor moved −2.0 Z") because most moves in a 3-axis part are
 // along an axis; any other shift reads as the triple "(x, y, z)". Numbers are three decimals of a

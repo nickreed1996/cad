@@ -106,4 +106,5 @@ Text, one line per change, in the order above:
 4. T-151 `diff/diff_text.hpp`: the text form.
 Then `cad diff` (T-152, T-162) and the identity level:
 5. T-172 `diff/identity_diff.hpp`: FaceChange, identity_diff (the rules above).
-6. The identity text, then `cad diff` printing it after the source diff.
+6. T-173 `diff/identity_text.hpp`: the text; T-175 `cad diff --faces` prints it (each level on its
+   own, SPEC §7.1; the default source diff and the git form are unchanged).
