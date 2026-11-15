@@ -35,6 +35,13 @@
 // rules do not apply gets a line pointing at `cad check NAME`: that command prints the place in the
 // file and the reason, which the one line here has no room for.
 //
+// The identity and checks levels read the old side's names through the renames the new version records
+// (D-013, docs/algorithms/rename.md "The face and check levels"). A `was "old name"` statement inside an
+// `op` says that op took the name over from another op, and a face's name starts with its op's name
+// (SPEC §3.1), so without those records a pure rename would read as every face and every rule result of
+// that op disappearing and reappearing under the new name. Only the new version's records are used: that
+// is the file that says what was renamed. The rules are in cad/diff/renames.hpp.
+//
 // One level per run: --faces, --checks and --geometry together are refused, so one call does one
 // build-and-compare and the output never mixes two levels.
 //
@@ -102,6 +109,7 @@
 #include "cad/diff/diff_text.hpp"
 #include "cad/diff/identity_diff.hpp"
 #include "cad/diff/identity_text.hpp"
+#include "cad/diff/renames.hpp"
 #include "cad/diff/tree_diff.hpp"
 #include "cad/lang/expr_parser.hpp"
 #include "cad/lang/lexer.hpp"
@@ -224,6 +232,29 @@ struct DiffRun {
 
 namespace detail {
 
+// Each name passed through rename_face(name, renames), in order.
+inline std::vector<std::string> renamed_names(std::span<const std::string> names,
+                                              const std::vector<cad::diff::OpRename>& renames) {
+  std::vector<std::string> out;
+  out.reserve(names.size());
+  for (const std::string& name : names) out.push_back(cad::diff::rename_face(name, renames));
+  return out;
+}
+
+// A copy of results with every entity name passed through rename_face(name, renames). Everything
+// else about each result — rule, numbers, ok, note — is copied unchanged.
+inline std::vector<cad::check::CheckResult> renamed_results(
+    std::span<const cad::check::CheckResult> results,
+    const std::vector<cad::diff::OpRename>& renames) {
+  std::vector<cad::check::CheckResult> out;
+  out.reserve(results.size());
+  for (const cad::check::CheckResult& r : results) {
+    out.push_back(r);
+    out.back().entities = renamed_names(r.entities, renames);
+  }
+  return out;
+}
+
 // Parses in.text into tree, which must be default-constructed: tokens = tokenize(in.text), then
 // parse_file(tokens, tree, diagnostics).
 // Success: returns true and leaves error unchanged.
@@ -270,7 +301,8 @@ inline std::string_view material_of(const cad::lang::SyntaxTree& tree) {
 //      With opt.checks: oc = run_checks(old tree, old build's state, nullptr) — the part's own rules
 //      only; when !oc.rules_ok: status 2 and err = old name + ": error: its rules do not apply (cad
 //      check " + old name + " says why)\n". Then nc likewise for the new side, with the new name. Then
-//      changes = check_diff(oc.results, nc.results, kBuildTolerance) and out = check_diff_text
+//      renames = cad::diff::op_renames(new tree) and changes = check_diff(detail::renamed_results
+//      (oc.results, renames), nc.results, kBuildTolerance) and out = check_diff_text
 //      (changes); status 0 when there are no check changes, else 1.
 //      With opt.geometry: om = part_mesh(old build's body), then nm = part_mesh(new build's body); the
 //      first side whose mesh fails gives status 2 and err = that side's name + ": error: " + that
@@ -281,9 +313,9 @@ inline std::string_view material_of(const cad::lang::SyntaxTree& tree) {
 //      m0 = mass_grams(v0, d0) and m1 = mass_grams(v1, d1), d0 and d1 being material_density of each
 //      side's detail::material_of — only when both have a value, else the volume line alone. out is
 //      that text and status 1 when a signed number is not "0", out is empty and status 0 when both are.
-//      With opt.faces: changes = identity_diff(old body, old names, new body, new names,
-//      kBuildTolerance) and out = identity_text(changes, kBuildTolerance); status 0 when there are no
-//      face changes, else 1.
+//      With opt.faces: renames = cad::diff::op_renames(new tree); changes = identity_diff(old body,
+//      detail::renamed_names(old names, renames), new body, new names, kBuildTolerance) and out =
+//      identity_text(changes, kBuildTolerance); status 0 when there are no face changes, else 1.
 //   4. changes = diff_trees(old, new); text = diff_text(changes). Git form: out += text, or
 //      "no change in meaning\n" when there are no changes; status 0. Plain form: out = text; status 0
 //      when there are no changes, else 1.
@@ -405,15 +437,18 @@ inline DiffRun run_diff(const DiffOptions& opt, const DiffInput& old_in, const D
                   " says why)\n";
         return run;
       }
+      const std::vector<cad::diff::OpRename> renames = cad::diff::op_renames(new_tree);
       const std::vector<CheckChange> changes =
-          check_diff(oc.results, nc.results, kBuildTolerance);
+          check_diff(detail::renamed_results(oc.results, renames), nc.results, kBuildTolerance);
       run.out = check_diff_text(changes);
       run.status = changes.empty() ? 0 : 1;
       return run;
     }
+    const std::vector<cad::diff::OpRename> renames = cad::diff::op_renames(new_tree);
     const std::vector<cad::diff::FaceChange> changes =
-        cad::diff::identity_diff(old_build.state.body, old_build.state.names, new_build.state.body,
-                                 new_build.state.names, kBuildTolerance);
+        cad::diff::identity_diff(old_build.state.body,
+                                 detail::renamed_names(old_build.state.names, renames),
+                                 new_build.state.body, new_build.state.names, kBuildTolerance);
     run.out = cad::diff::identity_text(changes, kBuildTolerance);
     run.status = changes.empty() ? 0 : 1;
     return run;
