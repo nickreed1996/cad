@@ -181,3 +181,4 @@ T-178,2026-11-15,S,1,pass,none,2584,diff levels in the usage passed first round
 T-181,2026-11-15,S,1,pass,none,3309,material densities passed first round
 T-180,2026-11-15,M,1,pass,none,3350,cad names command passed first round
 T-183,2026-11-15,M,1,pass,none,3152,cad explain decisions passed first round
+T-182,2026-11-15,M,1,pass,none,5231,cad diff --geometry passed first round
