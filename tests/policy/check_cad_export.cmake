@@ -12,7 +12,7 @@
 # - status 2: usage errors (the message and the usage), an output whose format is unknown.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              -DVERSION=<project version> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_LEVELS=ON] -P check_cad_export.cmake
+#              -DVERSION=<project version> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] -P check_cad_export.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE OR NOT VERSION)
   message(FATAL_ERROR "EXE, WORK, EXAMPLE and VERSION must be set")
@@ -34,6 +34,11 @@ string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FI
 string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
 string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
 
+# With `cad names` (T-180) the usage has one more line; tests/CMakeLists.txt passes USAGE_NAMES once
+# that task's notes exist.
+if(USAGE_NAMES)
+  string(APPEND usage "       cad names [--] FILE\n")
+endif()
 # With `cad diff --faces` / `--checks` (T-178) the diff usage line names them; tests/CMakeLists.txt
 # passes USAGE_LEVELS once that task's notes exist.
 if(USAGE_LEVELS)

@@ -11,7 +11,7 @@
 # - usage errors (status 2, the message and the usage).
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_EXPORT=ON] [-DUSAGE_LEVELS=ON] -P check_cad_check.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_EXPORT=ON] [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] -P check_cad_check.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -33,6 +33,11 @@ if(USAGE_EXPORT)
   string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
 endif()
 
+# With `cad names` (T-180) the usage has one more line; tests/CMakeLists.txt passes USAGE_NAMES once
+# that task's notes exist.
+if(USAGE_NAMES)
+  string(APPEND usage "       cad names [--] FILE\n")
+endif()
 # With `cad diff --faces` / `--checks` (T-178) the diff usage line names them; tests/CMakeLists.txt
 # passes USAGE_LEVELS once that task's notes exist.
 if(USAGE_LEVELS)
