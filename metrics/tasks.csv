@@ -160,3 +160,4 @@ T-147,2026-11-14,S,1,pass,none,3146,cad build command passed first round; M5 exi
 T-159,2026-11-14,S,1,pass,none,3718,run_checks passed first round
 T-162,2026-11-14,S,1,pass,none,2169,cad diff command passed first round; review delayed by a VM OOM
 T-160,2026-11-14,S,1,pass,none,2752,check report text passed first round
+T-164,2026-11-14,S,1,pass,none,4467,STEP value text passed first round; supervisor fixed comment examples
