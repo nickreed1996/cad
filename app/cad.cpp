@@ -1,8 +1,10 @@
 // cad.cpp — the `cad` command-line program (SPEC §10). It has five commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
-// build returned and writes the STL file; `cad diff [--] OLD NEW` prints the semantic diff of two
-// part files, and `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
+// build returned and writes the STL file; `cad diff [--faces | --checks] [--] OLD NEW` prints the
+// semantic diff of two part files: without an option it prints the source diff; with --faces the named
+// faces that appeared, disappeared, moved or changed; with --checks the check results that changed; one
+// level per run. `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
 // the same diff the way git's external diff driver reads it; `cad check [--all] [--rules FILE] [--]
 // FILE` checks one part file against the project rules, printing the failed checks or, with --all,
 // every check; `cad export [-o OUT] [--] FILE` builds one part file and writes it in another CAD
@@ -14,8 +16,9 @@
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
 // unformatted input; 2 bad usage. For build: 0 the part built; 1 the file could not be read, does not
 // parse, does not build, cannot be meshed or the STL file cannot be written; 2 bad usage. For the
-// plain diff form: 0 the two files mean the same, 1 there are changes, 2 bad usage, a file that cannot
-// be read or does not parse. The git form always exits 0 and reports its problems on standard output.
+// plain diff form: 0 no change at that level, 1 changes, 2 bad usage or a file that cannot be read,
+// does not parse, or (with --faces or --checks) is not a part, does not build or has rules that do not
+// apply. The git form always exits 0 and reports its problems on standard output.
 // For check: 0 every check passes; 1 a check fails; 2 bad usage or the part cannot be checked: a file
 // that cannot be read or does not parse, a part that does not build, or a rule error.
 // For export: 0 the file was written; 1 the part cannot be read, parsed, built or written in that
@@ -57,7 +60,7 @@ namespace {
 
 constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad build [--names] [-o OUT.stl] [--] FILE\n"
-                                "       cad diff [--] OLD NEW\n"
+                                "       cad diff [--faces | --checks] [--] OLD NEW\n"
                                 "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE "
                                 "NEW-HEX NEW-MODE\n"
                                 "       cad check [--all] [--rules FILE] [--] FILE\n"
