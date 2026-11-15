@@ -7,7 +7,7 @@
 # be written (status 1, the summary still printed), and that no temporary file is left behind.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] [-DUSAGE_EXPLAIN=ON] -P check_cad_build.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] [-DUSAGE_EXPLAIN=ON] [-DUSAGE_MV=ON] -P check_cad_build.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -58,6 +58,12 @@ endif()
 if(USAGE_EXPLAIN)
   string(REPLACE "[--faces | --checks]" "[--faces | --checks | --geometry]" usage "${usage}")
   string(APPEND usage "       cad explain [--] FILE NAME\n")
+endif()
+
+# With `cad mv` (T-188) the usage has one more line; tests/CMakeLists.txt passes USAGE_MV once that
+# task's notes exist.
+if(USAGE_MV)
+  string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
 endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)

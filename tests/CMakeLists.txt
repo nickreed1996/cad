@@ -337,6 +337,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
     set(cad_usage_check ON)
   endif()
+  # T-188 adds `cad mv` (after T-185, T-186, T-187): one more usage line once its notes exist.
+  set(cad_usage_mv OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-188.md")
+    set(cad_usage_mv ON)
+  endif()
   # T-184 adds `cad explain` and names --geometry in the diff line (after T-182, T-183) once its notes
   # exist.
   set(cad_usage_explain OFF)
@@ -369,6 +374,7 @@ if(TARGET cad)
                    "-DUSAGE_LEVELS=${cad_usage_levels}"
                    "-DUSAGE_NAMES=${cad_usage_names}"
                    "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                   "-DUSAGE_MV=${cad_usage_mv}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
   if(cad_usage_build)
@@ -383,6 +389,7 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
     add_test(NAME cli_cad_build
@@ -402,6 +409,7 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
     add_test(NAME cli_cad_diff
@@ -420,6 +428,7 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
   else()
     add_test(NAME cli_cad_check
@@ -437,6 +446,7 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
   else()
@@ -453,6 +463,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_names.cmake")
   else()
     add_test(NAME cli_cad_names
@@ -467,12 +478,27 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_explain_work"
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_explain.cmake")
   else()
     add_test(NAME cli_cad_explain
              COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_explain needs agent-notes/T-184.md"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(cli_cad_explain PROPERTIES LABELS pending)
+  endif()
+  # `cad mv` end to end (T-188): the rename, its record, and the diffs that see it.
+  if(cad_usage_mv)
+    add_test(NAME cli_cad_mv
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_mv_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_mv.cmake")
+  else()
+    add_test(NAME cli_cad_mv
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_mv needs agent-notes/T-188.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_mv PROPERTIES LABELS pending)
   endif()
 else()
   add_test(NAME cli_cad_fmt
