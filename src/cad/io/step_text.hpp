@@ -165,9 +165,9 @@ inline std::string step_real(double x) {
 //   starts a run, decoded as UTF-8 and written in \X2\..\X0\ escapes (4 uppercase hex digits per code
 //   point) or, for a code point above 0xFFFF, \X4\..\X0\ (8 digits); bytes that are not valid UTF-8
 //   give U+FFFD, one per byte, so no input is refused.
-// Out: "" → "''", "it's" → "'it''s'", "a\\b" → "'a\\\\b'", "café" → "'caf\X2\00E9\X0'",
-//   "é→" → "'\X2\00E92192\X0'", "é😀é" → "'\X2\00E9\X0\\X4\0001F600\X0\\X2\00E9\X0'",
-//   the byte 0xE2 followed by 0x82 → "'\X2\FFFDFFFD\X0'".
+// Out: "" → "''", "it's" → "'it''s'", "a\b" → "'a\\b'", "café" → "'caf\X2\00E9\X0\'",
+//   "é→" → "'\X2\00E92192\X0\'", "é😀é" → "'\X2\00E9\X0\\X4\0001F600\X0\\X2\00E9\X0\'",
+//   the byte 0xE2 followed by 0x82 → "'\X2\FFFDFFFD\X0\'".
 // Cost: linear in s.size(). Thread safety: s is read only.
 inline std::string step_string(std::string_view s) {
   std::string out;
