@@ -1,18 +1,20 @@
-// cad.cpp — the `cad` command-line program (SPEC §10). It has six commands:
+// cad.cpp — the `cad` command-line program (SPEC §10). It has seven commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
-// build returned and writes the STL file; `cad diff [--faces | --checks] [--] OLD NEW` prints the
-// semantic diff of two part files: without an option it prints the source diff; with --faces the named
-// faces that appeared, disappeared, moved or changed; with --checks the check results that changed; one
-// level per run. `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
+// build returned and writes the STL file; `cad diff [--faces | --checks | --geometry] [--] OLD NEW`
+// prints the semantic diff of two part files: without an option it prints the source diff; with --faces
+// the named faces that appeared, disappeared, moved or changed; with --checks the check results that
+// changed; with --geometry the volume and, when both materials are known, the mass of the two builds;
+// one level per run. `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
 // the same diff the way git's external diff driver reads it; `cad check [--all] [--rules FILE] [--]
 // FILE` checks one part file against the project rules, printing the failed checks or, with --all,
 // every check; `cad export [-o OUT] [--] FILE` builds one part file and writes it in another CAD
 // program's format, which the extension of OUT picks — ".step" or ".stp" for STEP AP242, ".stl" for
 // binary STL, ".3mf" for 3MF, ".obj" for Wavefront OBJ — and without -o, OUT is FILE's name with its
 // extension replaced by ".step"; `cad names [--] FILE` prints every generated face name of the part with
-// the statement that created it and that statement's line, one name per line; `cad --version` prints the
-// version.
+// the statement that created it and that statement's line, one name per line; `cad explain [--] FILE
+// NAME` prints what created a face of the part, the surface it lies on and the checks that name it;
+// `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -26,6 +28,8 @@
 // For export: 0 the file was written; 1 the part cannot be read, parsed, built or written in that
 // format, or the output cannot be written; 2 bad usage.
 // For names: 0 the names were printed; 1 the part cannot be read, parsed or built; 2 bad usage.
+// For explain: 0 the explanation was printed; 1 the part cannot be read, parsed or built or has no face
+// of that name; 2 bad usage.
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
@@ -40,8 +44,8 @@
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
 // cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/export_cmd.hpp,
-// cad/cli/export_run.hpp and cad/cli/names_cmd.hpp; this file only reads files, calls them, writes files
-// and prints.
+// cad/cli/export_run.hpp, cad/cli/names_cmd.hpp and cad/cli/explain_cmd.hpp; this file only reads files,
+// calls them, writes files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -55,6 +59,7 @@
 #include "cad/cli/build_run.hpp"
 #include "cad/cli/check_cmd.hpp"
 #include "cad/cli/diff_cmd.hpp"
+#include "cad/cli/explain_cmd.hpp"
 #include "cad/cli/export_cmd.hpp"
 #include "cad/cli/export_run.hpp"
 #include "cad/cli/fmt.hpp"
@@ -65,12 +70,13 @@ namespace {
 
 constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad build [--names] [-o OUT.stl] [--] FILE\n"
-                                "       cad diff [--faces | --checks] [--] OLD NEW\n"
+                                "       cad diff [--faces | --checks | --geometry] [--] OLD NEW\n"
                                 "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE "
                                 "NEW-HEX NEW-MODE\n"
                                 "       cad check [--all] [--rules FILE] [--] FILE\n"
                                 "       cad export [-o OUT] [--] FILE\n"
-                                "       cad names [--] FILE\n";
+                                "       cad names [--] FILE\n"
+                                "       cad explain [--] FILE NAME\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -370,6 +376,31 @@ int run_names_command(std::span<const std::string_view> args) {
   return run.status;
 }
 
+// Handles `cad explain` with the arguments after the command word; returns the exit status. What the run
+// decided (status, the explanation, the one error line) comes from cad::cli::run_explain; this reads the
+// part file and prints that text.
+int run_explain_command(std::span<const std::string_view> args) {
+  std::string error;
+  const std::optional<cad::cli::ExplainOptions> options =
+      cad::cli::parse_explain_args(args, error);
+  if (!options) {
+    write_all(stderr, "cad explain: " + error + "\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
+  const std::optional<std::string> contents = read_file(options->file);
+  if (!contents) {
+    write_all(stderr, "cad explain: cannot read '" + options->file + "'\n");
+    return 1;
+  }
+
+  const cad::cli::ExplainRun run = cad::cli::run_explain(*contents, options->file, options->name);
+  write_all(stdout, run.out);
+  write_all(stderr, run.err);
+  return run.status;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -421,6 +452,13 @@ int main(int argc, char** argv) {
       args.emplace_back(argv[i]);
     }
     status = run_names_command(std::span<const std::string_view>(args));
+  } else if (command == "explain") {
+    std::vector<std::string_view> args;
+    args.reserve(static_cast<std::size_t>(argc) - 2);
+    for (int i = 2; i < argc; ++i) {
+      args.emplace_back(argv[i]);
+    }
+    status = run_explain_command(std::span<const std::string_view>(args));
   } else {
     write_all(stderr, "cad: unknown command '" + std::string(command) + "'\n");
     write_all(stderr, kUsage);
