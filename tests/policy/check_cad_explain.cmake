@@ -1,0 +1,82 @@
+# check_cad_explain.cmake — acceptance test for T-184 (ctest cli_cad_explain).
+#
+# Runs `cad explain` and `cad diff --geometry` on examples/bracket.part (SPEC §0, verbatim) in a fresh
+# scratch directory and checks exit statuses, stdout and stderr exactly:
+# - explain: a corner (created by, surface, three checks), a stock face; a name that is not a face,
+#   a file that cannot be read, a part that does not build (status 1); usage errors (status 2);
+# - diff --geometry: the slot 2 mm deeper (SPEC §7.1's example), the same part, combined levels.
+#
+# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
+#              [-DLAUNCHER=<cmd|arg|...>] -P check_cad_explain.cmake
+
+if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
+  message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
+endif()
+string(REPLACE "|" ";" launcher "${LAUNCHER}")
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+file(READ "${EXAMPLE}" bracket)
+file(WRITE "${WORK}/bracket.part" "${bracket}")
+string(REPLACE "    depth 8\n" "    depth 10\n" deeper "${bracket}")
+file(WRITE "${WORK}/deeper.part" "${deeper}")
+file(WRITE "${WORK}/deep.part"
+     "part \"p\" {\n  units mm\n  process mill_3axis { stock block(100, 60, 20) }\n"
+     "  setup top { access +Z }\n  op face_mill \"f\" {\n    setup top\n    depth 30\n  }\n}\n")
+
+set(failures "")
+set(usage "usage: cad fmt [--check] [--] [FILE...]\n       cad build [--names] [-o OUT.stl] [--] FILE\n")
+string(APPEND usage "       cad diff [--faces | --checks | --geometry] [--] OLD NEW\n")
+string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE\n")
+string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
+string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
+string(APPEND usage "       cad names [--] FILE\n")
+string(APPEND usage "       cad explain [--] FILE NAME\n")
+string(ASCII 226 134 146 arrow)
+
+# run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
+function(run name want_rc want_out want_err)
+  cmake_parse_arguments(R "" "" "ARGS" ${ARGN})
+  execute_process(COMMAND ${launcher} "${EXE}" ${R_ARGS}
+                  WORKING_DIRECTORY "${WORK}"
+                  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "${want_rc}")
+    list(APPEND failures "${name}: status ${rc}, want ${want_rc} (stderr: ${err})")
+  endif()
+  if(NOT out STREQUAL "${want_out}")
+    list(APPEND failures "${name}: stdout [${out}], want [${want_out}]")
+  endif()
+  if(NOT err STREQUAL "${want_err}")
+    list(APPEND failures "${name}: stderr [${err}], want [${want_err}]")
+  endif()
+  set(failures "${failures}" PARENT_SCOPE)
+endfunction()
+
+# --- explain -----------------------------------------------------------------------------------
+set(corner "cable_slot.corner[+X+Y]\n  created by: op pocket \"cable_slot\" (line 12)\n")
+string(APPEND corner "  surface: cylinder, radius 3\n  checks: 3\n")
+string(APPEND corner "    ok   cable_slot.corner[+X+Y]: corner_radius 3 >= 1.5 (min_tool_diameter)\n")
+string(APPEND corner "    ok   cable_slot.corner[+X+Y]: corner_depth_ratio 2.667 <= 8 (max_depth_to_radius)\n")
+string(APPEND corner "    ok   cable_slot.corner[+X+Y]: wall_thickness 23.507 >= 1 (min_wall)\n")
+run(explain_corner 0 "${corner}" "" ARGS explain bracket.part "cable_slot.corner[+X+Y]")
+run(explain_ddash 0 "${corner}" "" ARGS explain -- bracket.part "cable_slot.corner[+X+Y]")
+run(explain_stock 0 "stock.bottom\n  created by: process mill_3axis (line 4)\n  surface: plane\n  checks: 0\n" ""
+    ARGS explain bracket.part stock.bottom)
+run(explain_no_face 1 "" "bracket.part: error: no face named 'nope'\n" ARGS explain bracket.part nope)
+run(explain_cannot_read 1 "" "cad explain: cannot read 'missing.part'\n" ARGS explain missing.part x)
+run(explain_does_not_build 1 "" "deep.part:5:3: error: op \"f\": op: too_deep\n" ARGS explain deep.part f.floor)
+run(explain_no_args 2 "" "cad explain: expected a file and a name\n${usage}" ARGS explain)
+run(explain_one_arg 2 "" "cad explain: expected a file and a name\n${usage}" ARGS explain bracket.part)
+run(explain_three_args 2 "" "cad explain: expected a file and a name\n${usage}" ARGS explain a b c)
+run(explain_option 2 "" "cad explain: unknown option '--all'\n${usage}" ARGS explain --all bracket.part x)
+
+# --- diff --geometry ---------------------------------------------------------------------------
+set(geo "volume 109668.881 ${arrow} 108724.423 mm^3 (-944.458)\nmass 296.106 ${arrow} 293.556 g (-2.55)\n")
+run(geometry 1 "${geo}" "" ARGS diff --geometry bracket.part deeper.part)
+run(geometry_same 0 "" "" ARGS diff --geometry bracket.part bracket.part)
+run(geometry_combined 2 "" "cad diff: --geometry cannot be combined with --faces or --checks\n${usage}"
+    ARGS diff --geometry --faces bracket.part deeper.part)
+
+if(failures)
+  string(REPLACE ";" "\n  " text "${failures}")
+  message(FATAL_ERROR "cad explain:\n  ${text}")
+endif()

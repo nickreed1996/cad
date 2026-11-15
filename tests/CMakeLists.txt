@@ -337,6 +337,12 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
     set(cad_usage_check ON)
   endif()
+  # T-184 adds `cad explain` and names --geometry in the diff line (after T-182, T-183) once its notes
+  # exist.
+  set(cad_usage_explain OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-184.md")
+    set(cad_usage_explain ON)
+  endif()
   # T-180 adds `cad names` (after T-179 and T-178): one more usage line once its notes exist.
   set(cad_usage_names OFF)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-180.md")
@@ -362,6 +368,7 @@ if(TARGET cad)
                    "-DUSAGE_EXPORT=${cad_usage_export}"
                    "-DUSAGE_LEVELS=${cad_usage_levels}"
                    "-DUSAGE_NAMES=${cad_usage_names}"
+                   "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
   if(cad_usage_build)
@@ -375,6 +382,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPORT=${cad_usage_export}"
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
+                     "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
     add_test(NAME cli_cad_build
@@ -393,6 +401,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPORT=${cad_usage_export}"
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
+                     "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
     add_test(NAME cli_cad_diff
@@ -410,6 +419,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPORT=${cad_usage_export}"
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
+                     "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
   else()
     add_test(NAME cli_cad_check
@@ -426,6 +436,7 @@ if(TARGET cad)
                      "-DVERSION=${PROJECT_VERSION}"
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
+                     "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
   else()
@@ -441,12 +452,27 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_names_work"
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_names.cmake")
   else()
     add_test(NAME cli_cad_names
              COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_names needs agent-notes/T-180.md"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(cli_cad_names PROPERTIES LABELS pending)
+  endif()
+  # `cad explain` and `cad diff --geometry` end to end (T-184).
+  if(cad_usage_explain)
+    add_test(NAME cli_cad_explain
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_explain_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_explain.cmake")
+  else()
+    add_test(NAME cli_cad_explain
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_explain needs agent-notes/T-184.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_explain PROPERTIES LABELS pending)
   endif()
 else()
   add_test(NAME cli_cad_fmt
@@ -608,6 +634,8 @@ cad_add_test(cli_diff_geometry SOURCES unit/cli/diff_geometry_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/model/materials.hpp agent-notes/T-182.md)
 cad_add_test(cli_explain_cmd SOURCES unit/cli/explain_cmd_test.cpp
              REQUIRES src/cad/cli/explain_cmd.hpp agent-notes/T-183.md)
+cad_add_test(cli_explain_args SOURCES unit/cli/explain_args_test.cpp
+             REQUIRES src/cad/cli/explain_cmd.hpp agent-notes/T-184.md)
 cad_add_test(cli_diff_cmd SOURCES unit/cli/diff_cmd_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp
                       src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp agent-notes/T-152.md)

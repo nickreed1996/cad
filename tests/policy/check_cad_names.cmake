@@ -7,7 +7,7 @@
 # - status 2: usage errors (the message and the usage).
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] -P check_cad_names.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_EXPLAIN=ON] -P check_cad_names.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -30,6 +30,13 @@ string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FI
 string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
 string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
 string(APPEND usage "       cad names [--] FILE\n")
+
+# With `cad explain` and `cad diff --geometry` (T-184) the diff line names --geometry and the usage
+# has one more line; tests/CMakeLists.txt passes USAGE_EXPLAIN once that task's notes exist.
+if(USAGE_EXPLAIN)
+  string(REPLACE "[--faces | --checks]" "[--faces | --checks | --geometry]" usage "${usage}")
+  string(APPEND usage "       cad explain [--] FILE NAME\n")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)

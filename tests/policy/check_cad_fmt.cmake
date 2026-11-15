@@ -7,7 +7,7 @@
 # left behind.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON] [-DUSAGE_DIFF=ON] [-DUSAGE_CHECK=ON] [-DUSAGE_EXPORT=ON]
-#              [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] -P check_cad_fmt.cmake
+#              [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] [-DUSAGE_EXPLAIN=ON] -P check_cad_fmt.cmake
 
 if(NOT EXE OR NOT WORK)
   message(FATAL_ERROR "EXE and WORK must be set")
@@ -51,6 +51,13 @@ endif()
 # passes USAGE_LEVELS once that task's notes exist.
 if(USAGE_LEVELS)
   string(REPLACE "cad diff [--] OLD NEW" "cad diff [--faces | --checks] [--] OLD NEW" usage "${usage}")
+endif()
+
+# With `cad explain` and `cad diff --geometry` (T-184) the diff line names --geometry and the usage
+# has one more line; tests/CMakeLists.txt passes USAGE_EXPLAIN once that task's notes exist.
+if(USAGE_EXPLAIN)
+  string(REPLACE "[--faces | --checks]" "[--faces | --checks | --geometry]" usage "${usage}")
+  string(APPEND usage "       cad explain [--] FILE NAME\n")
 endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> [INPUT <file>] ARGS <args...>)
