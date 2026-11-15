@@ -188,6 +188,8 @@ cad_add_test(io_step_text SOURCES unit/io/step_text_test.cpp
              REQUIRES src/cad/io/step_text.hpp agent-notes/T-164.md)
 cad_add_test(io_dxf SOURCES unit/io/dxf_test.cpp
              REQUIRES src/cad/io/dxf.hpp agent-notes/T-191.md)
+cad_add_test(io_dxf_face SOURCES unit/io/dxf_face_test.cpp
+             REQUIRES src/cad/io/dxf_face.hpp src/cad/io/dxf.hpp agent-notes/T-192.md)
 cad_add_test(io_step_file SOURCES unit/io/step_file_test.cpp
              REQUIRES src/cad/io/step_file.hpp src/cad/io/step_text.hpp agent-notes/T-165.md)
 cad_add_test(io_step_geometry SOURCES unit/io/step_geometry_test.cpp
