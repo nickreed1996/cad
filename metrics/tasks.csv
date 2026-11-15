@@ -185,3 +185,5 @@ T-182,2026-11-15,M,1,pass,none,5231,cad diff --geometry passed first round
 T-184,2026-11-15,M,1,pass,none,1952,cad explain command passed first round
 T-187,2026-11-15,S,1,pass,none,7322,cad mv parse and rename_op; timed out just after writing full notes
 T-189,2026-11-15,S,1,pass,none,4462,moved build_error_line and part_mesh below cli; faithful move
+T-186,2026-11-15,S,1,pass,none,7322,op_renames and rename_face used by diff --faces and --checks; timed out just after full notes
+T-191,2026-11-15,S,1,pass,none,2978,DXF R12 file text for 2D lines circles and arcs
