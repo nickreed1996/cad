@@ -23,7 +23,12 @@ is done.
   the command T-170, T-171, T-174. Still to confirm by hand: the file opened in another CAD tool (no
   STEP reader on the build machine).
 - Diff levels (SPEC §7.1): source (T-148 to T-152, T-162), identity `cad diff --faces` (T-172, T-173,
-  T-175), checks `cad diff --checks` (T-176, T-177 in progress). Geometry (volume, mass) not started.
+  T-175), checks `cad diff --checks` (T-176, T-177), geometry `cad diff --geometry` with volume and
+  mass from a table of nominal densities (T-181, T-182).
+- `cad names` (T-179, T-180) and `cad explain` (T-183, T-184: creating statement, surface, the check
+  results that name a face; what a face absorbed needs history records, later).
+- M6 left: `cad mv` (SPEC §3.5; needs a design note: how a rename is recorded in the source), the C API
+  (include/cad/cad.h), the DXF writer for 2D profiles.
 
 ## Where things stand (2026-11-15)
 - M6 `diff` and `check` commands done: `cad diff` (T-162, both forms) and `cad check` (T-159 to T-161,
