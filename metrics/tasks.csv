@@ -176,3 +176,4 @@ T-171,2026-11-15,M,1,pass,none,3436,run_export passed first round
 T-176,2026-11-15,S,1,pass,none,3468,check results diff passed first round
 T-174,2026-11-15,S,1,pass,none,3082,cad export command passed first round; M6 exit
 T-177,2026-11-15,M,1,pass,none,2770,cad diff --checks passed first round
+T-179,2026-11-15,M,1,pass,none,4339,cad names decisions passed first round
