@@ -150,8 +150,10 @@ the task notes; it is not something CI can do without a third-party reader.
 1. `io/step_text.hpp`: step_real, step_string (the value rules).
 2. `io/step_file.hpp`: StepFile, the instance counter and the file text (header, data, trailer).
 3. `io/step_geometry.hpp`: points, directions, placements, the two surfaces and two curves.
-4. `io/step_brep.hpp`: the B-rep of a body with names: vertices, edges, loops, faces, shell, solid,
-   or the first unsupported entity.
+4. The B-rep of a body with names, in two steps:
+   a. `io/step_brep_edges.hpp`: the refusal of the first unsupported face, edge or shell count; the
+      vertices, the curves the edges use, and the edges, with the instance numbers written.
+   b. `io/step_brep.hpp`: the surfaces, loops, faces, shell and solid on top of those numbers.
 5. `io/step_part.hpp`: the product structure, units and context around it: the whole file.
 6. `cad export` (SPEC §10): `cad export [-o OUT] FILE`, the format from OUT's extension (.step/.stp,
    .stl, .3mf, .obj), in cli and app/cad.cpp.
