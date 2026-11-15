@@ -754,6 +754,9 @@ cad_add_test(cli_export_run SOURCES unit/cli/export_run_test.cpp
                       src/cad/io/step_file.hpp src/cad/io/step_text.hpp src/cad/cli/check_cmd.hpp
                       src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp src/cad/cli/build_errors.hpp
                       agent-notes/T-171.md)
+cad_add_test(cli_export_dxf SOURCES unit/cli/export_dxf_test.cpp
+             REQUIRES src/cad/cli/export_dxf.hpp src/cad/io/dxf_face.hpp src/cad/io/dxf.hpp
+                      agent-notes/T-193.md)
 cad_add_test(cli_check_cmd SOURCES unit/cli/check_cmd_test.cpp
              REQUIRES src/cad/cli/check_cmd.hpp src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp
                       src/cad/cli/build_errors.hpp src/cad/check/report.hpp src/cad/check/run_checks.hpp
