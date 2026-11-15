@@ -45,7 +45,7 @@ CAD_TEST(format_from_extension) {
   CAD_CHECK(cli::export_format("a.3MF") == ExportFormat::threemf);
   CAD_CHECK(cli::export_format("a.obj") == ExportFormat::obj);
   CAD_CHECK(cli::export_format("x.y.Obj") == ExportFormat::obj);
-  CAD_CHECK(!cli::export_format("a.dxf").has_value());
+  CAD_CHECK(!cli::export_format("a.dwg").has_value());
   CAD_CHECK(!cli::export_format("a").has_value());
   CAD_CHECK(!cli::export_format("").has_value());
   CAD_CHECK(!cli::export_format("a.step.bak").has_value());
@@ -100,9 +100,10 @@ CAD_TEST(parse_errors) {
   CAD_CHECK(error_of({"a.part", "b.part"}) == "more than one input file");
   CAD_CHECK(error_of({"a.part", "--", "b.part"}) == "more than one input file");
   CAD_CHECK(error_of({"a.part", "-x", "b.part"}) == "unknown option '-x'");  // first error wins
-  CAD_CHECK(error_of({"-o", "a.dxf", "p.part"}) ==
-            "cannot tell the format of 'a.dxf': use .step, .stp, .stl, .3mf or .obj");
-  CAD_CHECK(error_of({"-o", "noext", "p.part"}) ==
-            "cannot tell the format of 'noext': use .step, .stp, .stl, .3mf or .obj");
-  CAD_CHECK(error_of({"-o", "a.dxf"}) == "no input file");  // the file is checked before the format
+  // The list of formats grows (T-194 adds .dxf), so only its start is checked here.
+  CAD_CHECK(error_of({"-o", "a.dwg", "p.part"}).rfind(
+                "cannot tell the format of 'a.dwg': use .step, .stp, .stl, .3mf", 0) == 0);
+  CAD_CHECK(error_of({"-o", "noext", "p.part"}).rfind(
+                "cannot tell the format of 'noext': use .step, .stp, .stl, .3mf", 0) == 0);
+  CAD_CHECK(error_of({"-o", "a.dwg"}) == "no input file");  // the file is checked before the format
 }

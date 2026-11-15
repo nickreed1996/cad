@@ -30,6 +30,12 @@ string(APPEND usage "       cad export [-o OUT] [--] FILE\n")
 string(APPEND usage "       cad names [--] FILE\n")
 string(APPEND usage "       cad explain [--] FILE NAME\n")
 string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
+
+# With DXF export (T-194) the export usage line names --face; tests/CMakeLists.txt passes USAGE_DXF once
+# that task's notes exist.
+if(USAGE_DXF)
+  string(REPLACE "cad export [-o OUT] [--] FILE" "cad export [-o OUT] [--face NAME] [--] FILE" usage "${usage}")
+endif()
 string(ASCII 226 134 146 arrow)
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)

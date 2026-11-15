@@ -7,7 +7,7 @@
 # left behind.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_BUILD=ON] [-DUSAGE_DIFF=ON] [-DUSAGE_CHECK=ON] [-DUSAGE_EXPORT=ON]
-#              [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] [-DUSAGE_EXPLAIN=ON] [-DUSAGE_MV=ON] -P check_cad_fmt.cmake
+#              [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] [-DUSAGE_EXPLAIN=ON] [-DUSAGE_MV=ON] [-DUSAGE_DXF=ON] -P check_cad_fmt.cmake
 
 if(NOT EXE OR NOT WORK)
   message(FATAL_ERROR "EXE and WORK must be set")
@@ -64,6 +64,12 @@ endif()
 # task's notes exist.
 if(USAGE_MV)
   string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
+endif()
+
+# With DXF export (T-194) the export usage line names --face; tests/CMakeLists.txt passes USAGE_DXF once
+# that task's notes exist.
+if(USAGE_DXF)
+  string(REPLACE "cad export [-o OUT] [--] FILE" "cad export [-o OUT] [--face NAME] [--] FILE" usage "${usage}")
 endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> [INPUT <file>] ARGS <args...>)
