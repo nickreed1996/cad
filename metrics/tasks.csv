@@ -164,3 +164,4 @@ T-164,2026-11-14,S,1,pass,none,4467,STEP value text passed first round; supervis
 T-165,2026-11-14,S,1,pass,none,2280,STEP file text passed first round
 T-161,2026-11-14,M,1,pass,none,6885,cad check decisions passed first round
 T-166,2026-11-14,S,1,pass,none,3429,STEP geometry instances passed first round
+T-163,2026-11-15,S,1,pass,none,2891,cad check command passed first round
