@@ -574,6 +574,8 @@ cad_add_test(cli_check_diff SOURCES unit/cli/check_diff_test.cpp
                       agent-notes/T-176.md)
 cad_add_test(cli_diff_checks SOURCES unit/cli/diff_checks_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/cli/check_diff.hpp agent-notes/T-177.md)
+cad_add_test(cli_names_cmd SOURCES unit/cli/names_cmd_test.cpp
+             REQUIRES src/cad/cli/names_cmd.hpp agent-notes/T-179.md)
 cad_add_test(cli_diff_cmd SOURCES unit/cli/diff_cmd_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp
                       src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp agent-notes/T-152.md)
