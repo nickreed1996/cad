@@ -606,6 +606,8 @@ cad_add_test(cli_names_args SOURCES unit/cli/names_args_test.cpp
              REQUIRES src/cad/cli/names_cmd.hpp agent-notes/T-180.md)
 cad_add_test(cli_diff_geometry SOURCES unit/cli/diff_geometry_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/model/materials.hpp agent-notes/T-182.md)
+cad_add_test(cli_explain_cmd SOURCES unit/cli/explain_cmd_test.cpp
+             REQUIRES src/cad/cli/explain_cmd.hpp agent-notes/T-183.md)
 cad_add_test(cli_diff_cmd SOURCES unit/cli/diff_cmd_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp
                       src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp agent-notes/T-152.md)
