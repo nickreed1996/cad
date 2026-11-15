@@ -16,6 +16,14 @@ is done.
   not started.
 - M5 begun: prisms, through holes, plates (T-101, T-103), meshing, STL/3MF/OBJ export, STL/OBJ import.
 
+## Where things stand (2026-11-15)
+- M6 `diff` and `check` commands done: `cad diff` (T-162, both forms) and `cad check` (T-159 to T-161,
+  T-163); `cad check examples/bracket.part` runs 27 checks, 0 failed.
+- STEP AP242 writer (docs/algorithms/step.md): value text T-164, file text T-165, geometry T-166
+  merged; T-167 (refusal, vertices, curves, edges), T-168 (faces, shell, solid), T-169 (the whole part
+  file) written in that order. `cad export`: T-170 the argument decisions; the command after T-169.
+- Not yet checked: a STEP file opened by a real reader (no reader on the build machine).
+
 ## Where things stand (2026-11-14)
 - **M5 exit reached** (T-147): `cad build examples/bracket.part` (SPEC §0 verbatim) prints
   `bracket: 23 faces, volume 109668.881 mm^3`, `--names` lists the 23 generated names, `-o` writes a
