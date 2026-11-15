@@ -162,6 +162,9 @@ cad_add_test(io_step_text SOURCES unit/io/step_text_test.cpp
              REQUIRES src/cad/io/step_text.hpp agent-notes/T-164.md)
 cad_add_test(io_step_file SOURCES unit/io/step_file_test.cpp
              REQUIRES src/cad/io/step_file.hpp src/cad/io/step_text.hpp agent-notes/T-165.md)
+cad_add_test(io_step_geometry SOURCES unit/io/step_geometry_test.cpp
+             REQUIRES src/cad/io/step_geometry.hpp src/cad/io/step_file.hpp src/cad/io/step_text.hpp
+                      agent-notes/T-166.md)
 cad_add_test(math_predicates3d SOURCES unit/math/predicates3d_test.cpp
              REQUIRES src/cad/math/predicates3d.hpp src/cad/math/predicates.hpp src/cad/math/expansion.hpp)
 cad_add_test(math_transform SOURCES unit/math/transform_test.cpp
