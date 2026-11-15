@@ -8,6 +8,21 @@
 // uses diff(1)'s exit statuses: 0 the two files mean the same, 1 there are changes, 2 trouble (here:
 // a file that does not parse). A script branches on the status without reading the text.
 //
+// `cad diff --faces OLD NEW` asks that plain form for the other level of the diff (SPEC §7.1 "which
+// named entities appeared, disappeared, moved"; docs/algorithms/diff.md "Identity level"): it builds
+// both part files and prints what happened to the named faces (identity_diff and identity_text, T-173)
+// instead of the source diff:
+//   $ cad diff --faces bracket.part deeper.part
+//   > cable_slot.floor moved -2 Z
+// Its statuses are 0 the two builds have the same faces, 1 face changes, 2 trouble (here: a file that
+// does not parse, is not a `part` or does not build; a build failure is reported with the same line
+// `cad build` prints, build_error_line).
+//
+// Why --faces is a separate option rather than a section of the usual output: SPEC §7.1 requires that
+// each level of the diff be reportable on its own, and the source diff stays exactly what scripts and
+// git read. The identity level is the expensive one — it builds both parts, two build_part runs — so
+// it is only done when asked for.
+//
 // `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` is for git, which runs it
 // when a repository turns on an external driver for these files:
 //   git config diff.cad.command "cad diff --git"
@@ -31,28 +46,38 @@
 // here, where it is unit-testable without a file system.
 //
 // Cost: two tokenizes and two parses (linear in the two file sizes), then one pass over the tree diff.
+// With --faces, both parses are followed instead by two build_part runs and a comparison of the two
+// built bodies.
 // Thread safety: every function here only reads what it is given and writes state local to the call,
 // so they may run concurrently on any number of threads; the strings a call returns may not.
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "cad/cli/build_errors.hpp"
+#include "cad/cli/build_run.hpp"
 #include "cad/diff/diff_text.hpp"
+#include "cad/diff/identity_diff.hpp"
+#include "cad/diff/identity_text.hpp"
 #include "cad/diff/tree_diff.hpp"
 #include "cad/lang/expr_parser.hpp"
 #include "cad/lang/lexer.hpp"
 #include "cad/lang/parser.hpp"
+#include "cad/model/build.hpp"
 
 namespace cad::cli {
 
 // The options of `cad diff`. git is true for the driver form; path is the path git names and is
-// empty in the plain form; old_file and new_file are the two files to compare.
+// empty in the plain form; faces is true when the plain form was asked for the identity level (the git
+// form never sets it); old_file and new_file are the two files to compare.
 struct DiffOptions {
   bool git = false;      // the driver form
+  bool faces = false;    // --faces: the identity level
   std::string path;      // the path git names (git form only)
   std::string old_file;  // the old side
   std::string new_file;  // the new side
@@ -62,11 +87,13 @@ struct DiffOptions {
 //   - args[0] == "--git": the git form. It needs exactly 8 arguments in all, else the error
 //     "--git takes 7 arguments: path old-file old-hex old-mode new-file new-hex new-mode". Then
 //     git = true, path = args[1], old_file = args[2], new_file = args[5]; the hex and mode arguments
-//     are not used.
+//     are not used. faces stays false.
 //   - otherwise, for each argument a in order: "--" turns on files-only the first time and is not a
-//     file; before that, an a starting with '-' is an error "unknown option '" + a + "'" (so "--git"
-//     in any other position is one too); anything else is a file. Then exactly two files, else the
-//     error "expected two files". old_file and new_file are the two, in order.
+//     file (after it every argument is a file, "--faces" included); before that, an a equal to
+//     "--faces" turns on faces — more than once is the same as once — and is not a file; any other a
+//     starting with '-' is an error "unknown option '" + a + "'" (so "--git" in any other position is
+//     one too); anything else is a file. Then exactly two files, else the error "expected two files".
+//     old_file and new_file are the two, in order.
 // Returns the options, or std::nullopt with error set (no newline); error is left unchanged on
 // success.
 inline std::optional<DiffOptions> parse_diff_args(std::span<const std::string_view> args,
@@ -93,6 +120,10 @@ inline std::optional<DiffOptions> parse_diff_args(std::span<const std::string_vi
     }
     if (a == "--") {
       files_only = true;
+      continue;
+    }
+    if (a == "--faces") {
+      opt.faces = true;
       continue;
     }
     if (!a.empty() && a[0] == '-') {
@@ -153,7 +184,14 @@ inline bool parse_input(const DiffInput& in, cad::lang::SyntaxTree& tree, std::s
 //   2. Parse the old side, then the new side (detail::parse_input; the old side's error wins). On
 //      failure: git form: out += "cannot compare: " + error, status 0; plain form: status 2, err =
 //      error, out empty.
-//   3. changes = diff_trees(old, new); text = diff_text(changes). Git form: out += text, or
+//   3. Plain form with opt.faces only: each side must be a part — the root statement's keyword is
+//      "part", the old side checked first — else status 2 and err = name + ":" + line + ":" + column
+//      + ": error: not a part: cad diff --faces compares `part` files\n", that root's line and column.
+//      Then build_part(tree, tree.root, kBuildTolerance) on the old side, then the new; the first
+//      failure gives status 2 and err = build_error_line(tree, result, name) for that side. Then
+//      changes = identity_diff(old body, old names, new body, new names, kBuildTolerance) and out =
+//      identity_text(changes, kBuildTolerance); status 0 when there are no face changes, else 1.
+//   4. changes = diff_trees(old, new); text = diff_text(changes). Git form: out += text, or
 //      "no change in meaning\n" when there are no changes; status 0. Plain form: out = text; status 0
 //      when there are no changes, else 1.
 // The plain form never looks at present. May throw std::bad_alloc; nothing else.
@@ -183,6 +221,42 @@ inline DiffRun run_diff(const DiffOptions& opt, const DiffInput& old_in, const D
     }
     run.status = 2;
     run.err = error;
+    return run;
+  }
+  if (opt.faces && !opt.git) {
+    // The identity level compares two built bodies, so each side has to be a part. The line a side
+    // that is not one gets is the compiler format, as in a parse error; the old side is checked first.
+    const auto not_a_part = [](const DiffInput& in, const cad::lang::SyntaxTree& tree) {
+      const cad::lang::Statement& root = tree.statements[static_cast<std::size_t>(tree.root)];
+      if (root.keyword == "part") return std::string();
+      return in.name + ":" + std::to_string(root.line) + ":" + std::to_string(root.column) +
+             ": error: not a part: cad diff --faces compares `part` files\n";
+    };
+    run.err = not_a_part(old_in, old_tree);
+    if (run.err.empty()) run.err = not_a_part(new_in, new_tree);
+    if (!run.err.empty()) {
+      run.status = 2;
+      return run;
+    }
+    const cad::model::BuildResult old_build =
+        cad::model::build_part(old_tree, old_tree.root, kBuildTolerance);
+    if (old_build.error != cad::model::BuildError::none) {
+      run.status = 2;
+      run.err = build_error_line(old_tree, old_build, old_in.name);
+      return run;
+    }
+    const cad::model::BuildResult new_build =
+        cad::model::build_part(new_tree, new_tree.root, kBuildTolerance);
+    if (new_build.error != cad::model::BuildError::none) {
+      run.status = 2;
+      run.err = build_error_line(new_tree, new_build, new_in.name);
+      return run;
+    }
+    const std::vector<cad::diff::FaceChange> changes =
+        cad::diff::identity_diff(old_build.state.body, old_build.state.names, new_build.state.body,
+                                 new_build.state.names, kBuildTolerance);
+    run.out = cad::diff::identity_text(changes, kBuildTolerance);
+    run.status = changes.empty() ? 0 : 1;
     return run;
   }
   const std::vector<cad::diff::Change> changes = cad::diff::diff_trees(old_tree, new_tree);
