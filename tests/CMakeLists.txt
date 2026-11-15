@@ -525,6 +525,8 @@ cad_add_test(diff_stmt_key SOURCES unit/diff/stmt_key_test.cpp
 cad_add_test(diff_tree_diff SOURCES unit/diff/tree_diff_test.cpp
              REQUIRES src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp
                       agent-notes/T-150.md)
+cad_add_test(diff_identity_diff SOURCES unit/diff/identity_diff_test.cpp
+             REQUIRES src/cad/diff/identity_diff.hpp agent-notes/T-172.md)
 cad_add_test(diff_diff_text SOURCES unit/diff/diff_text_test.cpp
              REQUIRES src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp
                       src/cad/diff/stmt_text.hpp agent-notes/T-151.md)

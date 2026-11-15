@@ -72,9 +72,38 @@ not listed (the op is new or gone as a whole).
 - `cad diff A B` and the git diff driver (`.gitattributes`: `*.part diff=cad`, git calls the driver
   with the old and new files).
 
+## Identity level (phase 1)
+Build both versions; a face is matched by its generative name (SPEC §3), the identity that survives
+edits. For each name, in the old body's face order:
+- in the old build only: **disappeared**; in the new build only (new face order, after the old
+  ones): **appeared**;
+- in both, compared by surface (phase 1 has planes and cylinders only):
+  - planes: the outward normals (the plane normal, negated for a reversed face) must agree within
+    tol, else **changed**. The offset is d = dot(n_old, origin_new − origin_old); |d| > tol is
+    **moved** by n_old · d, the shift along the face's own normal (`cable_slot.floor moved -2 Z`).
+    A plane that slides within itself (a wall that got longer) is not a move: its surface is the same.
+  - cylinders: the axes must be parallel (|cross| <= tol), the radii equal within tol and the senses
+    equal, else **changed**. The axis offset is the part of origin_new − origin_old across the axis;
+    longer than tol is **moved** by that vector (a bore that shifted sideways).
+  - different surface kinds: **changed**. Other equal kinds are not compared yet.
+- A name that appears twice in one build is matched by its first face (names are unique in a valid
+  build; this only fixes the order).
+The tolerance is the build tolerance: a difference below it is not a change (AGENTS.md rule 4).
+Split names (`top_face.floor{cable_slot.wall[+X]}`) are matched as plain names here; reporting a
+split as such is a later step.
+
+Text, one line per change, in the order above:
+
+    - <name>                  disappeared
+    + <name>                  appeared
+    ~ <name>                  changed
+    > <name> moved <shift>    moved: "-2 Z" when the shift is along one axis, else "(dx, dy, dz)"
+
 ## Phase 1 tasks
 1. T-148 `diff/stmt_text.hpp`: head_text and the display `<keyword> <head>`.
 2. T-149 `diff/stmt_key.hpp`: statement keys and block keys with `#n`.
 3. T-150 `diff/tree_diff.hpp`: Change, diff_trees (removed / added / moved / changed, recursive).
 4. T-151 `diff/diff_text.hpp`: the text form.
-Then `cad diff` and the identity level.
+Then `cad diff` (T-152, T-162) and the identity level:
+5. T-172 `diff/identity_diff.hpp`: FaceChange, identity_diff (the rules above).
+6. The identity text, then `cad diff` printing it after the source diff.
