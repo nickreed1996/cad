@@ -14,6 +14,12 @@
 // (app/cad.cpp, a later task) only reads the file and writes what this returns, so every decision is here
 // and unit-testable without a file system.
 //
+// Usage: cad names [--] FILE
+//
+// parse_names_args parses the arguments after the command word: "--" ends the options, exactly one file is
+// required, and any other argument starting with '-' is an unknown option. The program prints such an
+// error with cad's usage and exits 2.
+//
 // How a row is placed: a name's op is the name's op part, the text before its first '.' or '[' —
 // "cable_slot" for cable_slot.corner[+X-Y], "mount" for mount[1].bore, all of a name with neither. The row
 // goes at the first statement of the part's block, in the order the statements appear, whose keyword is
@@ -36,12 +42,13 @@
 // at O(characters). Thread safety: every function reads the tree and its arguments and allocates only what
 // it returns, so concurrent calls on shared read-only inputs are safe.
 //
-// Only <cstddef>, <cstdint>, <span>, <string>, <string_view>, <vector>, cad/cli/build_errors.hpp,
-// cad/cli/build_run.hpp, cad/cli/check_cmd.hpp and cad/model/build.hpp.
+// Only <cstddef>, <cstdint>, <optional>, <span>, <string>, <string_view>, <vector>,
+// cad/cli/build_errors.hpp, cad/cli/build_run.hpp, cad/cli/check_cmd.hpp and cad/model/build.hpp.
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -196,6 +203,39 @@ inline NamesRun run_names(std::string_view source, std::string_view name) {
   run.out = names_table(std::span<const NameRow>(name_rows(tree, b.state.names)));
   run.status = 0;
   return run;
+}
+
+// The arguments after `names`. For each argument a, in order, with files_only false at the start: when
+// !files_only, "--" sets files_only (and is not a file), and any other a starting with '-' (including "-"
+// alone) is the error "unknown option '" + a + "'"; otherwise a is a file, and a second file is the error
+// "more than one input file". After the loop, no file: "no input file".
+// In: args, the arguments after the command word; error, left untouched on success.
+// Out: the file, or std::nullopt with error set to the message alone, without a newline. An empty argument
+// does not start with '-', so it is a file. Cost: O(arguments).
+inline std::optional<std::string> parse_names_args(std::span<const std::string_view> args,
+                                                   std::string& error) {
+  bool files_only = false;
+  std::optional<std::string> file;
+  for (const std::string_view a : args) {
+    if (!files_only && a == "--") {
+      files_only = true;
+      continue;
+    }
+    if (!files_only && a.starts_with('-')) {
+      error = "unknown option '" + std::string(a) + "'";
+      return std::nullopt;
+    }
+    if (file) {
+      error = "more than one input file";
+      return std::nullopt;
+    }
+    file = std::string(a);
+  }
+  if (!file) {
+    error = "no input file";
+    return std::nullopt;
+  }
+  return file;
 }
 
 }  // namespace cad::cli
