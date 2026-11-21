@@ -16,7 +16,7 @@
 // NAME` prints what created a face of the part, the surface it lies on and the checks that name it;
 // `cad mv [--] FILE OLD NEW` renames the op of a part file named OLD to NEW and records the rename as a
 // `was "OLD"` statement, writing the file in place with the same temporary-file-and-rename as fmt and
-// never reformating it; `cad --version` prints the version.
+// never reformatting it; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
