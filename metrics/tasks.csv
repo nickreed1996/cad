@@ -188,3 +188,4 @@ T-189,2026-11-15,S,1,pass,none,4462,moved build_error_line and part_mesh below c
 T-186,2026-11-15,S,1,pass,none,7322,op_renames and rename_face used by diff --faces and --checks; timed out just after full notes
 T-191,2026-11-15,S,1,pass,none,2978,DXF R12 file text for 2D lines circles and arcs
 T-185,2026-11-21,S,2,pass,timeout,9461,renamed change kind in tree diff and text; round 1 timed out with correct code; round 2 wrote the notes
+T-192,2026-11-21,S,1,pass,none,4942,dxf_face passed first round; followed the fixed steps
