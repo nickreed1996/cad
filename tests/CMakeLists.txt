@@ -692,6 +692,9 @@ cad_add_test(diff_merge_order SOURCES unit/diff/merge_order_test.cpp
              REQUIRES src/cad/diff/merge_order.hpp agent-notes/T-195.md)
 cad_add_test(diff_block_match SOURCES unit/diff/block_match_test.cpp
              REQUIRES src/cad/diff/block_match.hpp agent-notes/T-196.md)
+cad_add_test(diff_merge3 SOURCES unit/diff/merge3_test.cpp
+             REQUIRES src/cad/diff/merge3.hpp src/cad/diff/block_match.hpp src/cad/diff/merge_order.hpp
+                      agent-notes/T-197.md)
 cad_add_test(diff_diff_text SOURCES unit/diff/diff_text_test.cpp
              REQUIRES src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp src/cad/diff/stmt_key.hpp
                       src/cad/diff/stmt_text.hpp agent-notes/T-151.md)
