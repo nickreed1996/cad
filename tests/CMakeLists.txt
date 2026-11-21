@@ -53,6 +53,32 @@ add_test(NAME policy_sources
          COMMAND ${CMAKE_COMMAND} "-DROOT=${PROJECT_SOURCE_DIR}"
                  -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_sources.cmake")
 
+# --- C API (T-190) ----------------------------------------------------------------------------
+# A C11 program, so the public header is proven to compile as C; its own main, no test harness.
+set(cad_api_required include/cad/cad.h src/cad/api/cad.cpp src/cad/model/build_report.hpp
+    src/cad/mesh/part_mesh.hpp agent-notes/T-190.md)
+set(cad_api_missing "")
+foreach(req IN LISTS cad_api_required)
+  if(NOT EXISTS "${PROJECT_SOURCE_DIR}/${req}")
+    list(APPEND cad_api_missing "${req}")
+  endif()
+endforeach()
+if(cad_api_missing)
+  list(JOIN cad_api_missing ", " cad_api_missing_text)
+  add_test(NAME api_c
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING (not a test failure): api_c needs ${cad_api_missing_text}. If those files are in your task's Scope, create them, then re-run cmake --preset (this choice is made at configure time). Otherwise ignore it."
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(api_c PROPERTIES LABELS pending)
+else()
+  add_executable(test_api_c unit/api/cad_c_test.c)
+  set_target_properties(test_api_c PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
+                                              LINKER_LANGUAGE CXX)
+  target_link_libraries(test_api_c PRIVATE cad_kernel)
+  cad_strict_target(test_api_c)
+  add_test(NAME api_c COMMAND ${CAD_TEST_LAUNCHER} $<TARGET_FILE:test_api_c>)
+endif()
+set_tests_properties(api_c PROPERTIES TIMEOUT 120)
+
 # --- Benchmarks (T-027) ------------------------------------------------------------------------
 # The program is built by the root CMakeLists.txt when bench/cad_bench.cpp exists.
 if(TARGET cad_bench)
@@ -160,6 +186,10 @@ cad_add_test(io_obj_read SOURCES unit/io/obj_read_test.cpp
              REQUIRES src/cad/io/obj_read.hpp agent-notes/T-105.md)
 cad_add_test(io_step_text SOURCES unit/io/step_text_test.cpp
              REQUIRES src/cad/io/step_text.hpp agent-notes/T-164.md)
+cad_add_test(io_dxf SOURCES unit/io/dxf_test.cpp
+             REQUIRES src/cad/io/dxf.hpp agent-notes/T-191.md)
+cad_add_test(io_dxf_face SOURCES unit/io/dxf_face_test.cpp
+             REQUIRES src/cad/io/dxf_face.hpp src/cad/io/dxf.hpp agent-notes/T-192.md)
 cad_add_test(io_step_file SOURCES unit/io/step_file_test.cpp
              REQUIRES src/cad/io/step_file.hpp src/cad/io/step_text.hpp agent-notes/T-165.md)
 cad_add_test(io_step_geometry SOURCES unit/io/step_geometry_test.cpp
@@ -337,6 +367,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
     set(cad_usage_check ON)
   endif()
+  # T-188 adds `cad mv` (after T-185, T-186, T-187): one more usage line once its notes exist.
+  set(cad_usage_mv OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-188.md")
+    set(cad_usage_mv ON)
+  endif()
   # T-184 adds `cad explain` and names --geometry in the diff line (after T-182, T-183) once its notes
   # exist.
   set(cad_usage_explain OFF)
@@ -352,6 +387,11 @@ if(TARGET cad)
   set(cad_usage_levels OFF)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-178.md")
     set(cad_usage_levels ON)
+  endif()
+  # T-194 adds --face to the export usage line (DXF export, after T-191..T-193) once its notes exist.
+  set(cad_usage_dxf OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-194.md")
+    set(cad_usage_dxf ON)
   endif()
   # T-174 adds `cad export` (after T-171): one more usage line once its notes exist.
   set(cad_usage_export OFF)
@@ -369,6 +409,8 @@ if(TARGET cad)
                    "-DUSAGE_LEVELS=${cad_usage_levels}"
                    "-DUSAGE_NAMES=${cad_usage_names}"
                    "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                   "-DUSAGE_MV=${cad_usage_mv}"
+                   "-DUSAGE_DXF=${cad_usage_dxf}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
   if(cad_usage_build)
@@ -383,6 +425,8 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
     add_test(NAME cli_cad_build
@@ -402,6 +446,8 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
     add_test(NAME cli_cad_diff
@@ -420,6 +466,8 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
   else()
     add_test(NAME cli_cad_check
@@ -437,6 +485,8 @@ if(TARGET cad)
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
   else()
@@ -453,6 +503,8 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_names.cmake")
   else()
     add_test(NAME cli_cad_names
@@ -467,12 +519,29 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_explain_work"
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_explain.cmake")
   else()
     add_test(NAME cli_cad_explain
              COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_explain needs agent-notes/T-184.md"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(cli_cad_explain PROPERTIES LABELS pending)
+  endif()
+  # `cad mv` end to end (T-188): the rename, its record, and the diffs that see it.
+  if(cad_usage_mv)
+    add_test(NAME cli_cad_mv
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_mv_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_mv.cmake")
+  else()
+    add_test(NAME cli_cad_mv
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_mv needs agent-notes/T-188.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_mv PROPERTIES LABELS pending)
   endif()
 else()
   add_test(NAME cli_cad_fmt
@@ -571,6 +640,8 @@ cad_add_test(model_build SOURCES unit/model/build_test.cpp
                       agent-notes/T-141.md)
 cad_add_test(model_materials SOURCES unit/model/materials_test.cpp
              REQUIRES src/cad/model/materials.hpp agent-notes/T-181.md)
+cad_add_test(model_build_report SOURCES unit/model/build_report_test.cpp
+             REQUIRES src/cad/model/build_report.hpp src/cad/mesh/part_mesh.hpp agent-notes/T-189.md)
 cad_add_test(model_error_names SOURCES unit/model/error_names_test.cpp
              REQUIRES src/cad/model/error_names.hpp src/cad/model/build.hpp src/cad/model/run_hole.hpp
                       src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp src/cad/model/hole.hpp
@@ -640,6 +711,8 @@ cad_add_test(cli_explain_args SOURCES unit/cli/explain_args_test.cpp
              REQUIRES src/cad/cli/explain_cmd.hpp agent-notes/T-184.md)
 cad_add_test(cli_mv_cmd SOURCES unit/cli/mv_cmd_test.cpp
              REQUIRES src/cad/cli/mv_cmd.hpp agent-notes/T-187.md)
+cad_add_test(cli_diff_renames SOURCES unit/cli/diff_renames_test.cpp
+             REQUIRES src/cad/diff/renames.hpp src/cad/cli/diff_cmd.hpp agent-notes/T-186.md)
 cad_add_test(cli_diff_cmd SOURCES unit/cli/diff_cmd_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/diff/diff_text.hpp src/cad/diff/tree_diff.hpp
                       src/cad/diff/stmt_key.hpp src/cad/diff/stmt_text.hpp agent-notes/T-152.md)
@@ -694,6 +767,12 @@ cad_add_test(cli_export_run SOURCES unit/cli/export_run_test.cpp
                       src/cad/io/step_file.hpp src/cad/io/step_text.hpp src/cad/cli/check_cmd.hpp
                       src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp src/cad/cli/build_errors.hpp
                       agent-notes/T-171.md)
+cad_add_test(cli_export_dxf SOURCES unit/cli/export_dxf_test.cpp
+             REQUIRES src/cad/cli/export_dxf.hpp src/cad/io/dxf_face.hpp src/cad/io/dxf.hpp
+                      agent-notes/T-193.md)
+cad_add_test(cli_export_dxf_args SOURCES unit/cli/export_dxf_args_test.cpp
+             REQUIRES src/cad/cli/export_dxf.hpp src/cad/io/dxf_face.hpp src/cad/io/dxf.hpp
+                      src/cad/cli/export_run.hpp src/cad/cli/export_cmd.hpp agent-notes/T-194.md)
 cad_add_test(cli_check_cmd SOURCES unit/cli/check_cmd_test.cpp
              REQUIRES src/cad/cli/check_cmd.hpp src/cad/cli/build_run.hpp src/cad/cli/build_cmd.hpp
                       src/cad/cli/build_errors.hpp src/cad/check/report.hpp src/cad/check/run_checks.hpp

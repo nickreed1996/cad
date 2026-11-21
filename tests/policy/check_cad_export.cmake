@@ -10,9 +10,10 @@
 # - status 1: a part that cannot be read, does not parse, does not build (no file written), an output
 #   that cannot be written (nothing on stdout);
 # - status 2: usage errors (the message and the usage), an output whose format is unknown.
+# - with USAGE_DXF (T-194): --face NAME to a .dxf file (the default output FILE.dxf), its refusals.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              -DVERSION=<project version> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] [-DUSAGE_EXPLAIN=ON] -P check_cad_export.cmake
+#              -DVERSION=<project version> [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_LEVELS=ON] [-DUSAGE_NAMES=ON] [-DUSAGE_EXPLAIN=ON] [-DUSAGE_MV=ON] [-DUSAGE_DXF=ON] -P check_cad_export.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE OR NOT VERSION)
   message(FATAL_ERROR "EXE, WORK, EXAMPLE and VERSION must be set")
@@ -50,6 +51,18 @@ endif()
 if(USAGE_EXPLAIN)
   string(REPLACE "[--faces | --checks]" "[--faces | --checks | --geometry]" usage "${usage}")
   string(APPEND usage "       cad explain [--] FILE NAME\n")
+endif()
+
+# With `cad mv` (T-188) the usage has one more line; tests/CMakeLists.txt passes USAGE_MV once that
+# task's notes exist.
+if(USAGE_MV)
+  string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
+endif()
+
+# With DXF export (T-194) the export usage line names --face; tests/CMakeLists.txt passes USAGE_DXF once
+# that task's notes exist.
+if(USAGE_DXF)
+  string(REPLACE "cad export [-o OUT] [--] FILE" "cad export [-o OUT] [--face NAME] [--] FILE" usage "${usage}")
 endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
@@ -174,6 +187,51 @@ else()
   endif()
 endif()
 
+# --- DXF: the profile of one named face (T-194) -------------------------------------------------
+if(USAGE_DXF)
+  run(dxf 0 "bracket: wrote slot.dxf\n" "" ARGS export -o slot.dxf --face cable_slot.floor bracket.part)
+  if(NOT EXISTS "${WORK}/slot.dxf")
+    list(APPEND failures "dxf: slot.dxf is missing")
+  else()
+    file(READ "${WORK}/slot.dxf" dxf)
+    set(dxf_head "999\ncad export: face cable_slot.floor of bracket, z = 11\n  0\nSECTION\n  2\nHEADER\n")
+    string(LENGTH "${dxf_head}" dxf_head_len)
+    string(SUBSTRING "${dxf}" 0 ${dxf_head_len} got)
+    string(REGEX MATCHALL "\nARC\n" arcs "${dxf}")
+    string(REGEX MATCHALL "\nLINE\n" lines "${dxf}")
+    list(LENGTH arcs narcs)
+    list(LENGTH lines nlines)
+    if(NOT got STREQUAL "${dxf_head}" OR NOT narcs EQUAL 4 OR NOT nlines EQUAL 4 OR NOT dxf MATCHES "  0\nEOF\n$")
+      list(APPEND failures "dxf: header [${got}], ${narcs} arcs, ${nlines} lines")
+    endif()
+    string(FIND "${dxf}" "  0\nARC\n  8\n0\n 10\n67\n 20\n33\n 30\n0\n 40\n3\n 50\n0\n 51\n90\n" at)
+    if(at LESS 0)
+      list(APPEND failures "dxf: no arc at (67, 33) from 0 to 90 degrees")
+    endif()
+  endif()
+  run(dxf_default 0 "bracket: wrote bracket.dxf\n" "" ARGS export --face "mount[2].floor" bracket.part)
+  if(NOT EXISTS "${WORK}/bracket.dxf")
+    list(APPEND failures "dxf_default: bracket.dxf is missing")
+  else()
+    file(READ "${WORK}/bracket.dxf" dxf)
+    string(FIND "${dxf}" "999\ncad export: face mount[2].floor of bracket, z = 9\n" at_head)
+    string(FIND "${dxf}" "  0\nCIRCLE\n  8\n0\n 10\n90\n 20\n10\n 30\n0\n 40\n2.1\n" at_circle)
+    if(NOT at_head EQUAL 0 OR at_circle LESS 0)
+      list(APPEND failures "dxf_default: [${dxf}]")
+    endif()
+  endif()
+  run(dxf_no_face 1 "" "bracket.part: error: no face named 'nope'\n" ARGS export -o nope.dxf --face nope bracket.part)
+  run(dxf_cylinder 1 "" "bracket.part: error: face mount[1].bore is not a plane perpendicular to X, Y or Z\n"
+      ARGS export -o bore.dxf --face "mount[1].bore" bracket.part)
+  if(EXISTS "${WORK}/nope.dxf" OR EXISTS "${WORK}/bore.dxf")
+    list(APPEND failures "dxf refusals: a file was written")
+  endif()
+  run(dxf_needs_face 2 "" "cad export: a DXF export needs --face NAME\n${usage}" ARGS export -o a.dxf bracket.part)
+  run(face_not_dxf 2 "" "cad export: --face is only for .dxf\n${usage}"
+      ARGS export --face cable_slot.floor -o a.stl bracket.part)
+  run(face_no_name 2 "" "cad export: option '--face' needs a face name\n${usage}" ARGS export bracket.part --face)
+endif()
+
 # --- status 1 ----------------------------------------------------------------------------------
 run(cannot_read 1 "" "cad export: cannot read 'missing.part'\n" ARGS export missing.part)
 run(does_not_parse 1 "" "bad.part:2:1: error: expected '}'\n" ARGS export bad.part)
@@ -192,8 +250,12 @@ run(no_file 2 "" "cad export: no input file\n${usage}" ARGS export)
 run(two_files 2 "" "cad export: more than one input file\n${usage}" ARGS export a.part b.part)
 run(o_last 2 "" "cad export: option '-o' needs a file name\n${usage}" ARGS export bracket.part -o)
 run(unknown 2 "" "cad export: unknown option '--names'\n${usage}" ARGS export --names bracket.part)
-run(format 2 "" "cad export: cannot tell the format of 'a.dxf': use .step, .stp, .stl, .3mf or .obj\n${usage}"
-    ARGS export -o a.dxf bracket.part)
+set(formats ".step, .stp, .stl, .3mf or .obj")
+if(USAGE_DXF)
+  set(formats ".step, .stp, .stl, .3mf, .obj or .dxf")
+endif()
+run(format 2 "" "cad export: cannot tell the format of 'a.dwg': use ${formats}\n${usage}"
+    ARGS export -o a.dwg bracket.part)
 run(unknown_command 2 "" "cad: unknown command 'exprot'\n${usage}" ARGS exprot bracket.part)
 
 if(failures)

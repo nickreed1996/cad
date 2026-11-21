@@ -57,8 +57,8 @@
 
 namespace cad::cli {
 
-// The body tolerance of `cad build`, in mm (D-002): 1e-6.
-inline constexpr double kBuildTolerance = 1e-6;
+// The body tolerance of `cad build`, in mm (D-002): cad::model::kBuildTolerance.
+inline constexpr double kBuildTolerance = cad::model::kBuildTolerance;
 
 // What `cad build` does with one file: the exit status, the text for stdout and for stderr, and the
 // bytes of the STL file (empty when no file is to be written).

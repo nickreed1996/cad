@@ -7,7 +7,7 @@
 # - status 2: usage errors (the message and the usage).
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_EXPLAIN=ON] -P check_cad_names.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_EXPLAIN=ON] [-DUSAGE_MV=ON] [-DUSAGE_DXF=ON] -P check_cad_names.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -36,6 +36,18 @@ string(APPEND usage "       cad names [--] FILE\n")
 if(USAGE_EXPLAIN)
   string(REPLACE "[--faces | --checks]" "[--faces | --checks | --geometry]" usage "${usage}")
   string(APPEND usage "       cad explain [--] FILE NAME\n")
+endif()
+
+# With `cad mv` (T-188) the usage has one more line; tests/CMakeLists.txt passes USAGE_MV once that
+# task's notes exist.
+if(USAGE_MV)
+  string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
+endif()
+
+# With DXF export (T-194) the export usage line names --face; tests/CMakeLists.txt passes USAGE_DXF once
+# that task's notes exist.
+if(USAGE_DXF)
+  string(REPLACE "cad export [-o OUT] [--] FILE" "cad export [-o OUT] [--face NAME] [--] FILE" usage "${usage}")
 endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)

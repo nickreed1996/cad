@@ -7,7 +7,8 @@
 #      library headers; <execution> is banned; CMake files may not use find_package (except
 #      Threads), FetchContent or ExternalProject; no vendored-code directories or submodules.
 #   2. Layer order (docs/architecture.md): code in src/cad/<module>/ may include only its own module
-#      and modules of a strictly lower rank. Project includes are written "cad/<module>/<file>".
+#      and modules of a strictly lower rank. Project includes are written "cad/<module>/<file>",
+#      except the public C header "cad/cad.h" (include/, D-002), which only the api module includes.
 #   3. Documentation (docs/decisions/D-006): every source file starts with a // comment, and every
 #      header has #pragma once.
 # Prints one line per problem and fails if there are any.
@@ -109,6 +110,8 @@ foreach(f IN LISTS src_files other_files)
             list(APPEND errors "${rel}: module '${mod}' (rank ${RANK_${mod}}) may not include '${dep}' (rank ${RANK_${dep}}), see docs/architecture.md")
           endif()
         endif()
+      elseif(h STREQUAL "cad/cad.h" AND mod STREQUAL "api")
+        # The public C header (include/cad/cad.h, D-002) is implemented by the api module only.
       elseif(mod)
         list(APPEND errors "${rel}: write project includes as \"cad/<module>/<file>\" (got \"${h}\")")
       endif()
