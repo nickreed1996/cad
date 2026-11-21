@@ -2,10 +2,13 @@
 // docs/algorithms/diff.md, "Text form"): one line per change, in the order the changes came in.
 //
 // The prefixes are the ones a reader already knows from a text diff, so the lines read like one and
-// grep like one: "-" removed, "+" added, ">" moved, "~" changed. A line is the statement's keyword
-// with its head text after it, put after the labels of the enclosing statements and ": " when there
-// are any; a changed line shows the old head, the arrow and the new head, a moved line ends in
-// " (moved)". The path is not printed: the text is for people to read, the Change list is for tools.
+// grep like one: "-" removed, "+" added, ">" moved, "~" changed and renamed. A line is the
+// statement's keyword with its head text after it, put after the labels of the enclosing statements
+// and ": " when there are any; a changed line shows the old head, the arrow and the new head, a
+// moved line ends in " (moved)", a renamed line ends in " (renamed)" and shows the old head, the
+// arrow and the new head — an op renamed with a `was` record is one line, not a removal and an
+// addition (D-013). The path is not printed: the text is for people to read, the Change list is for
+// tools.
 //
 // The arrow is the one SPEC §7.1 uses, U+2192. It is written in the source as the escaped UTF-8
 // sequence "\xE2\x86\x92" with one space on each side, so no raw arrow byte is stored in this file.
@@ -42,6 +45,8 @@ inline std::string with_head(const std::string& keyword, const std::string& head
 //   moved:   "> " + W + with_head(keyword, new_head) + " (moved)"
 //   changed: "~ " + W + with_head(keyword, old_head), then the arrow, then new_head, or "(none)"
 //            when new_head is empty
+//   renamed: "~ " + W + with_head(keyword, old_head), then the arrow, then new_head, then
+//            " (renamed)"
 // The arrow is U+2192: the bytes "\xE2\x86\x92" with one space on each side. path is not printed.
 // May throw std::bad_alloc.
 inline std::string change_line(const Change& c) {
@@ -56,6 +61,9 @@ inline std::string change_line(const Change& c) {
   case ChangeKind::changed:
     return "~ " + w + detail::with_head(c.keyword, c.old_head) + " \xE2\x86\x92 " +
            (c.new_head.empty() ? std::string("(none)") : c.new_head);
+  case ChangeKind::renamed:
+    return "~ " + w + detail::with_head(c.keyword, c.old_head) + " \xE2\x86\x92 " + c.new_head +
+           " (renamed)";
   }
   return std::string();
 }
