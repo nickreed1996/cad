@@ -1,4 +1,4 @@
-// cad.cpp — the `cad` command-line program (SPEC §10). It has seven commands:
+// cad.cpp — the `cad` command-line program (SPEC §10). It has eight commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
 // build returned and writes the STL file; `cad diff [--faces | --checks | --geometry] [--] OLD NEW`
@@ -14,7 +14,9 @@
 // extension replaced by ".step"; `cad names [--] FILE` prints every generated face name of the part with
 // the statement that created it and that statement's line, one name per line; `cad explain [--] FILE
 // NAME` prints what created a face of the part, the surface it lies on and the checks that name it;
-// `cad --version` prints the version.
+// `cad mv [--] FILE OLD NEW` renames the op of a part file named OLD to NEW and records the rename as a
+// `was "OLD"` statement, writing the file in place with the same temporary-file-and-rename as fmt and
+// never reformating it; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -30,6 +32,8 @@
 // For names: 0 the names were printed; 1 the part cannot be read, parsed or built; 2 bad usage.
 // For explain: 0 the explanation was printed; 1 the part cannot be read, parsed or built or has no face
 // of that name; 2 bad usage.
+// For mv: 0 the op was renamed; 1 the file cannot be read or written, or the rename is refused; 2 bad
+// usage.
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
@@ -44,8 +48,8 @@
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
 // cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/export_cmd.hpp,
-// cad/cli/export_run.hpp, cad/cli/names_cmd.hpp and cad/cli/explain_cmd.hpp; this file only reads files,
-// calls them, writes files and prints.
+// cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp and cad/cli/mv_cmd.hpp; this
+// file only reads files, calls them, writes files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -63,6 +67,7 @@
 #include "cad/cli/export_cmd.hpp"
 #include "cad/cli/export_run.hpp"
 #include "cad/cli/fmt.hpp"
+#include "cad/cli/mv_cmd.hpp"
 #include "cad/cli/names_cmd.hpp"
 #include "cad/core/version.hpp"
 
@@ -76,7 +81,8 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad check [--all] [--rules FILE] [--] FILE\n"
                                 "       cad export [-o OUT] [--] FILE\n"
                                 "       cad names [--] FILE\n"
-                                "       cad explain [--] FILE NAME\n";
+                                "       cad explain [--] FILE NAME\n"
+                                "       cad mv [--] FILE OLD NEW\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -401,6 +407,42 @@ int run_explain_command(std::span<const std::string_view> args) {
   return run.status;
 }
 
+// Handles `cad mv` with the arguments after the command word; returns the exit status. What the rename
+// decided (status, the new text, the line to print, why a rename was refused) comes from
+// cad::cli::rename_op; this reads the part file, replaces it in place the way fmt does and prints. The file
+// is written only once the rename succeeded, so a refused rename leaves it untouched, and the "renamed"
+// line goes to stdout only once the file is written, because a run that printed it and then failed to
+// write would tell the reader about a rename that did not happen.
+int run_mv_command(std::span<const std::string_view> args) {
+  std::string error;
+  const std::optional<cad::cli::MvOptions> options = cad::cli::parse_mv_args(args, error);
+  if (!options) {
+    write_all(stderr, "cad mv: " + error + "\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
+  const std::optional<std::string> contents = read_file(options->file);
+  if (!contents) {
+    write_all(stderr, "cad mv: cannot read '" + options->file + "'\n");
+    return 1;
+  }
+
+  const cad::cli::MvRun run =
+      cad::cli::rename_op(*contents, options->file, options->old_name, options->new_name);
+  if (run.status != 0) {
+    write_all(stderr, run.err);
+    return run.status;
+  }
+
+  if (!write_replacing(options->file, run.text)) {
+    write_all(stderr, "cad mv: cannot write '" + options->file + "'\n");
+    return 1;
+  }
+  write_all(stdout, run.out);
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -459,6 +501,13 @@ int main(int argc, char** argv) {
       args.emplace_back(argv[i]);
     }
     status = run_explain_command(std::span<const std::string_view>(args));
+  } else if (command == "mv") {
+    std::vector<std::string_view> args;
+    args.reserve(static_cast<std::size_t>(argc) - 2);
+    for (int i = 2; i < argc; ++i) {
+      args.emplace_back(argv[i]);
+    }
+    status = run_mv_command(std::span<const std::string_view>(args));
   } else {
     write_all(stderr, "cad: unknown command '" + std::string(command) + "'\n");
     write_all(stderr, kUsage);
