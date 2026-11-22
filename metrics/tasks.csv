@@ -202,3 +202,4 @@ T-201,2026-11-21,S,1,pass,none,4748,semantic conflicts of a merge passed first r
 T-200,2026-11-21,S,1,pass,none,5372,cad merge decisions passed first round
 T-203,2026-11-22,S,1,pass,none,5471,possible rename hints passed first round
 T-202,2026-11-22,S,1,pass,none,4258,cad merge command passed first round
+T-204,2026-11-22,S,1,pass,none,2589,cad diff prints possible renames; passed first round
