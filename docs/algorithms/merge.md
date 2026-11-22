@@ -82,7 +82,8 @@ a check both parents passed) are found by `cad merge`, which builds the merged t
 ## Phase 1 tasks
 1. T-195 `diff/merge_order.hpp`: the order of one block from the two sides' placements (on ids).
 2. T-196 `diff/block_match.hpp`: equal statements; the matching of two blocks with the kept marks.
-3. `diff/merge3.hpp`: the merge plan and the conflicts of three trees.
-4. `diff/merge_text.hpp`: the merged text from the plan; the conflict lines.
+3. T-197 `diff/merge3.hpp`: the merge plan and the conflicts of three trees.
+4. T-198 `diff/merge_text.hpp`: the merged text from the plan; T-199 `diff/merge_report.hpp`: the
+   conflict lines.
 5. `cli/merge_cmd.hpp` and `cad merge BASE OURS THEIRS` (git merge driver form), with the build that
    finds semantic conflicts.
