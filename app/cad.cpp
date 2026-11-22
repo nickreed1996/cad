@@ -1,4 +1,4 @@
-// cad.cpp — the `cad` command-line program (SPEC §10). It has eight commands:
+// cad.cpp — the `cad` command-line program (SPEC §10). It has nine commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
 // build returned and writes the STL file; `cad diff [--faces | --checks | --geometry] [--] OLD NEW`
@@ -16,7 +16,10 @@
 // NAME` prints what created a face of the part, the surface it lies on and the checks that name it;
 // `cad mv [--] FILE OLD NEW` renames the op of a part file named OLD to NEW and records the rename as a
 // `was "OLD"` statement, writing the file in place with the same temporary-file-and-rename as fmt and
-// never reformatting it; `cad --version` prints the version.
+// never reformatting it; `cad merge [-o OUT] [--] BASE OURS THEIRS` merges two edits of one part file by
+// statement — the common ancestor BASE, our side OURS, their side THEIRS — and writes the merged text in
+// canonical form to OURS, or to OUT when -o names one, and writes nothing when anything conflicts;
+// `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -34,11 +37,17 @@
 // of that name; 2 bad usage.
 // For mv: 0 the op was renamed; 1 the file cannot be read or written, or the rename is refused; 2 bad
 // usage.
+// For merge: 0 the file merged; 1 conflicts — statement conflicts, or semantic ones: the merged part does
+// not build, or fails a check both parents passed; 2 bad usage or a file that cannot be read, parsed or
+// written.
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
 //   git config diff.cad.command "cad diff --git"
 //   *.part diff=cad            (in .gitattributes)
+// and the merge command on as its merge driver with these two:
+//   git config merge.cad.driver "cad merge %O %A %B"
+//   echo '*.part merge=cad' >> .gitattributes
 //
 // A file is replaced by writing the new text to `F.fmt-tmp`, closing it and std::rename-ing it onto
 // F, so a write that fails or is interrupted never leaves F half-written. The temporary file is
@@ -48,8 +57,9 @@
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
 // cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/export_cmd.hpp,
-// cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp and cad/cli/mv_cmd.hpp; this
-// file only reads files, calls them, writes files and prints.
+// cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp,
+// cad/cli/merge_cmd.hpp and cad/cli/merge_check.hpp; this file only reads files, calls them, writes
+// files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -67,6 +77,8 @@
 #include "cad/cli/export_cmd.hpp"
 #include "cad/cli/export_run.hpp"
 #include "cad/cli/fmt.hpp"
+#include "cad/cli/merge_check.hpp"
+#include "cad/cli/merge_cmd.hpp"
 #include "cad/cli/mv_cmd.hpp"
 #include "cad/cli/names_cmd.hpp"
 #include "cad/core/version.hpp"
@@ -82,7 +94,8 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad export [-o OUT] [--face NAME] [--] FILE\n"
                                 "       cad names [--] FILE\n"
                                 "       cad explain [--] FILE NAME\n"
-                                "       cad mv [--] FILE OLD NEW\n";
+                                "       cad mv [--] FILE OLD NEW\n"
+                                "       cad merge [-o OUT] [--] BASE OURS THEIRS\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -443,6 +456,55 @@ int run_mv_command(std::span<const std::string_view> args) {
   return 0;
 }
 
+// Handles `cad merge` with the arguments after the command word; returns the exit status. What the merge
+// of statements decided (status, the merged text, the conflict report) comes from cad::cli::merge_sources;
+// whether the merged part builds and passes every check both parents passed comes from
+// cad::cli::semantic_conflicts; this reads the three files, runs that check and writes OUT. The semantic
+// check runs on the merged text before anything is written because a merged part that does not build, or
+// that fails a check both parents passed, is a conflict like two values for one parameter is: OURS and OUT
+// stay exactly as they were and a person resolves it. Nothing is printed on success because git calls this
+// as a merge driver, whose output would land in the middle of git's own report.
+int run_merge_command(std::span<const std::string_view> args) {
+  std::string error;
+  const std::optional<cad::cli::MergeOptions> options = cad::cli::parse_merge_args(args, error);
+  if (!options) {
+    write_all(stderr, "cad merge: " + error + "\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
+  const std::string* const files[3] = {&options->base, &options->ours, &options->theirs};
+  std::string texts[3];
+  for (std::size_t side = 0; side < 3; ++side) {
+    const std::optional<std::string> contents = read_file(*files[side]);
+    if (!contents) {
+      write_all(stderr, "cad merge: cannot read '" + *files[side] + "'\n");
+      return 2;
+    }
+    texts[side] = *contents;
+  }
+
+  const cad::cli::MergeRun run = cad::cli::merge_sources(texts[0], texts[1], texts[2], *options);
+  if (run.status != 0) {
+    write_all(stderr, run.err);
+    return run.status;
+  }
+
+  const std::string semantic =
+      cad::cli::semantic_conflicts(texts[1], texts[2], run.text, options->out);
+  if (!semantic.empty()) {
+    write_all(stderr, semantic);
+    write_all(stderr, "cad merge: semantic conflict in " + options->ours + "\n");
+    return 1;
+  }
+
+  if (!write_replacing(options->out, run.text)) {
+    write_all(stderr, "cad merge: cannot write '" + options->out + "'\n");
+    return 2;
+  }
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -508,6 +570,13 @@ int main(int argc, char** argv) {
       args.emplace_back(argv[i]);
     }
     status = run_mv_command(std::span<const std::string_view>(args));
+  } else if (command == "merge") {
+    std::vector<std::string_view> args;
+    args.reserve(static_cast<std::size_t>(argc) - 2);
+    for (int i = 2; i < argc; ++i) {
+      args.emplace_back(argv[i]);
+    }
+    status = run_merge_command(std::span<const std::string_view>(args));
   } else {
     write_all(stderr, "cad: unknown command '" + std::string(command) + "'\n");
     write_all(stderr, kUsage);
