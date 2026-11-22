@@ -192,3 +192,4 @@ T-192,2026-11-21,S,1,pass,none,4942,dxf_face passed first round; followed the fi
 T-188,2026-11-21,S,1,pass,none,3643,cad mv command passed first round; supervisor fixed one comment typo
 T-193,2026-11-21,S,1,pass,none,2953,dxf_export passed first round
 T-190,2026-11-21,M,1,pass,none,5591,C API passed first round; std::move of a const BuildResult copies the state (harmless)
+T-194,2026-11-21,S,1,pass,none,7321,cad export --face to .dxf; timed out just after writing full notes

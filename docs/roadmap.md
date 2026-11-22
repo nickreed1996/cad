@@ -16,6 +16,16 @@ is done.
   not started.
 - M5 begun: prisms, through holes, plates (T-101, T-103), meshing, STL/3MF/OBJ export, STL/OBJ import.
 
+## Where things stand (2026-11-21)
+- **M6 is complete**: `cad mv` with the `was` record (T-185 to T-188; D-013,
+  docs/algorithms/rename.md), the C API (T-190; docs/algorithms/c_api.md), and DXF export of a named
+  planar face, `cad export --face NAME` (T-191 to T-194; docs/algorithms/dxf.md).
+- M7 begun with the three-way merge (SPEC §7.2; docs/algorithms/merge.md): T-195 the order of a
+  merged block, T-196 equal statements and block matching, T-197 the plan and the conflicts; then
+  the merged text and `cad merge` (git merge driver), whose build finds semantic conflicts.
+- Open for Nick: a recorded rename on one side and an edit of the same op on the other merge cleanly
+  (SPEC §7.2.2 reads as a conflict; §7.2.3 as a merge). See merge.md.
+
 ## Where things stand (2026-11-15, later)
 - **M6 exit reached in the CLI** (T-174): `cad export examples/bracket.part` writes bracket.step, the
   bracket as an AP242 solid (planes, cylinders, lines, circles) with its 23 generative face names in
