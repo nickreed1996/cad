@@ -8,6 +8,18 @@
 // uses diff(1)'s exit statuses: 0 the two files mean the same, 1 there are changes, 2 trouble (here:
 // a file that does not parse). A script branches on the status without reading the text.
 //
+// After the changes it lists the possible renames it found (SPEC §3.5.2, rename_hints, T-203), one
+// per line with a '?' prefix:
+//   $ cad diff old.part new.part
+//   - op pocket "cable_slot"
+//   + op pocket "wire_slot"
+//   ? op pocket "cable_slot" → pocket "wire_slot" (possible rename)
+// The removal and the addition stay exactly as they are — the op is still reported as removed and
+// added — because an op that disappeared and reappeared under another name with nothing else changed
+// may equally be a deletion and a new op that looks alike. The '?' line is an offer, not part of the
+// diff. `cad mv` makes a rename explicit: it writes the `was` record, and an op with that record is
+// one renamed line ending " (renamed)", with no removal, addition or hint.
+//
 // `cad diff --faces OLD NEW` asks that plain form for the other level of the diff (SPEC §7.1 "which
 // named entities appeared, disappeared, moved"; docs/algorithms/diff.md "Identity level"): it builds
 // both part files and prints what happened to the named faces (identity_diff and identity_text, T-173)
@@ -107,6 +119,7 @@
 #include "cad/cli/build_run.hpp"
 #include "cad/cli/check_diff.hpp"
 #include "cad/diff/diff_text.hpp"
+#include "cad/diff/rename_hints.hpp"
 #include "cad/diff/identity_diff.hpp"
 #include "cad/diff/identity_text.hpp"
 #include "cad/diff/renames.hpp"
@@ -316,9 +329,11 @@ inline std::string_view material_of(const cad::lang::SyntaxTree& tree) {
 //      With opt.faces: renames = cad::diff::op_renames(new tree); changes = identity_diff(old body,
 //      detail::renamed_names(old names, renames), new body, new names, kBuildTolerance) and out =
 //      identity_text(changes, kBuildTolerance); status 0 when there are no face changes, else 1.
-//   4. changes = diff_trees(old, new); text = diff_text(changes). Git form: out += text, or
+//   4. changes = diff_trees(old, new); text = diff_text(changes) + rename_hints_text(rename_hints
+//      (old, new)): the source diff, then the possible renames after it. Git form: out += text, or
 //      "no change in meaning\n" when there are no changes; status 0. Plain form: out = text; status 0
-//      when there are no changes, else 1.
+//      when there are no changes, else 1 — a hint needs a removal and an addition, so it never turns
+//      a 0 into a 1.
 // The plain form never looks at present. May throw std::bad_alloc; nothing else.
 inline DiffRun run_diff(const DiffOptions& opt, const DiffInput& old_in, const DiffInput& new_in) {
   DiffRun run;
@@ -454,7 +469,8 @@ inline DiffRun run_diff(const DiffOptions& opt, const DiffInput& old_in, const D
     return run;
   }
   const std::vector<cad::diff::Change> changes = cad::diff::diff_trees(old_tree, new_tree);
-  const std::string text = cad::diff::diff_text(changes);
+  const std::vector<cad::diff::RenameHint> hints = cad::diff::rename_hints(old_tree, new_tree);
+  const std::string text = cad::diff::diff_text(changes) + cad::diff::rename_hints_text(hints);
   if (opt.git) {
     run.out += changes.empty() ? std::string("no change in meaning\n") : text;
     return run;
