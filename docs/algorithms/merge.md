@@ -85,5 +85,14 @@ a check both parents passed) are found by `cad merge`, which builds the merged t
 3. T-197 `diff/merge3.hpp`: the merge plan and the conflicts of three trees.
 4. T-198 `diff/merge_text.hpp`: the merged text from the plan; T-199 `diff/merge_report.hpp`: the
    conflict lines.
-5. `cli/merge_cmd.hpp` and `cad merge BASE OURS THEIRS` (git merge driver form), with the build that
-   finds semantic conflicts.
+5. T-200 `cli/merge_cmd.hpp`: the arguments, and the merged text or the conflict report from three
+   file texts. T-201 `cli/merge_check.hpp`: the semantic conflicts (the merged part does not build,
+   or fails a check both parents passed). T-202 `cad merge [-o OUT] BASE OURS THEIRS` in app/cad.cpp.
+
+## git
+    git config merge.cad.driver "cad merge %O %A %B"
+    echo '*.part merge=cad' >> .gitattributes
+git hands the driver the ancestor, ours and theirs as files and expects the result in ours' file
+(%A) and a status of 0 for a clean merge. With a conflict `cad merge` leaves that file as ours had
+it and returns 1, so git marks the path as conflicted; the conflict lines on stderr say what to
+resolve by hand. Statuses: 0 merged, 1 conflicts, 2 bad usage or a file that cannot be read or parsed.

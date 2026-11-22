@@ -367,6 +367,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
     set(cad_usage_check ON)
   endif()
+  # T-202 adds `cad merge` (after T-200, T-201): one more usage line once its notes exist.
+  set(cad_usage_merge OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-202.md")
+    set(cad_usage_merge ON)
+  endif()
   # T-188 adds `cad mv` (after T-185, T-186, T-187): one more usage line once its notes exist.
   set(cad_usage_mv OFF)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-188.md")
@@ -410,6 +415,7 @@ if(TARGET cad)
                    "-DUSAGE_NAMES=${cad_usage_names}"
                    "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                    "-DUSAGE_MV=${cad_usage_mv}"
+                   "-DUSAGE_MERGE=${cad_usage_merge}"
                    "-DUSAGE_DXF=${cad_usage_dxf}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
@@ -426,6 +432,7 @@ if(TARGET cad)
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
@@ -447,6 +454,7 @@ if(TARGET cad)
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
@@ -467,6 +475,7 @@ if(TARGET cad)
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
   else()
@@ -486,6 +495,7 @@ if(TARGET cad)
                      "-DUSAGE_NAMES=${cad_usage_names}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
@@ -504,6 +514,7 @@ if(TARGET cad)
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_names.cmake")
   else()
@@ -520,6 +531,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_MV=${cad_usage_mv}"
+                     "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_explain.cmake")
   else()
@@ -536,12 +548,28 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
+                     "-DUSAGE_MERGE=${cad_usage_merge}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_mv.cmake")
   else()
     add_test(NAME cli_cad_mv
              COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_mv needs agent-notes/T-188.md"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
     set_tests_properties(cli_cad_mv PROPERTIES LABELS pending)
+  endif()
+  # `cad merge` end to end (T-202): a clean merge, -o, statement and semantic conflicts, usage.
+  if(cad_usage_merge)
+    add_test(NAME cli_cad_merge
+             COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                     "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_merge_work"
+                     "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
+                     "-DLAUNCHER=${cad_cli_launcher}"
+                     "-DUSAGE_DXF=${cad_usage_dxf}"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_merge.cmake")
+  else()
+    add_test(NAME cli_cad_merge
+             COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_merge needs agent-notes/T-202.md"
+                     -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+    set_tests_properties(cli_cad_merge PROPERTIES LABELS pending)
   endif()
 else()
   add_test(NAME cli_cad_fmt

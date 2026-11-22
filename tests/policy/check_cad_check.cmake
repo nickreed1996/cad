@@ -63,6 +63,12 @@ if(USAGE_DXF)
   string(REPLACE "cad export [-o OUT] [--] FILE" "cad export [-o OUT] [--face NAME] [--] FILE" usage "${usage}")
 endif()
 
+# With `cad merge` (T-202) the usage has one more line, the last; tests/CMakeLists.txt passes USAGE_MERGE
+# once that task's notes exist.
+if(USAGE_MERGE)
+  string(APPEND usage "       cad merge [-o OUT] [--] BASE OURS THEIRS\n")
+endif()
+
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
   cmake_parse_arguments(R "" "" "ARGS" ${ARGN})
