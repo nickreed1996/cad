@@ -25,6 +25,12 @@ is done.
   the merged text and `cad merge` (git merge driver), whose build finds semantic conflicts.
 - Open for Nick: a recorded rename on one side and an edit of the same op on the other merge cleanly
   (SPEC §7.2.2 reads as a conflict; §7.2.3 as a merge). See merge.md.
+- Merge chain written through `cad merge` (T-198 to T-202) with the semantic check (T-201); possible
+  renames offered by the diff (SPEC §3.5.2; T-203, T-204).
+- Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
+  Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
+  revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
+  grammar as written, or choose other spellings?
 
 ## Where things stand (2026-11-15, later)
 - **M6 exit reached in the CLI** (T-174): `cad export examples/bracket.part` writes bracket.step, the
