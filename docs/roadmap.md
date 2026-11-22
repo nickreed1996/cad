@@ -30,7 +30,7 @@ is done.
 - **Three-way merge works end to end** (T-195 to T-202). Checked 2026-11-22 as a real git merge
   driver in a scratch repository: two edits of the bracket's pocket on two branches merge to one
   `cad fmt`-clean file; two different depths give the conflict line, status 1, and git marks the path
-  as conflicted. Known wart: under git the count line names git's temporary file
+  as conflicted. Fixed by T-205 (`-p %P`): under git the count line named git's temporary file
   (`.merge_file_XXXX`), not the path; git's `%P` could be passed through a new option.
 - Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
