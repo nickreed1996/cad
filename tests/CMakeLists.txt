@@ -755,6 +755,8 @@ cad_add_test(cli_merge_cmd SOURCES unit/cli/merge_cmd_test.cpp
                       src/cad/diff/merge3.hpp agent-notes/T-200.md)
 cad_add_test(cli_merge_check SOURCES unit/cli/merge_check_test.cpp
              REQUIRES src/cad/cli/merge_check.hpp agent-notes/T-201.md)
+cad_add_test(cli_diff_hints SOURCES unit/cli/diff_hints_test.cpp
+             REQUIRES src/cad/cli/diff_cmd.hpp src/cad/diff/rename_hints.hpp agent-notes/T-204.md)
 cad_add_test(cli_mv_cmd SOURCES unit/cli/mv_cmd_test.cpp
              REQUIRES src/cad/cli/mv_cmd.hpp agent-notes/T-187.md)
 cad_add_test(cli_diff_renames SOURCES unit/cli/diff_renames_test.cpp
