@@ -90,7 +90,7 @@ a check both parents passed) are found by `cad merge`, which builds the merged t
    or fails a check both parents passed). T-202 `cad merge [-o OUT] BASE OURS THEIRS` in app/cad.cpp.
 
 ## git
-    git config merge.cad.driver "cad merge %O %A %B"
+    git config merge.cad.driver "cad merge -p %P %O %A %B"    (-p: T-205; without it, "cad merge %O %A %B")
     echo '*.part merge=cad' >> .gitattributes
 git hands the driver the ancestor, ours and theirs as files and expects the result in ours' file
 (%A) and a status of 0 for a clean merge. With a conflict `cad merge` leaves that file as ours had

@@ -11,7 +11,7 @@
 # - a file that cannot be read or parsed: status 2; usage errors: status 2 with the usage.
 #
 # Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> -DEXAMPLE=<examples/bracket.part>
-#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_DXF=ON] -P check_cad_merge.cmake
+#              [-DLAUNCHER=<cmd|arg|...>] [-DUSAGE_DXF=ON] [-DUSAGE_MERGE_PATH=ON] -P check_cad_merge.cmake
 
 if(NOT EXE OR NOT WORK OR NOT EXAMPLE)
   message(FATAL_ERROR "EXE, WORK and EXAMPLE must be set")
@@ -35,6 +35,12 @@ if(USAGE_DXF)
   string(REPLACE "cad export [-o OUT] [--] FILE" "cad export [-o OUT] [--face NAME] [--] FILE" usage "${usage}")
 endif()
 string(ASCII 226 134 146 arrow)
+
+# With -p PATH (T-205) the merge usage line names it; tests/CMakeLists.txt passes USAGE_MERGE_PATH once
+# that task's notes exist.
+if(USAGE_MERGE_PATH)
+  string(REPLACE "cad merge [-o OUT] [--]" "cad merge [-o OUT] [-p PATH] [--]" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
@@ -158,6 +164,26 @@ if(EXISTS "${WORK}/out.part")
   list(APPEND failures "no_build: out.part was written")
 endif()
 expect_file(no_build added.part "${added}")
+
+# --- -p PATH (T-205): the name the summary lines and the build error use, as git's driver passes it ---
+if(USAGE_MERGE_PATH)
+  file(WRITE "${WORK}/ours.part" "${deeper}")
+  run(path_conflict 1 ""
+      "conflict (parameter): op pocket \"cable_slot\": depth 8 ${arrow} ours: 10, theirs: 12\ncad merge: 1 conflict in parts/bracket.part\n"
+      ARGS merge -p parts/bracket.part base.part ours.part deepest.part)
+  file(WRITE "${WORK}/ours.part" "${deep14}")
+  run(path_semantic 1 "" "${semantic}cad merge: semantic conflict in parts/bracket.part\n"
+      ARGS merge -p parts/bracket.part base.part ours.part tight.part)
+  run(path_no_build 1 ""
+      "conflict (semantic): the merged part does not build\nparts/bracket.part:29:3: error: op: duplicate\ncad merge: semantic conflict in parts/bracket.part\n"
+      ARGS merge -o out.part -p parts/bracket.part base.part added.part renamed.part)
+  # A clean merge with -p still writes OURS (the path is only a name).
+  file(WRITE "${WORK}/ours.part" "${deeper}")
+  run(path_clean 0 "" "" ARGS merge -p parts/bracket.part base.part ours.part theirs.part)
+  expect_file(path_clean ours.part "${want}")
+  run(path_needs 2 "" "cad merge: option '-p' needs a path\n${usage}" ARGS merge base.part ours.part theirs.part -p)
+  file(WRITE "${WORK}/ours.part" "${deep14}")
+endif()
 
 # --- files that cannot be read or parsed ---------------------------------------------------------------
 run(no_base 2 "" "cad merge: cannot read 'missing.part'\n" ARGS merge missing.part ours.part theirs.part)

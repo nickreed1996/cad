@@ -367,6 +367,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-163.md")
     set(cad_usage_check ON)
   endif()
+  # T-205 adds -p PATH to the merge usage line once its notes exist.
+  set(cad_usage_merge_path OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-205.md")
+    set(cad_usage_merge_path ON)
+  endif()
   # T-202 adds `cad merge` (after T-200, T-201): one more usage line once its notes exist.
   set(cad_usage_merge OFF)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-202.md")
@@ -416,6 +421,7 @@ if(TARGET cad)
                    "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                    "-DUSAGE_MV=${cad_usage_mv}"
                    "-DUSAGE_MERGE=${cad_usage_merge}"
+                   "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                    "-DUSAGE_DXF=${cad_usage_dxf}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_fmt.cmake")
   # `cad build` end to end (T-147) on examples/bracket.part, SPEC §0 verbatim.
@@ -433,6 +439,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_build.cmake")
   else()
@@ -455,6 +462,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_diff.cmake")
   else()
@@ -476,6 +484,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check.cmake")
   else()
@@ -496,6 +505,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
@@ -515,6 +525,7 @@ if(TARGET cad)
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_names.cmake")
   else()
@@ -532,6 +543,7 @@ if(TARGET cad)
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_explain.cmake")
   else()
@@ -549,6 +561,7 @@ if(TARGET cad)
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_mv.cmake")
   else()
     add_test(NAME cli_cad_mv
@@ -564,6 +577,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
+                     "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_merge.cmake")
   else()
     add_test(NAME cli_cad_merge
@@ -757,6 +771,8 @@ cad_add_test(cli_merge_check SOURCES unit/cli/merge_check_test.cpp
              REQUIRES src/cad/cli/merge_check.hpp agent-notes/T-201.md)
 cad_add_test(cli_diff_hints SOURCES unit/cli/diff_hints_test.cpp
              REQUIRES src/cad/cli/diff_cmd.hpp src/cad/diff/rename_hints.hpp agent-notes/T-204.md)
+cad_add_test(cli_merge_path SOURCES unit/cli/merge_path_test.cpp
+             REQUIRES src/cad/cli/merge_cmd.hpp agent-notes/T-205.md)
 cad_add_test(cli_mv_cmd SOURCES unit/cli/mv_cmd_test.cpp
              REQUIRES src/cad/cli/mv_cmd.hpp agent-notes/T-187.md)
 cad_add_test(cli_diff_renames SOURCES unit/cli/diff_renames_test.cpp

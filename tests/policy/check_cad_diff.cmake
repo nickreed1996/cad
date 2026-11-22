@@ -75,6 +75,12 @@ if(USAGE_MERGE)
   string(APPEND usage "       cad merge [-o OUT] [--] BASE OURS THEIRS\n")
 endif()
 
+# With -p PATH (T-205) the merge usage line names it; tests/CMakeLists.txt passes USAGE_MERGE_PATH once
+# that task's notes exist.
+if(USAGE_MERGE_PATH)
+  string(REPLACE "cad merge [-o OUT] [--]" "cad merge [-o OUT] [-p PATH] [--]" usage "${usage}")
+endif()
+
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
   cmake_parse_arguments(R "" "" "ARGS" ${ARGN})
