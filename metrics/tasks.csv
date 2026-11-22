@@ -204,3 +204,4 @@ T-203,2026-11-22,S,1,pass,none,5471,possible rename hints passed first round
 T-202,2026-11-22,S,1,pass,none,4258,cad merge command passed first round
 T-204,2026-11-22,S,1,pass,none,2589,cad diff prints possible renames; passed first round
 T-205,2026-11-22,S,1,pass,none,2720,cad merge -p PATH passed first round with one agent
+T-206,2026-11-22,S,1,pass,none,2309,read_circle passed first round with one agent
