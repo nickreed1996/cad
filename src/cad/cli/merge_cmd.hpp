@@ -1,7 +1,8 @@
-// merge_cmd.hpp — the decisions of `cad merge [-o OUT] [--] BASE OURS THEIRS` (SPEC §7.2 and §7.4.1,
-// docs/algorithms/merge.md): what its arguments are, and from the three files' texts the merged file's text
-// or the conflict report — the same form git's merge driver calls, `cad merge %O %A %B`, so OUT is where
-// the result goes and is OURS when -o is not given, because that is where git's driver expects it.
+// merge_cmd.hpp — the decisions of `cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS`
+// (SPEC §7.2 and §7.4.1, docs/algorithms/merge.md): what its arguments are, and from the three files' texts
+// the merged file's text or the conflict report — the same form git's merge driver calls,
+// `cad merge %O %A %B`, so OUT is where the result goes and is OURS when -o is not given, because that is
+// where git's driver expects it.
 //
 // The statuses are diff's and git's: 0 the file merged, its text in text; 1 conflicts, the report in err;
 // 2 trouble, one error line in err.
@@ -52,12 +53,13 @@
 
 namespace cad::cli {
 
-// The three files of `cad merge` and where the result goes.
+// The three files of `cad merge`, where the result goes and the name the messages use.
 struct MergeOptions {
   std::string base;    // the common ancestor
   std::string ours;    // our version
   std::string theirs;  // their version
   std::string out;     // -o OUT; ours when -o is not given (git's driver expects the result there)
+  std::string path;    // -p PATH: the name messages use for the merged file; empty when not given
 };
 
 // Parses the arguments that follow `merge` (args[0] is the first one after it). For each argument a, in
@@ -67,16 +69,21 @@ struct MergeOptions {
 //       "-o": takes the next argument verbatim as out and skips it, so a value starting with '-' stays a
 //         value; no next argument: the error "option '-o' needs a file name" (this test comes first, so a
 //         second -o with no argument after it gives it too); a second -o: "option '-o' given twice";
+//       "-p": takes the next argument verbatim as path and skips it, so a value starting with '-' stays a
+//         value; no next argument: the error "option '-p' needs a path" (this test comes first, so a
+//         second -p with no argument after it gives it too); a second -p: "option '-p' given twice";
 //       any other a starting with '-' (including "-" alone): the error "unknown option '" + a + "'";
 //   - otherwise: a is an operand.
 // After the loop, a number of operands other than 3 is the error "expected the base, ours and theirs files".
-// Returns {operand 0, operand 1, operand 2, out}, out = ours when -o was not given (an empty -o value is a
-// value, so it suppresses that default and a second -o is still "given twice"). std::nullopt on the first
-// refusal with error set to its text (no newline); error is left unchanged on success. Reads args only.
+// Returns {operand 0, operand 1, operand 2, out, path}, out = ours when -o was not given and path = "" when
+// -p was not given (an empty -o value is a value, so it suppresses that default and a second -o is still
+// "given twice"). std::nullopt on the first refusal with error set to its text (no newline); error is left
+// unchanged on success. Reads args only.
 inline std::optional<MergeOptions> parse_merge_args(std::span<const std::string_view> args,
                                                     std::string& error) {
   std::vector<std::string> operands;
   std::optional<std::string> out;
+  std::optional<std::string> path;
   bool files_only = false;
   for (std::size_t i = 0; i < args.size(); ++i) {
     const std::string_view a = args[i];
@@ -98,6 +105,19 @@ inline std::optional<MergeOptions> parse_merge_args(std::span<const std::string_
         ++i;
         continue;
       }
+      if (a == "-p") {
+        if (i + 1 >= args.size()) {
+          error = "option '-p' needs a path";
+          return std::nullopt;
+        }
+        if (path.has_value()) {
+          error = "option '-p' given twice";
+          return std::nullopt;
+        }
+        path = std::string(args[i + 1]);
+        ++i;
+        continue;
+      }
       if (!a.empty() && a[0] == '-') {
         error = "unknown option '" + std::string(a) + "'";
         return std::nullopt;
@@ -114,6 +134,9 @@ inline std::optional<MergeOptions> parse_merge_args(std::span<const std::string_
   opt.ours = operands[1];
   opt.theirs = operands[2];
   opt.out = out.has_value() ? *out : opt.ours;
+  if (path.has_value()) {
+    opt.path = *path;
+  }
   return opt;
 }
 
@@ -148,8 +171,9 @@ inline bool merge_parse(std::string_view text, std::string_view name, cad::lang:
 }  // namespace detail
 
 // Runs `cad merge` on the three files' texts: the merged file's text, or what stopped it.
-// In: base, ours, theirs, the three files' texts; opt, their names for the messages (opt.ours names the
-//   merged file and is where the result goes).
+// In: base, ours, theirs, the three files' texts; opt, their names for the messages (a file that does not
+//   parse is named by opt.base, opt.ours and opt.theirs, the merged file by opt.path when it is not empty,
+//   else opt.ours).
 // Out, in order, the first failure of each step ending the call:
 //   1. detail::merge_parse of base (named opt.base), then ours (opt.ours), then theirs (opt.theirs): on a
 //      failure status 2 with err that line;
@@ -157,7 +181,7 @@ inline bool merge_parse(std::string_view text, std::string_view name, cad::lang:
 //      those trees' positions are positions in ta and tb, the text the lines are cut out of;
 //   3. m = merge_trees(base's tree, ours' canonical tree, theirs' canonical tree); with n conflicts,
 //      status 1 and err = conflicts_text(m.conflicts) + "cad merge: " + n + " conflict" (" conflicts" when
-//      n != 1) + " in " + opt.ours + "\n", text empty;
+//      n != 1) + " in " + N + "\n", text empty, N being opt.path when it is not empty, else opt.ours;
 //   4. merge_text over the plan and the two canonical texts, parsed and formatted: text = that, status 0,
 //      err empty.
 // Steps 2 and 4 cannot fail on a tree the formatter just wrote; should one of them not parse, status 2 with
@@ -203,7 +227,8 @@ inline MergeRun merge_sources(std::string_view base, std::string_view ours,
   if (n > 0) {
     run.status = 1;
     run.err = cad::diff::conflicts_text(m.conflicts) + "cad merge: " + std::to_string(n) +
-              " conflict" + (n == 1 ? "" : "s") + " in " + opt.ours + "\n";
+              " conflict" + (n == 1 ? "" : "s") + " in " + (opt.path.empty() ? opt.ours : opt.path) +
+              "\n";
     return run;
   }
 

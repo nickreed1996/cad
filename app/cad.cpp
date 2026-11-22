@@ -16,10 +16,11 @@
 // NAME` prints what created a face of the part, the surface it lies on and the checks that name it;
 // `cad mv [--] FILE OLD NEW` renames the op of a part file named OLD to NEW and records the rename as a
 // `was "OLD"` statement, writing the file in place with the same temporary-file-and-rename as fmt and
-// never reformatting it; `cad merge [-o OUT] [--] BASE OURS THEIRS` merges two edits of one part file by
-// statement — the common ancestor BASE, our side OURS, their side THEIRS — and writes the merged text in
-// canonical form to OURS, or to OUT when -o names one, and writes nothing when anything conflicts;
-// `cad --version` prints the version.
+// never reformatting it; `cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS` merges two edits of one part
+// file by statement — the common ancestor BASE, our side OURS, their side THEIRS — and writes the merged
+// text in canonical form to OURS, or to OUT when -o names one, and writes nothing when anything conflicts;
+// PATH is the name the conflict messages use for the merged file, OURS when -p is not given, and the merged
+// text still goes to OUT; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -46,7 +47,7 @@
 //   git config diff.cad.command "cad diff --git"
 //   *.part diff=cad            (in .gitattributes)
 // and the merge command on as its merge driver with these two:
-//   git config merge.cad.driver "cad merge %O %A %B"
+//   git config merge.cad.driver "cad merge -p %P %O %A %B"
 //   echo '*.part merge=cad' >> .gitattributes
 //
 // A file is replaced by writing the new text to `F.fmt-tmp`, closing it and std::rename-ing it onto
@@ -95,7 +96,7 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad names [--] FILE\n"
                                 "       cad explain [--] FILE NAME\n"
                                 "       cad mv [--] FILE OLD NEW\n"
-                                "       cad merge [-o OUT] [--] BASE OURS THEIRS\n";
+                                "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -490,11 +491,13 @@ int run_merge_command(std::span<const std::string_view> args) {
     return run.status;
   }
 
+  const std::string semantic_name = options->path.empty() ? options->out : options->path;
   const std::string semantic =
-      cad::cli::semantic_conflicts(texts[1], texts[2], run.text, options->out);
+      cad::cli::semantic_conflicts(texts[1], texts[2], run.text, semantic_name);
   if (!semantic.empty()) {
+    const std::string conflict_name = options->path.empty() ? options->ours : options->path;
     write_all(stderr, semantic);
-    write_all(stderr, "cad merge: semantic conflict in " + options->ours + "\n");
+    write_all(stderr, "cad merge: semantic conflict in " + conflict_name + "\n");
     return 1;
   }
 
