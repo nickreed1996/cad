@@ -3,10 +3,11 @@
 // the part, writes the file and prints; every decision it makes about the arguments is here, so each rule
 // below is unit-testable without a file system.
 //
-// Usage: cad export [-o OUT] [--] FILE
+// Usage: cad export [-o OUT] [--face NAME] [--] FILE
 //
 // FILE is a part file. The extension of OUT picks the format: ".step" or ".stp" is STEP AP242, ".stl" is
-// binary STL, ".3mf" is 3MF and ".obj" is Wavefront OBJ. Any other extension is refused.
+// binary STL, ".3mf" is 3MF, ".obj" is Wavefront OBJ and ".dxf" is DXF R12 — the profile of the face
+// --face names (docs/algorithms/dxf.md). Any other extension is refused.
 //
 // Why the format comes from OUT's extension. One rule, the obvious one, is all that is needed to say
 // which format to write, and it is the rule the other tools use when they write by file name. A
@@ -17,13 +18,25 @@
 // is the format the other CAD tools open as a solid (M6 exit), so the default writes the file a person
 // is most likely to want. Replacing the extension keeps the output next to the part it came from.
 //
+// Why the default OUT of a --face export is FILE with ".dxf". --face already says which face to draw, so
+// all the default has left to say is the format; swapping ".step" for ".dxf" keeps that same rule of
+// putting the output next to the part it came from, and keeps the name the same for both exports.
+//
+// Why --face is required for ".dxf" and refused for the other formats. A DXF is the 2D profile of one
+// face, so without a name there is nothing to say which face the file draws; STEP, STL, 3MF and OBJ are
+// the whole part, where a face name would name nothing.
+//
 // The argument rules (parse_export_args), checked per argument in argument order: "--" switches to
 // file-only mode and is not itself a file; "-o" takes the argument after it as the output file name and
 // skips it, so it is never read as an option, and a second -o or a -o with nothing after it is an error;
-// any other argument starting with '-' (including "-" alone) is an unknown option; anything else is the
-// input file, and a second one is an error. After the loop, no file is an error, and only then is the
-// default OUT derived from FILE, so the format error names the file that would be written. The first
-// error in argument order wins, and error is left unchanged on success.
+// "--face" takes the argument after it as the face name and skips it the same way, and a second --face,
+// a --face with nothing after it or a --face whose name is empty is an error; any other argument starting
+// with '-' (including "-" alone) is an unknown option; anything else is the input file, and a second one
+// is an error. After the loop, in this order: no file is an error; only then is the default OUT derived
+// from FILE, ending ".dxf" rather than ".step" when --face was given, so the format error names the file
+// that would be written; an OUT whose extension names no format is an error; a format of ".dxf" without
+// --face is an error, and --face with any other format is an error. The first error in argument order
+// wins, and error is left unchanged on success.
 //
 // Why -o takes the next argument verbatim. A file name may start with '-': the argument after -o names
 // the file to write, it is not an option, so `cad export -o -out.step bracket.part` writes "-out.step"
@@ -58,14 +71,15 @@
 namespace cad::cli {
 
 // The file formats cad export writes.
-enum class ExportFormat : std::uint8_t { step, stl, threemf, obj };
+enum class ExportFormat : std::uint8_t { step, stl, threemf, obj, dxf };
 
-// The options of `cad export`: the part file to read, the file to write, and the format read back from
-// out's extension.
+// The options of `cad export`: the part file to read, the file to write, the format read back from
+// out's extension, and the face a DXF export draws.
 struct ExportOptions {
   std::string file;                          // the part file
   std::string out;                           // where to write: -o, or default_export_path(file)
   ExportFormat format = ExportFormat::step;  // from out's extension
+  std::string face;                          // --face NAME; empty when not given
 };
 
 namespace detail {
@@ -101,9 +115,9 @@ inline bool equal_ignore_ascii_case(std::string_view a, std::string_view b) {
 
 // The format to write path as, read from its extension. Inputs: path, a file name, with no requirement
 // on case ("BRACKET.STP" and "Bracket.Stp" are the step format). Returns step for "step" or "stp", stl
-// for "stl", threemf for "3mf" and obj for "obj"; std::nullopt when path has no extension and for any
-// other extension, including the empty one of "a." and an unknown one such as "steps". O(length of
-// path); pure, so safe to call concurrently.
+// for "stl", threemf for "3mf", obj for "obj" and dxf for "dxf"; std::nullopt when path has no extension
+// and for any other extension, including the empty one of "a." and an unknown one such as "steps".
+// O(length of path); pure, so safe to call concurrently.
 inline std::optional<ExportFormat> export_format(std::string_view path) {
   const auto dot = detail::extension_dot(path);
   if (!dot)
@@ -117,6 +131,8 @@ inline std::optional<ExportFormat> export_format(std::string_view path) {
     return ExportFormat::threemf;
   if (detail::equal_ignore_ascii_case(ext, "obj"))
     return ExportFormat::obj;
+  if (detail::equal_ignore_ascii_case(ext, "dxf"))
+    return ExportFormat::dxf;
   return std::nullopt;
 }
 
@@ -132,19 +148,23 @@ inline std::string default_export_path(std::string_view file) {
   return result;
 }
 
-// The decisions of `cad export [-o OUT] [--] FILE`. Inputs: args, the arguments after `export`, read
-// only; error, set to the refusal's text (no newline) on the first refusal and left unchanged on
-// success. Returns the file, the output path (-o, or default_export_path(file) when -o was absent) and
-// the format read from the output path's extension, or std::nullopt when refused: a -o with nothing
-// after it, -o twice, an argument starting with '-' that is not one of the above ("-" alone included), a
-// second input file, no input file, or an output path whose extension names no format. "--" switches to
-// file-only mode, after which every argument is a file; -o takes the next argument verbatim. The first
-// refusal in argument order wins. O(arguments + their lengths); safe to call concurrently.
+// The decisions of `cad export [-o OUT] [--face NAME] [--] FILE`. Inputs: args, the arguments after
+// `export`, read only; error, set to the refusal's text (no newline) on the first refusal and left
+// unchanged on success. Returns the file, the output path (-o, or default_export_path(file) when -o was
+// absent, ending ".dxf" rather than ".step" when --face was given), the format read from the output
+// path's extension and the face name, or std::nullopt when refused: a -o with nothing after it, -o
+// twice, a --face with nothing after it or an empty name, --face twice, an argument starting with '-'
+// that is not one of the above ("-" alone included), a second input file, no input file, an output path
+// whose extension names no format, a .dxf output without --face, or --face with any other format. "--"
+// switches to file-only mode, after which every argument is a file; -o and --face take the next argument
+// verbatim. The first refusal in argument order wins. O(arguments + their lengths); safe to call
+// concurrently.
 inline std::optional<ExportOptions> parse_export_args(std::span<const std::string_view> args,
                                                       std::string& error) {
   ExportOptions options;
   bool files_only = false;
   bool out_given = false;
+  bool face_given = false;
   bool file_given = false;
   for (std::size_t i = 0; i < args.size(); ++i) {
     const std::string_view a = args[i];
@@ -167,6 +187,20 @@ inline std::optional<ExportOptions> parse_export_args(std::span<const std::strin
         ++i;
         continue;
       }
+      if (a == "--face") {
+        if (i + 1 == args.size() || args[i + 1].empty()) {
+          error = "option '--face' needs a face name";
+          return std::nullopt;
+        }
+        if (face_given) {
+          error = "option '--face' given twice";
+          return std::nullopt;
+        }
+        options.face = std::string(args[i + 1]);
+        face_given = true;
+        ++i;
+        continue;
+      }
       if (!a.empty() && a.front() == '-') {
         error = "unknown option '" + std::string(a) + "'";
         return std::nullopt;
@@ -183,11 +217,27 @@ inline std::optional<ExportOptions> parse_export_args(std::span<const std::strin
     error = "no input file";
     return std::nullopt;
   }
-  if (!out_given)
+  if (!out_given) {
     options.out = default_export_path(options.file);
+    if (face_given) {
+      // default_export_path always ends with the 5 characters of kStepSuffix, so a DXF default keeps
+      // the base name and only changes the format the extension names.
+      static constexpr std::string_view kStepSuffix = ".step";
+      options.out.replace(options.out.size() - kStepSuffix.size(), kStepSuffix.size(), ".dxf");
+    }
+  }
   const auto format = export_format(options.out);
   if (!format) {
-    error = "cannot tell the format of '" + options.out + "': use .step, .stp, .stl, .3mf or .obj";
+    error = "cannot tell the format of '" + options.out +
+            "': use .step, .stp, .stl, .3mf, .obj or .dxf";
+    return std::nullopt;
+  }
+  if (*format == ExportFormat::dxf && !face_given) {
+    error = "a DXF export needs --face NAME";
+    return std::nullopt;
+  }
+  if (*format != ExportFormat::dxf && face_given) {
+    error = "--face is only for .dxf";
     return std::nullopt;
   }
   options.format = *format;

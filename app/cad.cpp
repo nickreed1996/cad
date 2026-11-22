@@ -79,7 +79,7 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE "
                                 "NEW-HEX NEW-MODE\n"
                                 "       cad check [--all] [--rules FILE] [--] FILE\n"
-                                "       cad export [-o OUT] [--] FILE\n"
+                                "       cad export [-o OUT] [--face NAME] [--] FILE\n"
                                 "       cad names [--] FILE\n"
                                 "       cad explain [--] FILE NAME\n"
                                 "       cad mv [--] FILE OLD NEW\n";

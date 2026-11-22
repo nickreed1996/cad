@@ -3,16 +3,18 @@
 // the part file, writes the bytes and prints.
 //
 // Where each decision lives: the arguments in cad/cli/export_cmd.hpp (T-170), the STEP AP242 file in
-// cad/io/step_part.hpp (T-169), the mesh as in cad build (part_mesh, cad/cli/build_cmd.hpp), and the
-// three mesh formats in cad/io/stl.hpp, cad/io/threemf.hpp and cad/io/obj.hpp. Parsing and building
-// are `cad build`'s: detail::parse_text, build_part at kBuildTolerance, build_error_line.
+// cad/io/step_part.hpp (T-169), the mesh as in cad build (part_mesh, cad/cli/build_cmd.hpp), the three
+// mesh formats in cad/io/stl.hpp, cad/io/threemf.hpp and cad/io/obj.hpp, and the DXF of one face in
+// cad/cli/export_dxf.hpp (T-193). Parsing and building are `cad build`'s: detail::parse_text, build_part
+// at kBuildTolerance, build_error_line.
 //
 // The exit status: 0 the output was written; 1 the part cannot be exported — it does not parse, is
-// not a part, does not build, STEP refuses it, or it cannot be meshed; 2 bad usage, which is the
-// program's decision, not this file's.
+// not a part, does not build, STEP refuses it, it cannot be meshed, or a DXF export has no profile for
+// the face --face names; 2 bad usage, which is the program's decision, not this file's.
 //
-// Why STEP is written from the B-rep and the other three from the mesh: STEP keeps the exact planes
-// and cylinders and the face names (SPEC §11.3), while STL, 3MF and OBJ are triangle formats anyway.
+// Why STEP is written from the B-rep, the DXF from the B-rep face and the other three from the mesh:
+// STEP keeps the exact planes and cylinders and the face names (SPEC §11.3), a DXF is one face's profile,
+// while STL, 3MF and OBJ are triangle formats anyway.
 //
 // The STL header is "cad export"; the OBJ object name is the part's name; the STEP header carries
 // cad::core::version().
@@ -41,6 +43,7 @@
 #include "cad/cli/build_run.hpp"
 #include "cad/cli/check_cmd.hpp"
 #include "cad/cli/export_cmd.hpp"
+#include "cad/cli/export_dxf.hpp"
 #include "cad/core/version.hpp"
 #include "cad/io/obj.hpp"
 #include "cad/io/step_part.hpp"
@@ -103,6 +106,8 @@ inline std::string step_refusal_text(const cad::io::StepBrepCheck& check,
 //        pm.error + "\n". Else stl: bytes = stl_binary(pm.mesh, "cad export"); threemf: t =
 //        threemf(pm.mesh), when std::nullopt err = opt.file + ": error: cannot write 3MF\n", else
 //        bytes = *t; obj: bytes = the characters of obj_text(pm.mesh, part).
+//      - dxf: d = dxf_export(b.state.body, names, opt.face, part); when !d.ok: err = opt.file +
+//        ": error: " + d.error + "\n"; else bytes = the characters of d.text.
 //   5. out = part + ": wrote " + opt.out + "\n"; status 0.
 // Cost: the build dominates. Reads source and opt only, so concurrent calls are safe.
 inline ExportRun run_export(std::string_view source, const ExportOptions& opt) {
@@ -166,6 +171,18 @@ inline ExportRun run_export(std::string_view source, const ExportOptions& opt) {
       for (const char c : text)
         run.bytes.push_back(static_cast<std::uint8_t>(static_cast<unsigned char>(c)));
     }
+    break;
+  }
+  case ExportFormat::dxf: {
+    const DxfExport d = dxf_export(b.state.body, names, opt.face, part);
+    if (!d.ok) {
+      run.status = 1;
+      run.err = opt.file + ": error: " + d.error + "\n";
+      return run;
+    }
+    run.bytes.reserve(d.text.size());
+    for (const char c : d.text)
+      run.bytes.push_back(static_cast<std::uint8_t>(static_cast<unsigned char>(c)));
     break;
   }
   }
