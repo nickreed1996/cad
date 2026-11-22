@@ -27,6 +27,11 @@ is done.
   (SPEC §7.2.2 reads as a conflict; §7.2.3 as a merge). See merge.md.
 - Merge chain written through `cad merge` (T-198 to T-202) with the semantic check (T-201); possible
   renames offered by the diff (SPEC §3.5.2; T-203, T-204).
+- **Three-way merge works end to end** (T-195 to T-202). Checked 2026-11-22 as a real git merge
+  driver in a scratch repository: two edits of the bracket's pocket on two branches merge to one
+  `cad fmt`-clean file; two different depths give the conflict line, status 1, and git marks the path
+  as conflicted. Known wart: under git the count line names git's temporary file
+  (`.merge_file_XXXX`), not the path; git's `%P` could be passed through a new option.
 - Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
