@@ -8,15 +8,30 @@
 //     corner_radius 3
 //   }
 //
+//   op pocket "boss_seat" {
+//     setup top
+//     profile circle(center: (50, 30), diameter: 12)
+//     depth 8
+//   }
+//
 // The build dispatches on OpKind::pocket and calls this once per op; that build task comes later.
 //
-// Two paths, because the corners decide the method. Without corner_radius the pocket has square
-// corners: pocket (T-125) subtracts a box tool with the planar boolean, and its result is named like
-// any boolean op — carry_names and split_names through name_boolean_result (run_ops.hpp). With
-// corner_radius the two corner walls of each corner are cylindrical, which the planar boolean cannot
-// cut, so rounded_pocket (T-133) builds the faces with the Euler operators instead. That is a recess,
-// and a recess works only for a profile lying strictly inside one planar face of the body
-// (docs/algorithms/recess.md): a rounded pocket that would cross an edge is refused, not approximated.
+// Three paths. The profile shape decides first: read_rect answers unknown_shape for a profile that is
+// not a rect, and read_circle then takes the statement. A `circle` is a flat-bottomed round pocket cut
+// by round_hole; a `rect` is cut by one of two methods, and corner_radius decides which. Without
+// corner_radius the pocket has square corners: pocket (T-125) subtracts a box tool with the planar
+// boolean, and its result is named like any boolean op — carry_names and split_names through
+// name_boolean_result (run_ops.hpp). With corner_radius the two corner walls of each corner are
+// cylindrical, which the planar boolean cannot cut, so rounded_pocket (T-133) builds the faces with
+// the Euler operators instead. round_hole and rounded_pocket are both recesses, and a recess works only
+// for a profile lying strictly inside one planar face of the body (docs/algorithms/recess.md): a
+// rounded or a round pocket that would cross an edge is refused, not approximated.
+//
+// Why a circle's cylinder is `wall` and not `bore`: the role names belong to the op type, so a rule
+// that asks for a pocket's walls finds them. A hole is drilled and its cylinder is a bore — it carries
+// the thread or the fit — while a pocket's cylinder is what the end mill leaves behind, and one wall
+// needs no side. Why corner_radius on a circle is an error rather than a statement to ignore: a
+// statement that changes nothing lets two files that differ mean the same part.
 //
 // Why `corner_radius 0` is an error rather than a way to write square corners: op_length accepts only
 // a finite length > 0, so there is one way to say square corners — leave the statement out. Only a
@@ -27,7 +42,7 @@
 // failure ends the call with the state unchanged, reported with the statement that caused it (and the
 // expression, for a profile component or an argument). The op's own failure is reported against the
 // op statement, with its error enum as an integer: PocketError for the square path under
-// RunError::op, RecessOpError for the rounded one under RunError::recess.
+// RunError::op, RecessOpError for the rounded and the round one under RunError::recess.
 //
 // Why a recess's names need no carry or split step: the Euler operators append the recess's faces
 // after the body's old ones, so every old face keeps its index and therefore its name, and the face
@@ -38,12 +53,13 @@
 //
 // On the bracket, after top_face, a pocket named cable_slot leaves the six names of the milled stock
 // and appends cable_slot.floor, cable_slot.wall[-Y], cable_slot.corner[+X-Y], cable_slot.wall[+X], ...
-// (the role table of docs/algorithms/naming.md, SPEC §3.1).
+// (the role table of docs/algorithms/naming.md, SPEC §3.1). A round pocket named boss_seat appends
+// boss_seat.wall, boss_seat.floor, in that order.
 //
-// Cost: the op's own (pocket's or rounded_pocket's) plus recess_roles' one pass over the op's floor
-// and wall lists, with one curve point per cylindrical wall. The square path adds
+// Cost: the op's own (pocket's, rounded_pocket's or round_hole's) plus recess_roles' one pass over the
+// op's floor and wall lists, with one curve point per cylindrical wall. The square path adds
 // name_boolean_result's cost — two face_neighbours calls and the two naming passes (run_ops.hpp);
-// the rounded path only copies the old names and appends the new ones.
+// the rounded and the round path only copy the old names and append the new ones.
 //
 // Thread safety: reads the OpContext and the OpRecord and writes only the PartState it is given, and
 // the naming helpers read their inputs only, so two builds of different parts may run in parallel.
@@ -61,6 +77,7 @@
 #include "cad/model/op_args.hpp"
 #include "cad/model/op_list.hpp"
 #include "cad/model/profile.hpp"
+#include "cad/model/profile_circle.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/ops/face_mill.hpp"
 #include "cad/ops/pocket.hpp"
@@ -89,20 +106,36 @@ inline std::vector<std::string> recess_names(std::span<const std::string> before
   return out;
 }
 
-// Run a pocket op: the boolean pocket with square corners when the op has no corner_radius statement,
-// rounded_pocket when it has one. Inputs: state the part so far, ctx the tree, parameters, file unit
-// factor, setups and body tolerance, op the op record (its name the base name of the new faces). On
-// success error == none and state holds the new body and the new names; on failure error says which
-// step failed and state is unchanged. Steps, the first failure ending the call:
+// Run a pocket op: for a `circle` profile the recess of round_hole; for a `rect` profile the boolean
+// pocket with square corners when the op has no corner_radius statement, rounded_pocket when it has
+// one. Inputs: state the part so far, ctx the tree, parameters, file unit factor, setups and body
+// tolerance, op the op record (its name the base name of the new faces). On success error == none and
+// state holds the new body and the new names; on failure error says which step failed and state is
+// unchanged. Steps, the first failure ending the call:
 //   1. s = op_setup(*ctx.tree, op.stmt, ctx.setups); setup unless none (arg = s.error, stmt = s.stmt).
-//   2. rect = read_rect(*ctx.tree, op.stmt, ctx.params, ctx.file_factor); profile unless none
-//      (profile = rect.error, stmt = rect.stmt, expr = rect.expr).
+//   2. rect = read_rect(*ctx.tree, op.stmt, ctx.params, ctx.file_factor). When rect.error ==
+//      ProfileError::unknown_shape the profile is not a rect, so circle = read_circle(*ctx.tree,
+//      op.stmt, ctx.params, ctx.file_factor) and profile unless circle.error is none (profile =
+//      circle.error, stmt = circle.stmt, expr = circle.expr) — a shape that is neither is
+//      unknown_shape again, at the same statement and call. Otherwise profile unless rect.error is
+//      none (profile = rect.error, stmt = rect.stmt, expr = rect.expr). A profile that gets past this
+//      step with rect.error == unknown_shape is a circle.
 //   3. d = op_length(*ctx.tree, op.stmt, "depth", ctx.params, ctx.file_factor); argument unless none
 //      (arg, stmt, expr from d).
 //   4. cr = op_length(*ctx.tree, op.stmt, "corner_radius", ctx.params, ctx.file_factor); argument
 //      unless cr.error is none or missing (arg, stmt, expr from cr). (So `corner_radius 0` is an
 //      error: leave the statement out for square corners.)
+//   4b. A circle with cr.error == none: argument (arg = ArgError::bad_form, stmt = cr.stmt, expr 0).
+//      (A circle has no corners.)
 //   5. access = ctx.setups[s.index].access.
+//   5b. A circle:
+//        rc = cad::ops::round_hole(state.body, access, circle.center, 0.5 * circle.diameter, d.mm,
+//        ctx.tol); recess unless none (op_error = static_cast<std::uint8_t>(rc.error),
+//        stmt = op.stmt);
+//        axis from cad::ops::detail::access_axis(access, axis, positive) (it holds: round_hole
+//        checked it); roles = cad::ops::recess_roles(rc.body, rc.topo, axis, true) with every role
+//        equal to "bore" replaced by "wall"; names = recess_names(state.names, op.name, roles);
+//        state.body = std::move(rc.body); state.names = std::move(names).
 //   6. cr.error == missing (square corners):
 //        r = cad::ops::pocket(state.body, access, rect.center, rect.size, d.mm, ctx.tol); op unless
 //        none (op_error = static_cast<std::uint8_t>(r.error), stmt = op.stmt);
@@ -126,15 +159,28 @@ inline RunResult run_pocket(PartState& state, const OpContext& ctx, const OpReco
     out.stmt = s.stmt;
     return out;
   }
-  // 2. the profile.
+  // 2. the profile: a rect, or a circle when the rect reader says the shape is not its own.
   const RectResult rect = read_rect(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
-  if (rect.error != ProfileError::none) {
+  CircleResult circle;
+  if (rect.error == ProfileError::unknown_shape) {
+    circle = read_circle(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
+    if (circle.error != ProfileError::none) {
+      out.error = RunError::profile;
+      out.profile = circle.error;
+      out.stmt = circle.stmt;
+      out.expr = circle.expr;
+      return out;
+    }
+  } else if (rect.error != ProfileError::none) {
     out.error = RunError::profile;
     out.profile = rect.error;
     out.stmt = rect.stmt;
     out.expr = rect.expr;
     return out;
   }
+  // A surviving unknown_shape is the one where read_circle succeeded, since any other outcome
+  // returned above: that and nothing else is what makes the profile a circle.
+  const bool is_circle = rect.error == ProfileError::unknown_shape;
   // 3. the depth.
   const LengthArg d = op_length(*ctx.tree, op.stmt, "depth", ctx.params, ctx.file_factor);
   if (d.error != ArgError::none) {
@@ -153,8 +199,40 @@ inline RunResult run_pocket(PartState& state, const OpContext& ctx, const OpReco
     out.expr = cr.expr;
     return out;
   }
+  // 4b. a circle has no corners, so a corner_radius that read has no meaning to give.
+  if (is_circle && cr.error == ArgError::none) {
+    out.error = RunError::argument;
+    out.arg = ArgError::bad_form;
+    out.stmt = cr.stmt;
+    out.expr = 0;
+    return out;
+  }
   // 5. the access direction of the op's setup.
   const cad::math::Vec3 access = ctx.setups[s.index].access;
+  if (is_circle) {
+    // 5b. the circle: the recess of a round profile. Its cylinder is the wall an end mill leaves,
+    // and a pocket's wall is named "wall", not the "bore" recess_roles gives a hole's cylinder.
+    const cad::ops::RecessOpResult rc = cad::ops::round_hole(state.body, access, circle.center,
+                                                             0.5 * circle.diameter, d.mm, ctx.tol);
+    if (rc.error != cad::ops::RecessOpError::none) {
+      out.error = RunError::recess;
+      out.op_error = static_cast<std::uint8_t>(rc.error);
+      out.stmt = op.stmt;
+      return out;
+    }
+    std::uint8_t axis = 0;
+    bool positive = false;
+    (void)cad::ops::detail::access_axis(access, axis, positive);
+    std::vector<std::string> roles = cad::ops::recess_roles(rc.body, rc.topo, axis, true);
+    for (std::string& role : roles) {
+      if (role == "bore")
+        role = "wall";
+    }
+    std::vector<std::string> names = recess_names(state.names, op.name, roles);
+    state.body = std::move(rc.body);
+    state.names = std::move(names);
+    return out;
+  }
   if (cr.error == ArgError::missing) {
     // 6. square corners: the boolean pocket, named like a boolean op.
     const cad::ops::PocketResult r =
