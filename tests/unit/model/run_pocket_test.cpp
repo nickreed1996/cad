@@ -221,7 +221,7 @@ CAD_TEST(errors) {
                          "  }\n"
                          "  op pocket \"c\" {\n"                                     // 19
                          "    setup top\n"
-                         "    profile circle(center: (50, 30), size: (40, 12))\n"   // 21
+                         "    profile slot(center: (50, 30), size: (40, 12))\n"     // 21
                          "    depth 8\n"
                          "  }\n"
                          "  op pocket \"d\" {\n"                                     // 24
@@ -285,7 +285,7 @@ CAD_TEST(errors) {
               r.stmt == p.ops.ops[2].stmt && r.expr == 0u && unchanged(s));
     CAD_CHECK(r.arg == m::ArgError::none);
   }
-  {  // c: not a rect
+  {  // c: not a rect or a circle
     m::PartState s = before;
     const m::RunResult r = run(3, s);
     CAD_CHECK(r.error == m::RunError::profile && r.profile == m::ProfileError::unknown_shape && unchanged(s));

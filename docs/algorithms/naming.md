@@ -35,7 +35,13 @@ Each op type documents the roles of its tool faces. The phase 1 table:
 | pocket (rect) | 1 (base) | `floor` | `cable_slot.floor` |
 | pocket (rect) | 2 + k (side over rect edge k) | `wall[<side>]` | `cable_slot.wall[+X]` |
 | pocket (corner radius, later) | the corner cylinders | `corner[<side><side>]` | `cable_slot.corner[+X+Y]` |
+| pocket (circle, T-207) | the one cylinder wall | `wall` | `boss_seat.wall` |
+| pocket (circle, T-207) | the bottom | `floor` | `boss_seat.floor` |
 | hole (later) | the cylinder, the cone tip | `bore`, `tip` | `mount[3].bore` |
+
+A round pocket (`profile circle(...)`) has one wall, so the role is `wall` with no side; it is a
+pocket's wall, not a hole's `bore`: the op type decides the role names (SPEC §3.1.1), and a check that
+asks for a pocket's walls finds it. Its faces are made in the order wall, floor.
 
 `<side>` of a pocket wall names the profile element: the rectangle's edge on the + or - side of a
 profile axis, written with the part axis it maps to under D-012. The wall on the u1 side of a rect in a

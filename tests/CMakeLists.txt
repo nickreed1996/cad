@@ -643,6 +643,8 @@ cad_add_test(ops_face_mill SOURCES unit/ops/face_mill_test.cpp
              REQUIRES src/cad/ops/face_mill.hpp src/cad/ops/boolean.hpp agent-notes/T-123.md)
 cad_add_test(model_profile SOURCES unit/model/profile_test.cpp
              REQUIRES src/cad/model/profile.hpp src/cad/model/op_args.hpp agent-notes/T-124.md)
+cad_add_test(model_run_pocket_circle SOURCES unit/model/run_pocket_circle_test.cpp
+             REQUIRES src/cad/model/run_pocket.hpp src/cad/model/profile_circle.hpp agent-notes/T-207.md)
 cad_add_test(model_profile_circle SOURCES unit/model/profile_circle_test.cpp
              REQUIRES src/cad/model/profile_circle.hpp src/cad/model/profile.hpp agent-notes/T-206.md)
 cad_add_test(ops_pocket SOURCES unit/ops/pocket_test.cpp
