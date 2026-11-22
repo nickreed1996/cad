@@ -32,6 +32,11 @@ is done.
   `cad fmt`-clean file; two different depths give the conflict line, status 1, and git marks the path
   as conflicted. Fixed by T-205 (`-p %P`): under git the count line named git's temporary file
   (`.merge_file_XXXX`), not the path; git's `%P` could be passed through a new option.
+- MVP gaps of SPEC §4 being closed without new syntax: the inline `circle` profile (T-206) and the
+  round pocket it gives (T-207). Left of §4.2.4: `slot` and `polygon` profiles. Left of §4.1/§4.4:
+  `contour`, `edge_break`, `extrude`, `revolve`, circular patterns, the other hole types. Follow-up
+  for checks: a round pocket's wall is not yet looked at by the corner rules (a pocket narrower than
+  the smallest tool passes).
 - Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
