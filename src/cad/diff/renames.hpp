@@ -46,7 +46,7 @@ struct OpRename {
 // vectors, as a parsed tree guarantees. Returns an empty vector when the tree records no rename.
 inline std::vector<OpRename> op_renames(const cad::lang::SyntaxTree& tree) {
   // An op's base name, or `text` itself when it is not a valid op name.
-  const auto base_of = [&tree](const cad::lang::Expr& text) {
+  const auto base_of = [](const cad::lang::Expr& text) {
     std::string base;
     bool pattern = false;
     std::uint32_t first = 0;
