@@ -76,9 +76,7 @@ CAD_TEST(run_error) {
   CAD_CHECK(spelled<m::RunError>({"none", "setup", "argument", "op", "names", "profile", "pattern", "hole_type", "count", "recess"}));
 }
 
-CAD_TEST(build_error) {
-  CAD_CHECK(spelled<m::BuildError>({"none", "units", "params", "process", "no_process", "setups", "ops", "unsupported", "stock", "op"}));
-}
+// BuildError: checked in build_statement_test.cpp (T-227), with the list that ends in statement.
 
 CAD_TEST(carry_error) {
   CAD_CHECK(spelled<cad::naming::CarryError>({"none", "bad_which", "old_face", "tool_face", "no_role"}));
