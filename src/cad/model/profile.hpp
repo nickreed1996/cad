@@ -1,9 +1,9 @@
-// profile.hpp — read_rect(): the `profile rect(...)` statement of one op block. SPEC §0 shows
-// the statement inside the pocket op that cuts it, SPEC §4.2.4 allows the simple profiles `rect`,
-// `circle`, `slot` and `polygon` inline in an op; phase 1 reads `rect` only — every other callee is
-// unknown_shape until its own task.
+// profile.hpp — read_rect() and read_slot(): the `profile rect(...)` and `profile slot(...)`
+// statements of one op block. SPEC §0 shows the statement inside the pocket op that cuts it, SPEC
+// §4.2.4 allows the simple profiles `rect`, `circle`, `slot` and `polygon` inline in an op; a callee
+// no reader takes is unknown_shape.
 //
-// The statement, as it appears among an op block's direct children (SPEC §0):
+// The statements, as they appear among an op block's direct children (SPEC §0):
 //
 //     op pocket "cable_slot" {
 //       setup top
@@ -11,11 +11,30 @@
 //       depth 8
 //     }
 //
-// What the values mean: a rectangle whose centre is `center` and whose extents are `size`, the four
-// numbers as lengths in millimetres. The polygon a pocket cuts from it is centre ± size / 2 in the two
-// coordinates of the setup's plane; which way those coordinates point is the setup's frame, which
-// nothing here knows, so the pocket op (a later task) is what decides the frame and turns these values
-// into points. read_rect only reads what the file says.
+//     op pocket "cable_slot" {
+//       setup top
+//       profile slot(center: (50, 30), size: (40, 12))
+//       depth 8
+//     }
+//
+// What the values mean for a rect: a rectangle whose centre is `center` and whose extents are `size`,
+// the four numbers as lengths in millimetres. The polygon a pocket cuts from it is centre ± size / 2
+// in the two coordinates of the setup's plane; which way those coordinates point is the setup's frame,
+// which nothing here knows, so the pocket op (a later task) is what decides the frame and turns these
+// values into points. For a slot the same two named arguments carry the slot's centre and its overall
+// size in millimetres — the outer length and width, the numbers a drawing gives and a caliper
+// measures — a slot being the rectangle of that size with its two short sides replaced by half
+// circles, so the longer of the two size components is the direction of the straight part and the ends
+// are half circles of the shorter. A reader only reads what the file says: it keeps both components in
+// the order written and does not swap or compare them.
+//
+// Why a slot is written with rect's two arguments and no radius or direction: the two numbers already
+// say everything about the shape — the ends must be half circles of the width and the longer side is
+// the direction — so neither could be written twice or wrongly, and a `rect` pocket becomes a slot by
+// changing one word. Why a square size is not refused here: a reader reports what the file says and
+// has no error for it; slot_ring (T-210) is where the outline is made and it is what refuses a slot
+// with no straight part. Why each reader refuses the shape the other reads: a caller that takes
+// several shapes asks each reader in turn and unknown_shape is how a reader says "not mine".
 //
 // Why the arguments are named and may come in either order: the SPEC writes them named, and the names
 // are what say which pair is the centre and which the size, so the order they are written in cannot
@@ -47,6 +66,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "cad/lang/ast.hpp"
@@ -63,7 +83,7 @@ enum class ProfileError : std::uint8_t {
   missing,        // no profile statement among the op block's direct children (stmt = the op)
   duplicate,      // a second profile statement (stmt = the second)
   bad_form,       // not exactly `profile <Call>` with a Name as callee
-  unknown_shape,  // the callee is not `rect` (expr = the call)
+  unknown_shape,  // the callee is not the shape the reader reads (expr = the call)
   bad_args,       // the arguments are not exactly `center:` and `size:`, once each (expr = the call)
   not_pair,       // the value of center or size is not a Tuple of exactly 2 (expr = that value)
   eval,           // evaluate failed on a component (expr = the component, eval = evaluate's result)
@@ -85,12 +105,15 @@ struct RectResult {
   EvalResult eval{};
 };
 
-// The op's `profile rect(center: (u, v), size: (w, h))` — the profile statement of the op block `op`,
-// its four components as millimetres. Steps, the first failure ending the call:
+namespace detail {
+
+// The body both readers share: the profile statement of the op block `op` whose callee is `shape`, its
+// four components as millimetres. read_rect and read_slot are its only callers.
+// Steps, the first failure ending the call:
 //   1. a = find_arg(tree, op, "profile"); missing or duplicate with a.stmt.
 //   2. With s = tree.statements[a.stmt]: bad_form unless s.args.size() == 1, !s.has_value,
 //      !s.has_block, the argument c is a Call and c's callee (children[0]) is a Name.
-//   3. unknown_shape (expr = c) unless the callee's text is "rect".
+//   3. unknown_shape (expr = c) unless the callee's text is exactly `shape`.
 //   4. For each argument i in order: name "center" seen for the first time: center is argument i;
 //      "size" seen for the first time: size is argument i; anything else (another name, "", a second
 //      center or size): bad_args (expr = c). Then bad_args (expr = c) unless both were seen. (The
@@ -104,12 +127,14 @@ struct RectResult {
 // So the whole center is read (form and both components) before the size's form is looked at.
 // Inputs: tree the parsed file and op the op block's statement id; params the parameters visible to the
 // op's expressions, as evaluate takes them; file_factor is file_units' factor, the mm-per-unit of the
-// file's units statement, applied to a component written without a unit.
+// file's units statement, applied to a component written without a unit; shape the only callee text this
+// call accepts.
 // Precondition: op and every id reachable from it index the tree's vectors (the parser guarantees it);
 // file_factor is file_units' factor. Not checked.
 // Cost: O(statements in the op block) plus four evaluations. Reads its inputs only.
-inline RectResult read_rect(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
-                            std::span<const Param> params, double file_factor) {
+inline RectResult read_center_size(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
+                                   std::span<const Param> params, double file_factor,
+                                   std::string_view shape) {
   RectResult out;
   // 1. the profile statement
   const ArgStmt a = find_arg(tree, op, "profile");
@@ -131,8 +156,9 @@ inline RectResult read_rect(const cad::lang::SyntaxTree& tree, cad::lang::StmtId
     out.error = ProfileError::bad_form;
     return out;
   }
-  // 3. only `rect` for now
-  if (tree.exprs[c.children[0]].text != "rect") {
+  // 3. the one shape this reader owns
+  const std::string_view callee = tree.exprs[c.children[0]].text;
+  if (callee != shape) {
     out.error = ProfileError::unknown_shape;
     out.expr = s.args[0];
     return out;
@@ -214,6 +240,25 @@ inline RectResult read_rect(const cad::lang::SyntaxTree& tree, cad::lang::StmtId
   out.center = center;
   out.size = size;
   return out;
+}
+
+}  // namespace detail
+
+// The op's `profile rect(center: (u, v), size: (w, h))` — its four components as millimetres. A
+// callee of any other text, `slot(...)` included, is unknown_shape. Everything else is
+// detail::read_center_size: its steps, inputs, precondition and cost apply here.
+inline RectResult read_rect(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
+                            std::span<const Param> params, double file_factor) {
+  return detail::read_center_size(tree, op, params, file_factor, "rect");
+}
+
+// The op's `profile slot(center: (u, v), size: (a, b))` — the slot's centre and its overall size in
+// millimetres, the two size components as written, so a long-in-v size and a square one both read
+// fine here. A callee of any other text, `rect(...)` included, is unknown_shape. Everything else is
+// detail::read_center_size: its steps, inputs, precondition and cost apply here.
+inline RectResult read_slot(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
+                            std::span<const Param> params, double file_factor) {
+  return detail::read_center_size(tree, op, params, file_factor, "slot");
 }
 
 }  // namespace cad::model
