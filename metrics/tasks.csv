@@ -213,3 +213,4 @@ T-211,2026-11-22,S,1,pass,none,3953,read_slot through a shared reader passed fir
 T-212,2026-11-22,S,1,pass,none,5235,slot_pocket with a shape enum passed first round with two agents
 T-213,2026-11-22,S,1,pass,none,4102,slot_roles passed first round with two agents
 T-215,2026-11-22,S,1,pass,none,2866,slot ends as walls in face_role passed first round with two agents
+T-214,2026-11-22,S,1,pass,none,5230,slot path in run_pocket passed first round with two agents

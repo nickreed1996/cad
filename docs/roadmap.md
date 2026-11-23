@@ -33,16 +33,21 @@ is done.
   as conflicted. Fixed by T-205 (`-p %P`): under git the count line named git's temporary file
   (`.merge_file_XXXX`), not the path; git's `%P` could be passed through a new option.
 - MVP gaps of SPEC §4 being closed without new syntax: the inline `circle` profile (T-206) and the
-  round pocket it gives (T-207). Left of §4.2.4: `slot` and `polygon` profiles. Left of §4.1/§4.4:
+  round pocket it gives (T-207). Left of §4.2.4: the `polygon` profile. Left of §4.1/§4.4:
   `contour`, `edge_break`, `extrude`, `revolve`, circular patterns, the other hole types. Follow-up
   for checks, done: a round pocket's wall goes through the corner rules (T-208) and the wall
   thickness check (T-209).
-- The `slot` profile, in order: the ring (T-210, `slot_ring`; a prototype cut it with the existing
-  recess code into a valid body), the reader `read_slot`, the recess op with the roles of its
-  faces (the half-circle ends need their own role: recess_roles' `corner[...]` reads a sign that
-  is zero there), then the pocket op. Syntax planned, open for Nick: `profile slot(center: (u, v),
-  size: (length, width))`, the longer side the direction; the alternative is `slot(start:, end:,
+- The `slot` profile is done: the ring (T-210, `slot_ring`), the reader `read_slot` (T-211), the
+  recess op `slot_pocket` (T-212), the roles of its faces (T-213: the half-circle ends are
+  `end[<side>]`), the pocket op (T-214) and the ends in the wall thickness check (T-215). Checked
+  2026-11-22 on a part with a slot 2 wide, 18 deep, 0.5 from the stock side: `cad build` gives the
+  expected volume and `cad check` fails both ends on corner_radius and corner_depth_ratio and the
+  near end on wall_thickness. Syntax as built, open for Nick: `profile slot(center: (u, v), size:
+  (length, width))`, the longer side the direction; the alternative is `slot(start:, end:,
   width:)`.
+- Circular patterns, in order: the reader `read_circular` (T-216, `pattern circular(center:,
+  radius:, count:, start:)`, start optional, a full circle only), then the hole op taking either
+  pattern. Open for Nick: the argument names, and whether an arc of instances is needed.
 - Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
