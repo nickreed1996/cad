@@ -82,6 +82,11 @@ enum class RingError : std::uint8_t {
   bad_size,    // a size component is not finite and > 0, or a corner coordinate overflows
   bad_radius,  // the radius is not finite and > 0 (circle_ring: or center.x + r overflows)
   too_round,   // rounded rectangle: the straight parts would have no length
+  too_few,     // polygon: fewer than 3 points
+  bad_point,   // polygon: a point coordinate is not finite
+  degenerate,  // polygon: a corner that does not turn (a repeated point, a straight corner, a fold
+               // back), or an area that is zero or not finite
+  crossing,    // polygon: two edges that are not neighbours touch or cross
 };
 
 // On success error == none and ring holds the edges; on failure ring has no edges.
