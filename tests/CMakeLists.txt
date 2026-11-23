@@ -942,3 +942,6 @@ cad_add_test(geom_rounded_polygon_ring SOURCES unit/geom/rounded_polygon_ring_te
                       src/cad/mesh/curved_mesh.hpp agent-notes/T-235.md)
 cad_add_test(ops_rounded_polygon_pocket SOURCES unit/ops/rounded_polygon_pocket_test.cpp
              REQUIRES src/cad/ops/polygon_pocket.hpp src/cad/geom/rounded_polygon_ring.hpp agent-notes/T-236.md)
+cad_add_test(ops_extrude SOURCES unit/ops/extrude_test.cpp
+             REQUIRES src/cad/ops/extrude.hpp src/cad/ops/prism.hpp src/cad/geom/polygon_ring.hpp
+                      src/cad/mesh/curved_mesh.hpp agent-notes/T-237.md)
