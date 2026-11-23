@@ -26,10 +26,14 @@
 // sampled; a later task may sample more points.
 //
 // Why the roles come from names. The names say which faces an op made (SPEC §3.1): an op names the floor
-// and the walls it cuts, so `<op>.floor...` is a floor and `<op>.wall[...]`, `<op>.corner[...]`,
-// `<op>.bore` are walls, and everything else — a stock face such as `stock.top`, whose role is top,
-// bottom or side — is a face no op cut and is not checked. No geometry decision is hidden here: the name
-// is the record of intent the op wrote down.
+// and the walls it cuts, so `<op>.floor...` is a floor and `<op>.wall`, `<op>.wall[...]`,
+// `<op>.corner[...]`, `<op>.bore` are walls, and everything else — a stock face such as `stock.top`,
+// whose role is top, bottom or side — is a face no op cut and is not checked. No geometry decision is
+// hidden here: the name is the record of intent the op wrote down.
+// A pocket names its sides `wall[<side>]`; the round pocket has one wall and no side, so it names that
+// wall `wall`, and a bare `wall` is measured as a wall too. It is matched exactly rather than as a
+// prefix because the roles belong to the op types (SPEC §3.1.1) and the check measures only the roles it
+// knows.
 //
 // Order (D-004). One result per checked face, in face index order, and nothing else, so the same part
 // gives the same list in the same order in every build. Only + - * /, std::sqrt and std::fabs build the
@@ -78,18 +82,20 @@ inline constexpr double kThicknessStart = 1e-7;
 enum class FaceRole : std::uint8_t { other, floor, wall };
 
 // The role of a face from its name.
-// In: name, a face's SPEC §3.1 name, e.g. "pocket.floor", "pocket.wall[0]", "hole.bore", "stock.top".
-// Compared exactly and case-sensitively.
+// In: name, a face's SPEC §3.1 name, e.g. "pocket.floor", "pocket.wall[0]", "seat.wall", "hole.bore",
+// "stock.top". Compared exactly and case-sensitively.
 // Out: r = the text after the first '.', or other if the name has no '.'; floor if r starts with
-// "floor"; wall if r starts with "wall[", "corner[" or "bore"; other otherwise. The stock faces
-// ("stock.top", ...) are other — their roles are top, bottom and side — and so is a name whose r starts
-// with anything else, including "wall" with no '['. Thread safety: pure.
+// "floor"; wall if r is exactly "wall" (the round pocket's single wall, e.g. "seat.wall"), or r starts
+// with "wall[", "corner[" or "bore"; other otherwise. The stock faces ("stock.top", ...) are other —
+// their roles are top, bottom and side — and so is a name whose r only starts with "wall": "a.walls",
+// "a.wallx[1]", "a.wall.b" and "a.wall " are other, and so is "wall" with no '.'. Thread safety: pure.
 inline FaceRole face_role(std::string_view name) noexcept {
   const std::size_t dot = name.find('.');
   if (dot == std::string_view::npos) return FaceRole::other;
   const std::string_view r = name.substr(dot + 1);
   if (r.starts_with("floor")) return FaceRole::floor;
-  if (r.starts_with("wall[") || r.starts_with("corner[") || r.starts_with("bore")) return FaceRole::wall;
+  if (r == "wall" || r.starts_with("wall[") || r.starts_with("corner[") || r.starts_with("bore"))
+    return FaceRole::wall;
   return FaceRole::other;
 }
 
