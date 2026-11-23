@@ -667,6 +667,9 @@ cad_add_test(ops_recess_op SOURCES unit/ops/recess_op_test.cpp
 cad_add_test(ops_slot_pocket SOURCES unit/ops/slot_pocket_test.cpp
              REQUIRES src/cad/ops/recess_op.hpp src/cad/geom/slot_ring.hpp src/cad/mesh/curved_mesh.hpp
                       agent-notes/T-212.md)
+cad_add_test(ops_slot_roles SOURCES unit/ops/slot_roles_test.cpp
+             REQUIRES src/cad/ops/roles.hpp src/cad/geom/slot_ring.hpp src/cad/ops/recess_op.hpp
+                      agent-notes/T-213.md)
 cad_add_test(ops_roles SOURCES unit/ops/roles_test.cpp
              REQUIRES src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp
                       src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-135.md)

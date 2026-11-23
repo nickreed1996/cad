@@ -36,6 +36,7 @@ Each op type documents the roles of its tool faces. The phase 1 table:
 | pocket (rect) | 2 + k (side over rect edge k) | `wall[<side>]` | `cable_slot.wall[+X]` |
 | pocket (corner radius, later) | the corner cylinders | `corner[<side><side>]` | `cable_slot.corner[+X+Y]` |
 | pocket (circle, T-207) | the one cylinder wall | `wall` | `boss_seat.wall` |
+| pocket (slot, T-213) | the two straight sides; the two half-cylinder ends | `wall[<side>]`; `end[<side>]` | `key_slot.wall[-Y]`, `key_slot.end[+X]` |
 | pocket (circle, T-207) | the bottom | `floor` | `boss_seat.floor` |
 | hole (later) | the cylinder, the cone tip | `bore`, `tip` | `mount[3].bore` |
 
