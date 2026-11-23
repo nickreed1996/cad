@@ -1,8 +1,8 @@
 // roles.hpp — the role of each face an op makes (T-135): floor, wall[<side>], corner[<side><side>],
-// bore. A role is the part of a generated face's name that says what the face is (SPEC §3.1.1, the
-// role table of docs/algorithms/naming.md); a later model task joins it to the op's name as
-// op name + "." + role, e.g. top_face.floor, cable_slot.wall[-Y], cable_slot.corner[+X-Y],
-// mount[k].bore. This file only produces the roles.
+// end[<side>], bore. A role is the part of a generated face's name that says what the face is
+// (SPEC §3.1.1, the role table of docs/algorithms/naming.md); a later model task joins it to the
+// op's name as op name + "." + role, e.g. top_face.floor, cable_slot.wall[-Y],
+// cable_slot.corner[+X-Y], mount[k].bore. This file only produces the roles.
 //
 // How each op's roles are found:
 // - face_mill (T-123): every slab face in the result is the floor, so every tool face the floor
@@ -12,11 +12,21 @@
 // - the recess ops (T-133): the floor; plane walls "wall[<side>]" the same way; cylinder walls
 //   "corner[<s><s>]", the two profile-axis signs of the corner arc's midpoint seen from its centre;
 //   a hole's wall is the "bore".
+// - a slot pocket (the slot_ring outline of T-210, the roles of T-213): the floor and the plane
+//   walls as for the recess ops; a cylinder wall is "end[<side>]", the one side of the half
+//   circle's centre that its midpoint lies on.
 //
 // A wall's side comes from its normal, never from a fixed tool face order: the tool's corner order
 // depends on the access direction (T-125) and a recess ring's edge order on the face's frame
 // (T-133), while the normal is the same answer either way. A corner's sides come from the arc's
 // midpoint because both signs are nonzero there: the arc is a quarter turn about its centre.
+//
+// A slot's round end gets "end", not "corner" and not "wall": it is not where two walls meet, so it
+// is not a corner, and it is not a side wall either — a rule about the tool that fits an end (its
+// radius) and a rule about wall thickness want to tell the two apart. Its side comes from the arc's
+// midpoint rather than from the ring's edge order for the same reason a wall's side comes from its
+// normal: the edge order depends on the face's frame and on the slot's direction, the midpoint does
+// not.
 //
 // The boolean ops get lists indexed by tool face because those lists go to carry_names (T-127) as
 // tool names; a recess gets one indexed by result face because it keeps every old face's index and
@@ -26,8 +36,8 @@
 // component of 0.0 is not greater than 0.0; no tolerance is taken.
 //
 // Cost: one pass over the op's floor and wall lists, plus one curve point per cylindrical wall for
-// recess_roles. Thread safety: the functions hold no state, read their body and return a new
-// vector, so calls may run concurrently.
+// recess_roles and slot_roles. Thread safety: the functions hold no state, read their body and
+// return a new vector, so calls may run concurrently.
 #pragma once
 
 #include <cmath>
@@ -147,6 +157,35 @@ inline std::vector<std::string> recess_roles(const cad::topo::Body& b, const Rec
     }
     s += ']';
     out[wall.index] = std::move(s);
+  }
+  return out;
+}
+
+// Roles of a slot pocket's faces, indexed by result face. out has b.faces.size() entries, "" for
+// every face the op did not make, except out[t.floor.index] = "floor" and, for each k with
+// wall = t.walls[k]: a planar wall gives "wall[" + side_of(-outward_normal(b, wall)) + "]" as
+// recess_roles does, and a cylinder wall gives "end[" + side_of(d) + "]" where d = m - c,
+// e = cad::topo::at(b, t.top_edges[k]), m = cad::topo::curve_point(b, e.curve, 0.5 * (e.t0 + e.t1))
+// and c = b.circles[e.curve.index].frame.origin. A slot's half-cylinder end has one side, not the
+// two a corner arc has, so one sign replaces recess_roles' pair.
+// Precondition: t came from add_recess on b with a slot_ring ring (walls planar or cylindrical, top
+// edges lines or circles).
+// No axis argument is needed: side_of takes the component of d with the largest absolute value, and
+// at the middle of an end that component is the slot's own direction, by a full radius, against
+// rounding noise in the other two.
+inline std::vector<std::string> slot_roles(const cad::topo::Body& b, const RecessTopology& t) {
+  std::vector<std::string> out(b.faces.size());
+  out[t.floor.index] = "floor";
+  for (std::size_t k = 0; k < t.walls.size(); ++k) {
+    const cad::topo::FaceId wall = t.walls[k];
+    if (cad::topo::at(b, wall).surface.kind == cad::topo::SurfaceKind::plane) {
+      out[wall.index] = "wall[" + side_of(-outward_normal(b, wall)) + "]";
+      continue;
+    }
+    const cad::topo::Edge& e = cad::topo::at(b, t.top_edges[k]);
+    const cad::math::Point3 m = cad::topo::curve_point(b, e.curve, 0.5 * (e.t0 + e.t1));
+    const cad::geom::Circle& c = b.circles[e.curve.index];
+    out[wall.index] = "end[" + side_of(m - c.frame.origin) + "]";
   }
   return out;
 }
