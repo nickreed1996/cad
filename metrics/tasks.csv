@@ -227,3 +227,4 @@ T-225,2026-11-23,S,1,pass,none,2571,unknown_statement passed first round with tw
 T-227,2026-11-23,S,1,pass,none,2797,build refuses unknown op statements; passed first round
 T-226,2026-11-23,S,1,pass,none,3032,hole op honours skip; passed first round
 T-228,2026-11-23,S,1,pass,none,2143,read_points passed first round with two agents
+T-229,2026-11-23,S,1,pass,none,2597,unknown_part_statement passed first round with two agents
