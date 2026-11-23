@@ -76,7 +76,7 @@ CAD_TEST(run_error) {
   CAD_CHECK(spelled<m::RunError>({"none", "setup", "argument", "op", "names", "profile", "pattern", "hole_type", "count", "recess"}));
 }
 
-// BuildError: checked in build_statement_test.cpp (T-227), with the list that ends in statement.
+// BuildError: checked in build_part_statement_test.cpp (T-231), with the list that ends in part_statement.
 
 CAD_TEST(carry_error) {
   CAD_CHECK(spelled<cad::naming::CarryError>({"none", "bad_which", "old_face", "tool_face", "no_role"}));

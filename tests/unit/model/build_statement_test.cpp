@@ -8,7 +8,7 @@
 // - order: after the errors of the part's own statements and after `unsupported`, before the stock
 //   is made and before any op runs;
 // - files that build as before: the bracket, `skip` in a hole op, the rename record `was`;
-// - the names of all the BuildError enumerators.
+// - the values of the last two BuildError enumerators (their names: build_part_statement_test.cpp).
 #include "cad/model/build.hpp"
 #include "cad_test.hpp"
 
@@ -83,14 +83,6 @@ bool refused(std::string_view src, std::size_t op, std::uint32_t line, std::stri
   const l::Statement& s = b.tree.statements[b.r.stmt];
   return s.line == line && s.keyword == keyword && b.r.expr == 0u && b.r.run.error == m::RunError::none &&
          b.r.state.names.empty() && b.r.state.body.faces.empty();
-}
-
-// True when error_name(E(i)) == want[i] for every i, and the names past the end are "unknown".
-bool spelled(const std::vector<std::string_view>& want) {
-  for (std::size_t i = 0; i < want.size(); ++i)
-    if (m::error_name(static_cast<BuildError>(i)) != want[i]) return false;
-  return m::error_name(static_cast<BuildError>(want.size())) == "unknown" &&
-         m::error_name(static_cast<BuildError>(255)) == "unknown";
 }
 
 }  // namespace
@@ -176,7 +168,6 @@ CAD_TEST(files_that_build_as_before) {
 }
 
 CAD_TEST(names) {
-  CAD_CHECK(spelled({"none", "units", "params", "process", "no_process", "setups", "ops", "unsupported", "stock", "op",
-                     "statement"}));
+  // The whole list, with the enumerators after statement: build_part_statement_test.cpp (T-231).
   CAD_CHECK(static_cast<int>(BuildError::op) == 9 && static_cast<int>(BuildError::statement) == 10);
 }
