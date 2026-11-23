@@ -8,6 +8,14 @@
 //     pattern grid(origin: (10, 10), pitch: (80, 40), count: (2, 2))
 //   }
 //
+//   op hole "bolt[1..4]" {
+//     setup top
+//     type drilled
+//     diameter 6
+//     depth 10
+//     pattern circular(center: (50, 30), radius: 20, count: 4)
+//   }
+//
 // The build dispatches on OpKind::hole and calls this once per op; that build task comes later.
 //
 // The diameter the op cuts is read_hole_type's: a `type drilled` hole takes its own `diameter`
@@ -16,9 +24,11 @@
 //
 // Each instance is its own round_hole (T-133). A hole's profile is one circle strictly inside the
 // access face, which is the one case a recess is built for (docs/algorithms/recess.md, "Ops on
-// top"), and the instances do not overlap, so one op's placement never sees another's. The points are
-// cut in read_grid's index order, one round_hole per point, so the faces the op appends — and with
-// them the names — come out in the same order in every build (D-004). The new faces of instance k are
+// top"), and the instances do not overlap, so one op's placement never sees another's. The points come
+// from read_grid or read_circular and are cut in that reader's index order (SPEC §3.4.1: a grid
+// row-major, a circular pattern counter-clockwise from the start angle), one round_hole per point, so
+// the faces the op appends — and with them the names — come out in the same order in every build
+// (D-004). The new faces of instance k are
 // named <op>[first + k].bore and .floor, from recess_roles with hole true and recess_names
 // (run_pocket.hpp): after the op above the part has mount[1].bore, mount[1].floor, mount[2].bore, ...
 // mount[4].floor (SPEC §3.4, docs/algorithms/naming.md).
@@ -27,8 +37,14 @@
 // and that is a later task (docs/algorithms/recess.md, "Ops on top").
 //
 // Why every hole op needs a `pattern` for now: the instance points are all this reads, so an op whose
-// name has no range still needs a grid, and takes one of exactly one point — `count: (1, 1)` — and its
-// faces are then <op>.bore and <op>.floor. A `center` statement for a single hole is a later task.
+// name has no range still needs a pattern — a grid or a circular pattern of exactly one point — and
+// its faces are then <op>.bore and <op>.floor. A `center` statement for a single hole is a later task.
+//
+// Why the grid reader is asked first and the circular reader only once it answers unknown_pattern:
+// each reader knows one pattern and turns the other's down that way. Any other error is about a
+// pattern the reader did recognise, and that is the error the user has to see — a grid with a bad
+// pitch is not an unknown pattern. A pattern neither reader takes is reported as unknown_pattern by
+// the circular reader, at the same statement and call.
 //
 // The arguments are read in a fixed order — setup, type, depth, pattern, then the instance count
 // against the name's range — and the first failure ends the call with the state unchanged, reported
@@ -50,6 +66,7 @@
 // the naming helpers read their inputs only, so two builds of different parts may run in parallel.
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -61,6 +78,7 @@
 #include "cad/model/op_args.hpp"
 #include "cad/model/op_list.hpp"
 #include "cad/model/pattern.hpp"
+#include "cad/model/pattern_circular.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/model/run_pocket.hpp"
 #include "cad/ops/face_mill.hpp"
@@ -84,7 +102,8 @@ inline std::string instance_name(const OpRecord& op, std::uint32_t k) {
 
 // Run one hole op on state. Reads the op's arguments from ctx.tree, its access direction from
 // ctx.setups, and evaluates its expressions against ctx.params with ctx.file_factor; cuts with
-// ctx.tol. Depths and diameters are millimetres, and so are the two coordinates of each grid point.
+// ctx.tol. Depths and diameters are millimetres, and so are the two coordinates of each pattern point,
+// which read_grid or read_circular supplies.
 // The steps are numbered below; the first failure ends the call, reports the RunError with the
 // statement (and expression) to blame, and leaves state as it was given. On success error == none and
 // state holds every instance.
@@ -116,20 +135,38 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
     out.expr = d.expr;
     return out;
   }
-  // 4. the pattern.
+  // 4. the pattern. The grid reader is asked first; it answers unknown_pattern for a pattern that
+  // is not a grid, which is when the circular reader is asked. Any other error is about a pattern
+  // the reader did recognise, and that is the error the user sees.
+  std::vector<std::array<double, 2>> points;
+  cad::lang::StmtId pattern_stmt = 0;
   const GridResult g = read_grid(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
-  if (g.error != PatternError::none) {
+  if (g.error == PatternError::unknown_pattern) {
+    const CircularResult c = read_circular(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
+    if (c.error != PatternError::none) {
+      out.error = RunError::pattern;
+      out.pattern = c.error;
+      out.stmt = c.stmt;
+      out.expr = c.expr;
+      return out;
+    }
+    points = c.points;
+    pattern_stmt = c.stmt;
+  } else if (g.error != PatternError::none) {
     out.error = RunError::pattern;
     out.pattern = g.error;
     out.stmt = g.stmt;
     out.expr = g.expr;
     return out;
+  } else {
+    points = g.points;
+    pattern_stmt = g.stmt;
   }
   // 5. the instance count against the name's range.
   const std::uint32_t n = op.pattern ? (op.last - op.first + 1U) : 1U;
-  if (g.points.size() != static_cast<std::size_t>(n)) {
+  if (points.size() != static_cast<std::size_t>(n)) {
     out.error = RunError::count;
-    out.stmt = g.stmt;
+    out.stmt = pattern_stmt;
     return out;
   }
   // 6. the access direction of the op's setup.
@@ -140,7 +177,7 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
   // 7. one recess per instance, on a copy of the state.
   PartState work = state;
   for (std::uint32_t k = 0; k < n; ++k) {
-    const cad::ops::RecessOpResult r = cad::ops::round_hole(work.body, access, g.points[k],
+    const cad::ops::RecessOpResult r = cad::ops::round_hole(work.body, access, points[k],
                                                             h.drill_diameter / 2.0, d.mm, ctx.tol);
     if (r.error != cad::ops::RecessOpError::none) {
       out.error = RunError::recess;
