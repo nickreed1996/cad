@@ -55,9 +55,7 @@ CAD_TEST(pocket_error) {
   CAD_CHECK(spelled<o::PocketError>({"none", "bad_tolerance", "bad_depth", "bad_access", "bad_profile", "no_vertices", "too_deep", "tool", "boolean", "no_cut"}));
 }
 
-CAD_TEST(ring_error) {
-  CAD_CHECK(spelled<cad::geom::RingError>({"none", "bad_center", "bad_size", "bad_radius", "too_round"}));
-}
+// RingError: checked in ring_error_names_test.cpp (T-217), with the list that ends in crossing.
 
 CAD_TEST(recess_error) {
   CAD_CHECK(spelled<o::RecessError>({"none", "bad_face", "not_planar", "reversed_face", "bad_depth", "bad_ring", "topology"}));
