@@ -37,6 +37,10 @@
 // clipped to the face. Naming the faces the cut makes, and using this op in the pocket op, are later
 // tasks.
 //
+// The file's second op. rounded_polygon_pocket cuts the same polygon with every convex corner rounded:
+// its ring comes from cad::geom::rounded_polygon_ring (T-235) instead of polygon_ring, in the part axes
+// and again in the face's frame; the rest of the steps are these. Its comment is above it.
+//
 // Cost: as recess_op's — the face search is O(coedges of the faces it checks up to and including the
 // one it finds), the two rings are polygon_ring's, and the rest is check_recess's and add_recess's.
 //
@@ -44,8 +48,9 @@
 // are safe; the result holds a copy of the body, which add_recess modified.
 //
 // Only <array>, <cmath>, <cstddef>, <cstdint>, <span>, <utility>, <vector>, "cad/geom/plane.hpp",
-// "cad/geom/polygon_ring.hpp", "cad/geom/ring2.hpp", "cad/math/box3.hpp", "cad/math/point2.hpp",
-// "cad/math/point3.hpp", "cad/math/vec3.hpp", "cad/ops/face_mill.hpp", "cad/ops/pocket.hpp",
+// "cad/geom/polygon_ring.hpp", "cad/geom/ring2.hpp", "cad/geom/rounded_polygon_ring.hpp",
+// "cad/math/box3.hpp", "cad/math/point2.hpp", "cad/math/point3.hpp", "cad/math/vec3.hpp",
+// "cad/ops/face_mill.hpp", "cad/ops/pocket.hpp",
 // "cad/ops/recess.hpp", "cad/ops/recess_check.hpp", "cad/ops/recess_op.hpp" and
 // "cad/topo/body.hpp".
 #pragma once
@@ -61,6 +66,7 @@
 #include "cad/geom/plane.hpp"
 #include "cad/geom/polygon_ring.hpp"
 #include "cad/geom/ring2.hpp"
+#include "cad/geom/rounded_polygon_ring.hpp"
 #include "cad/math/box3.hpp"
 #include "cad/math/point2.hpp"
 #include "cad/math/point3.hpp"
@@ -186,6 +192,146 @@ inline RecessOpResult polygon_pocket(const cad::topo::Body& body, cad::math::Vec
     q[i] = m::Point2{uv[0], uv[1]};
   }
   rr = g::polygon_ring(q);
+  if (rr.error != g::RingError::none) {
+    res.error = RecessOpError::ring;
+    res.ring = rr.error;
+    res.face = f;
+    return res;
+  }
+  const std::size_t n = q.size();
+  double a2 = 0.0;
+  for (std::size_t i = 1; i + 1 < n; ++i) {
+    a2 = a2 + g::detail::orient2(q[0], q[i], q[i + 1]);
+  }
+  // 10. may it be cut there?
+  const PlacementCheck pc = check_recess(body, f, rr.ring, depth, tol);
+  if (pc.error != PlacementError::none) {
+    res.error = RecessOpError::placement;
+    res.placement = pc;
+    res.face = f;
+    return res;
+  }
+  // 11. the cut, on a copy so a failure leaves the input body alone.
+  t::Body copy = body;
+  const RecessBuild rb = add_recess(copy, f, rr.ring, depth);
+  if (rb.error != RecessError::none) {
+    res.error = RecessOpError::build;
+    res.build = rb.error;
+    res.face = f;
+    return res;
+  }
+  res.body = std::move(copy);
+  res.face = f;
+  res.topo = rb.topo;
+  res.reversed = a2 < 0.0;
+  return res;
+}
+
+// A pocket whose outline is the closed polygon through `points` with every convex corner rounded with
+// `radius`, cut `depth` into the face reached along `access`. It does exactly the steps of
+// polygon_pocket above, in the same order with the same errors, with two differences: step 4 builds its
+// ring with cad::geom::rounded_polygon_ring(q, radius) instead of polygon_ring(q), q being the profile
+// points, and step 9 does the same with q in the face's frame. Everything else is shared with
+// polygon_pocket: the checks of tol, depth and access come first; a ring error is error ring with
+// res.ring that constructor's error; a2 and `reversed` are computed from the projected points q, not
+// from the rounded ring; check_recess and add_recess get the rounded ring.
+//
+// `radius` is in the same length unit as the points and is not checked here: rounded_polygon_ring
+// checks it. A radius that is not finite or not > 0 gives ring / bad_radius, and a radius too large for
+// the polygon — one that leaves no positive length of side between the tangent points of its two end
+// corners — gives ring / too_round. The polygon's own errors come before the radius' because
+// rounded_polygon_ring reports them first.
+//
+// Why no skew test is needed although the ring now has arcs: the ring is built from the points already
+// projected into the face's own frame, so the arcs are made in that frame directly.
+//
+// The walls follow the ring's edges: for each corner of the ring in order, the arc of a convex corner
+// (a cylinder wall) and then the side that leaves it (a planar wall); a reflex corner gives only its
+// side. The ring starts at the file's first point. `reversed` means the same as for polygon_pocket.
+// Cost and thread safety: as polygon_pocket.
+inline RecessOpResult rounded_polygon_pocket(const cad::topo::Body& body, cad::math::Vec3 access,
+                                            std::span<const std::array<double, 2>> points, double depth,
+                                            double radius, double tol) {
+  namespace g = cad::geom;
+  namespace m = cad::math;
+  namespace t = cad::topo;
+  RecessOpResult res;
+
+  // 1. the tolerance.
+  if (!std::isfinite(tol) || !(tol > 0.0)) {
+    res.error = RecessOpError::bad_tolerance;
+    return res;
+  }
+  // 2. the depth.
+  if (!std::isfinite(depth) || !(depth > 0.0)) {
+    res.error = RecessOpError::bad_depth;
+    return res;
+  }
+  // 3. the access direction.
+  std::uint8_t axis = 0;
+  bool positive = false;
+  if (!detail::access_axis(access, axis, positive)) {
+    res.error = RecessOpError::bad_access;
+    return res;
+  }
+  // Coordinate k of a point (0 x, 1 y, 2 z).
+  auto coord = [](m::Point3& q, std::uint8_t k) -> double* {
+    switch (k) {
+    case 0u:
+      return &q.x;
+    case 1u:
+      return &q.y;
+    default:
+      return &q.z;
+    }
+  };
+  // 4. the rounded ring in the part axes, so a bad profile is reported before any lookup.
+  std::vector<m::Point2> q(points.size());
+  for (std::size_t i = 0; i < points.size(); ++i) {
+    q[i] = m::Point2{points[i][0], points[i][1]};
+  }
+  g::RingResult rr = g::rounded_polygon_ring(q, radius);
+  if (rr.error != g::RingError::none) {
+    res.error = RecessOpError::ring;
+    res.ring = rr.error;
+    return res;
+  }
+  // 5. the box of the live vertices.
+  m::Box3 box{};
+  for (const t::Vertex& v : body.vertices) {
+    if (v.alive)
+      box = m::expanded(box, v.point);
+  }
+  if (m::is_empty(box)) {
+    res.error = RecessOpError::no_vertices;
+    return res;
+  }
+  // 6. the level the profile sits at, and the part point of a profile point (u, v).
+  const std::array<std::uint8_t, 2> ab = detail::profile_axes(axis);
+  const double level = positive ? *coord(box.hi, axis) : *coord(box.lo, axis);
+  auto part_point = [&](std::array<double, 2> uv) {
+    m::Point3 p{0.0, 0.0, 0.0};
+    *coord(p, axis) = level;
+    *coord(p, ab[0]) = uv[0];
+    *coord(p, ab[1]) = uv[1];
+    return p;
+  };
+  // 7. the face cut into. A polygon has no centre, so its first point says which face.
+  const m::Point3 p0 = part_point(points[0]);
+  const t::FaceId f = detail::find_access_face(body, access, p0, tol);
+  if (!f.valid()) {
+    res.error = RecessOpError::no_face;
+    return res;
+  }
+  // 8. no skew test: the ring is built in the face's own frame, so its arcs are too.
+  const g::Plane P = body.planes[t::at(body, f).surface.index];
+  // 9. the rounded ring in the face's frame, each point projected on its own, and the signed area the
+  // ring's direction is taken from — that of the points, not of the rounded ring.
+  for (std::size_t i = 0; i < points.size(); ++i) {
+    const std::array<double, 2> uv = g::project(P, part_point(points[i]));
+    q[i] = m::Point2{uv[0], uv[1]};
+  }
+  rr = g::rounded_polygon_ring(q, radius);
   if (rr.error != g::RingError::none) {
     res.error = RecessOpError::ring;
     res.ring = rr.error;
