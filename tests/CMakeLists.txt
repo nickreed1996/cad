@@ -720,6 +720,9 @@ cad_add_test(model_run_pocket SOURCES unit/model/run_pocket_test.cpp
 cad_add_test(model_run_hole_circular SOURCES unit/model/run_hole_circular_test.cpp
              REQUIRES src/cad/model/run_hole.hpp src/cad/model/pattern_circular.hpp src/cad/model/build.hpp
                       agent-notes/T-216.md agent-notes/T-218.md)
+cad_add_test(model_run_hole_points SOURCES unit/model/run_hole_points_test.cpp
+             REQUIRES src/cad/model/run_hole.hpp src/cad/model/pattern_points.hpp src/cad/model/build.hpp
+                      agent-notes/T-230.md)
 cad_add_test(model_run_hole_skip SOURCES unit/model/run_hole_skip_test.cpp
              REQUIRES src/cad/model/run_hole.hpp src/cad/model/pattern_skip.hpp src/cad/model/build.hpp
                       agent-notes/T-226.md)

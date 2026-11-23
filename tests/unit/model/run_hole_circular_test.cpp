@@ -169,7 +169,7 @@ CAD_TEST(pattern_errors) {
     CAD_CHECK(failed(b, m::RunError::pattern, true) && b.r.run.pattern == m::PatternError::bad_args && expr_at(b, 13));
   }
   // A pattern neither reader takes.
-  for (const char* p : {"along_curve(count: 4)", "points((0, 0), (1, 1))", "Circular(center: (50, 30), radius: 20, count: 4)"}) {
+  for (const char* p : {"along_curve(count: 4)", "spiral(turns: 2, count: 4)", "Circular(center: (50, 30), radius: 20, count: 4)"}) {
     const Built b = build(hole("bolt[1..4]", p));
     CAD_CHECK(failed(b, m::RunError::pattern, true) && b.r.run.pattern == m::PatternError::unknown_pattern && expr_at(b, 13));
   }
