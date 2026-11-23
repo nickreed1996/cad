@@ -13,10 +13,12 @@
 //   }
 //
 // Keywords per kind (compared exactly, case-sensitively):
-//   face_mill: setup, depth
-//   pocket:    setup, profile, depth, corner_radius
-//   hole:      setup, type, diameter, depth, pattern, skip
+//   face_mill: setup, depth, was
+//   pocket:    setup, profile, depth, corner_radius, was
+//   hole:      setup, type, diameter, depth, pattern, skip, was
 //   any other kind: any keyword
+// `was "old_name"` is the rename record `cad mv` writes into an op (docs/algorithms/rename.md); no
+// runner reads it — the naming commands do — but it belongs in every op, so every kind takes it.
 // A kind with no runner is not limited: the build refuses the whole op, so nothing about its
 // statements is known and nothing is called unknown.
 //
@@ -43,14 +45,15 @@ namespace cad::model {
 inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
   switch (kind) {
     case OpKind::face_mill: {
-      static constexpr std::string_view kFaceMill[] = {"setup", "depth"};
+      static constexpr std::string_view kFaceMill[] = {"setup", "depth", "was"};
       for (std::string_view known : kFaceMill) {
         if (known == keyword) return true;
       }
       return false;
     }
     case OpKind::pocket: {
-      static constexpr std::string_view kPocket[] = {"setup", "profile", "depth", "corner_radius"};
+      static constexpr std::string_view kPocket[] = {"setup", "profile", "depth", "corner_radius",
+                                                     "was"};
       for (std::string_view known : kPocket) {
         if (known == keyword) return true;
       }
@@ -58,7 +61,7 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
     }
     case OpKind::hole: {
       static constexpr std::string_view kHole[] = {"setup", "type", "diameter", "depth", "pattern",
-                                                   "skip"};
+                                                   "skip", "was"};
       for (std::string_view known : kHole) {
         if (known == keyword) return true;
       }

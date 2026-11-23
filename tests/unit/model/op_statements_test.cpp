@@ -58,11 +58,11 @@ bool has_runner(OpKind k) { return k == OpKind::face_mill || k == OpKind::pocket
 }  // namespace
 
 CAD_TEST(the_keywords_of_each_kind) {
-  const std::vector<std::string_view> face_mill = {"setup", "depth"};
-  const std::vector<std::string_view> pocket = {"setup", "profile", "depth", "corner_radius"};
-  const std::vector<std::string_view> hole = {"setup", "type", "diameter", "depth", "pattern", "skip"};
+  const std::vector<std::string_view> face_mill = {"setup", "depth", "was"};
+  const std::vector<std::string_view> pocket = {"setup", "profile", "depth", "corner_radius", "was"};
+  const std::vector<std::string_view> hole = {"setup", "type", "diameter", "depth", "pattern", "skip", "was"};
   const std::vector<std::string_view> every = {"setup", "depth", "profile", "corner_radius", "type",
-                                               "diameter", "pattern", "skip"};
+                                               "diameter", "pattern", "skip", "was"};
   for (const std::string_view k : every) {
     const auto in = [&](const std::vector<std::string_view>& v) {
       for (const std::string_view x : v)
@@ -77,7 +77,7 @@ CAD_TEST(the_keywords_of_each_kind) {
   for (const OpKind kind : {OpKind::face_mill, OpKind::pocket, OpKind::hole}) {
     for (const std::string_view k : {"", "Setup", "DEPTH", "setups", "dept", "depth ", " depth", "skip_", "op",
                                      "units", "param", "material", "access", "stock", "feed", "x", "profile2",
-                                     "corner", "radius", "corner-radius", "typ", "patterns", "dia"}) {
+                                     "corner", "radius", "corner-radius", "typ", "patterns", "dia", "Was", "wa", "wast"}) {
       CAD_CHECK(!m::op_takes(kind, k));
     }
   }
@@ -107,6 +107,10 @@ CAD_TEST(the_bracket_has_none) {
   CAD_CHECK(unknown_line("hole", OpKind::hole,
                          "    setup top\n    type drilled\n    diameter 5\n    depth 10\n"
                          "    pattern circular(center: (50, 30), radius: 20, count: 6)\n    skip [2]\n") == 0u);
+  // The rename record `cad mv` writes (docs/algorithms/rename.md) belongs in every op.
+  CAD_CHECK(unknown_line("face_mill", OpKind::face_mill, "    was \"old\"\n    setup top\n    depth 1\n") == 0u);
+  CAD_CHECK(unknown_line("pocket", OpKind::pocket, "    was \"a\"\n    was \"b\"\n") == 0u);
+  CAD_CHECK(unknown_line("hole", OpKind::hole, "    setup top\n    was \"m\"\n") == 0u);
   // An empty block has nothing unknown (what is missing is the runner's to say).
   CAD_CHECK(unknown_line("pocket", OpKind::pocket, "") == 0u);
   // A statement that is there twice, or in the wrong form, is known: the runner reports it.
