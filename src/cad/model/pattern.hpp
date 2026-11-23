@@ -81,6 +81,7 @@ enum class PatternError : std::uint8_t {
   not_positive,     // a pitch component in mm is not finite and > 0 (expr = it)
   not_count,        // a count component is not a whole plain number from 1 to kMaxPatternInstances
   too_many,         // count[0] * count[1] > kMaxPatternInstances (expr = the count pair)
+  not_angle,        // a start angle is neither a plain number nor an angle (expr = it)
 };
 
 // On success error == none: origin and pitch in mm, count, points (count[0] * count[1] of them, in
