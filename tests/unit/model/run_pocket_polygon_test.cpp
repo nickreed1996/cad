@@ -267,12 +267,9 @@ CAD_TEST(profile_errors) {
 }
 
 CAD_TEST(corner_radius_with_a_polygon) {
-  // A polygon's corners are the points the file lists: a corner_radius is refused, not ignored.
-  Ran x = run("    setup top\n    profile polygon((20, 10), (60, 10), (40, 40))\n    depth 5\n    corner_radius 3\n");
-  CAD_CHECK(x.r.error == m::RunError::argument && x.r.arg == m::ArgError::bad_form && x.unchanged);
-  CAD_CHECK(line_of(x) == 15u && x.r.expr == 0u);
+  // (What a readable corner_radius does to a polygon is T-240's: run_pocket_rounded_polygon_test.cpp.)
   // A corner_radius that does not read is reported as itself.
-  x = run("    setup top\n    profile polygon((20, 10), (60, 10), (40, 40))\n    depth 5\n    corner_radius 0\n");
+  Ran x = run("    setup top\n    profile polygon((20, 10), (60, 10), (40, 40))\n    depth 5\n    corner_radius 0\n");
   CAD_CHECK(x.r.error == m::RunError::argument && x.r.arg == m::ArgError::not_positive && x.unchanged);
   CAD_CHECK(line_of(x) == 15u && x.r.expr != 0u);
   // A bad depth comes before the corner_radius.
