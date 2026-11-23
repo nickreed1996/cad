@@ -821,6 +821,8 @@ cad_add_test(check_round_wall_thickness SOURCES unit/check/round_wall_thickness_
              REQUIRES src/cad/check/thickness.hpp src/cad/model/profile_circle.hpp agent-notes/T-209.md)
 cad_add_test(mesh_ray_cast SOURCES unit/mesh/ray_cast_test.cpp
              REQUIRES src/cad/mesh/ray_cast.hpp agent-notes/T-156.md)
+cad_add_test(check_slot_end_thickness SOURCES unit/check/slot_end_thickness_test.cpp
+             REQUIRES src/cad/check/thickness.hpp src/cad/ops/roles.hpp agent-notes/T-215.md)
 cad_add_test(check_thickness SOURCES unit/check/thickness_test.cpp
              REQUIRES src/cad/check/thickness.hpp src/cad/check/result.hpp src/cad/check/rules.hpp
                       src/cad/mesh/ray_cast.hpp src/cad/mesh/curved_mesh.hpp src/cad/mesh/edge_samples.hpp
