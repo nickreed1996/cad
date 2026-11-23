@@ -108,7 +108,7 @@ enum class RecessOpError : std::uint8_t {
 
 // On success error == none, body the body after the cut, face the face cut into, topo the entities
 // add_recess made. On failure body and topo are empty; face is the face found (default if none was);
-// ring, placement or build hold the error of that step (defaults otherwise).
+// ring, placement or build hold the error of that step (defaults otherwise); reversed false.
 struct RecessOpResult {
   RecessOpError error = RecessOpError::none;
   cad::topo::Body body;
@@ -117,6 +117,7 @@ struct RecessOpResult {
   cad::geom::RingError ring = cad::geom::RingError::none;
   PlacementCheck placement{};
   RecessError build = RecessError::none;
+  bool reversed = false;  // polygon_pocket only: the face's frame saw the points clockwise (see there)
 };
 
 namespace detail {
