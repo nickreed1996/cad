@@ -210,3 +210,5 @@ T-208,2026-11-22,S,1,pass,none,3878,round pocket walls in the corner rules passe
 T-209,2026-11-22,S,1,pass,none,3854,exact wall role in the thickness check passed first round with two agents
 T-210,2026-11-22,S,1,pass,none,2887,slot_ring passed first round with two agents
 T-211,2026-11-22,S,1,pass,none,3953,read_slot through a shared reader passed first round with two agents
+T-212,2026-11-22,S,1,pass,none,5235,slot_pocket with a shape enum passed first round with two agents
+T-213,2026-11-22,S,1,pass,none,4102,slot_roles passed first round with two agents
