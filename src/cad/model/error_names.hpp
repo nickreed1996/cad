@@ -131,7 +131,10 @@ inline std::string_view error_name(PatternError e) noexcept {
                                     "not_positive",
                                     "not_count",
                                     "too_many",
-                                    "not_angle"};
+                                    "not_angle",
+                                    "not_index",
+                                    "repeated",
+                                    "all_skipped"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
