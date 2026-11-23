@@ -694,6 +694,9 @@ cad_add_test(model_run_pocket SOURCES unit/model/run_pocket_test.cpp
                       src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
                       src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
                       src/cad/geom/ring2.hpp agent-notes/T-139.md)
+cad_add_test(model_run_hole_circular SOURCES unit/model/run_hole_circular_test.cpp
+             REQUIRES src/cad/model/run_hole.hpp src/cad/model/pattern_circular.hpp src/cad/model/build.hpp
+                      agent-notes/T-216.md agent-notes/T-218.md)
 cad_add_test(model_run_hole SOURCES unit/model/run_hole_test.cpp
              REQUIRES src/cad/model/run_hole.hpp src/cad/model/run_pocket.hpp src/cad/model/run_ops.hpp
                       src/cad/model/hole.hpp src/cad/naming/split_names.hpp src/cad/ops/roles.hpp
