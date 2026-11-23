@@ -1,6 +1,7 @@
 // corner_rules.hpp — corner_results: the corner rules of docs/algorithms/checks.md check 1 applied to
-// the corners internal_corners (T-154) finds, named as CheckResult values (SPEC §5.4 bullets 1 and 2,
-// §5.5, §3.1 edge names). First place the check module names a result.
+// the corners internal_corners (T-154) finds and the round pocket walls round_walls adds, named as
+// CheckResult values (SPEC §5.4 bullets 1 and 2, §5.5, §3.1 edge names). First place the check module
+// names a result.
 //
 // The two rules, for each inside corner of depth h (its extent along the access axis) and radius r:
 //   1. corner_radius: the required radius is the radius of the smallest-diameter tool whose reach is at
@@ -36,6 +37,21 @@
 // replaced tool in its old slot for exactly this (rules.hpp), and a fixed choice is what keeps the
 // result list bit-identical across builds (docs/decisions/D-004).
 //
+// Round pocket walls. A `pocket` op with `profile circle` (T-207) leaves one cylinder face that runs all
+// the way round its axis, named `<op>.wall`. internal_corners leaves such a face out, because a hole's
+// bore is indistinguishable from it and a bore is drilled; round_walls collects those faces instead,
+// keeping a cylinder face that has a closed edge (the opposite test) only when the text after the first
+// '.' of its name is exactly "wall". The two rules apply to it unchanged: SPEC §5.4 asks that an
+// internal corner's radius be at least the radius of the smallest tool that reaches it, and a round
+// pocket is that corner carried all the way round — the end mill that cuts it must have a radius no
+// larger than the pocket's and reach its depth, and depth over radius bounds it the same way. Why the
+// name and not the geometry decides: a bore and a round pocket's wall have identical geometry, and what
+// differs is how the face is made, drilled or milled — which is exactly what the op type recorded in the
+// face's role (SPEC §3.1.1). A pocket `pin` 2 mm wide and 18 mm deep gives
+//
+//     FAIL pin.wall: corner_radius 1 < 1.5 (min_tool_diameter)
+//     FAIL pin.wall: corner_depth_ratio 18 > 8 (max_depth_to_radius)
+//
 // Edge names: SPEC §3.1 names an edge by the two faces it separates (`cable_slot.wall[-Y] &
 // cable_slot.wall[+X]`), and those two faces have no inherent order in the body — which one is the
 // edge's coedge's face depends on how the body was built. Sorting the two names by byte order fixes the
@@ -44,26 +60,32 @@
 // build the ` & ` text, which is the text form's job.
 //
 // Order and cost: results come in internal_corners order — faces by face index, then edges by edge
-// index — with up to two results per corner, and the tool table scanned once per corner, so
-// O(F + E + C * T) with C the corners and T the tools. Corner detection itself is inside
-// internal_corners. Nothing is sorted by address or hashed; only `entities` is sorted, by byte order.
+// index — followed by the round walls in face index order, so a body with no round pocket keeps the
+// result list it had before, in the same order. Up to two results per corner, with the tool table
+// scanned once per corner, so O(F + E + C * T) with C the corners and T the tools. Corner detection
+// itself is inside internal_corners and round_walls. Nothing is sorted by address or hashed; only
+// `entities` is sorted, by byte order.
 //
 // Thread safety: reads b, names and rules and writes nothing into them, so concurrent calls sharing one
 // body are safe. Each call allocates its own vectors.
 //
-// Only <algorithm>, <cstddef>, <span>, <string>, <vector>, cad/check/corners.hpp,
-// cad/check/result.hpp, cad/check/rules.hpp, cad/math/vec3.hpp and cad/topo/body.hpp.
+// Only <algorithm>, <cstddef>, <cstdint>, <span>, <string>, <string_view>, <vector>,
+// cad/check/corners.hpp, cad/check/result.hpp, cad/check/rules.hpp, cad/geom/cylinder.hpp,
+// cad/math/vec3.hpp and cad/topo/body.hpp.
 #pragma once
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "cad/check/corners.hpp"
 #include "cad/check/result.hpp"
 #include "cad/check/rules.hpp"
+#include "cad/geom/cylinder.hpp"
 #include "cad/math/vec3.hpp"
 #include "cad/topo/body.hpp"
 
@@ -101,7 +123,44 @@ inline std::vector<std::string> corner_entities(const cad::topo::Body& b, std::s
 
 }  // namespace detail
 
-// For each corner c of internal_corners(b, access), in order, with E = detail::corner_entities:
+// The round pocket walls of b along `access` (a unit vector), in face index order. Face f
+// (f = 0, 1, ... in order) is one when all of these hold, tested in this order:
+//   1. the face is alive;
+//   2. its surface kind is cylinder;
+//   3. it is reversed (the material is outside the cylinder);
+//   4. face.surface.index < b.cylinders.size();
+//   5. detail::along(cylinder.frame.normal, access);
+//   6. detail::has_closed_edge(b, f) — the opposite of internal_corners' test, so no face is both;
+//   7. f < names.size(), and names[f] has a '.' and the text after its FIRST '.' is exactly "wall"
+//      ("seat.wall" and "ring[3].wall" are; "seat.bore", "seat.wall[+X]", "seat.walls",
+//      "seat.x.wall", "wall" and "" are not).
+// Each gives Corner{false, f, cylinder.radius, detail::extent_along(b, f, access)}; a body with no
+// such face gives an empty vector. Reads only. The cost is O(F) plus one walk of the loops of each
+// face that reaches condition 6.
+inline std::vector<Corner> round_walls(const cad::topo::Body& b, std::span<const std::string> names,
+                                       cad::math::Vec3 access) {
+  std::vector<Corner> out;
+  for (std::uint32_t f = 0; f < static_cast<std::uint32_t>(b.faces.size()); ++f) {
+    const cad::topo::Face& face = b.faces[f];
+    if (!face.alive) continue;
+    if (face.surface.kind != cad::topo::SurfaceKind::cylinder) continue;
+    if (!face.reversed) continue;
+    if (face.surface.index >= b.cylinders.size()) continue;
+    const cad::geom::Cylinder& cyl = b.cylinders[face.surface.index];
+    if (!detail::along(cyl.frame.normal, access)) continue;
+    if (!detail::has_closed_edge(b, f)) continue;
+    if (f >= names.size()) continue;
+    const std::string_view name = names[f];
+    const std::size_t dot = name.find('.');
+    if (dot == std::string_view::npos) continue;
+    if (name.substr(dot + 1) != "wall") continue;
+    out.push_back(Corner{false, f, cyl.radius, detail::extent_along(b, f, access)});
+  }
+  return out;
+}
+
+// For each corner c of internal_corners(b, access) followed by round_walls(b, names, access), in that
+// order, with E = detail::corner_entities:
 //   1. The required radius:
 //      - rules.tools empty: required = rules.min_tool_diameter / 2.0, note "min_tool_diameter";
 //      - else: among the tools with reach >= c.depth, the one with the smallest diameter (the first in
@@ -115,7 +174,9 @@ inline std::vector<std::string> corner_entities(const cad::topo::Body& b, std::s
 inline std::vector<CheckResult> corner_results(const cad::topo::Body& b, std::span<const std::string> names,
                                                cad::math::Vec3 access, const RuleSet& rules) {
   std::vector<CheckResult> out;
-  const std::vector<Corner> corners = internal_corners(b, access);
+  std::vector<Corner> corners = internal_corners(b, access);
+  const std::vector<Corner> walls = round_walls(b, names, access);
+  corners.insert(corners.end(), walls.begin(), walls.end());
   for (const Corner& c : corners) {
     std::vector<std::string> ents = detail::corner_entities(b, names, c);
     double required = 0.0;
