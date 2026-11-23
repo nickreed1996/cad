@@ -221,7 +221,7 @@ CAD_TEST(errors) {
                          "  }\n"
                          "  op pocket \"c\" {\n"                                     // 19
                          "    setup top\n"
-                         "    profile polygon(center: (50, 30), size: (40, 12))\n"  // 21
+                         "    profile ellipse(center: (50, 30), size: (40, 12))\n"  // 21
                          "    depth 8\n"
                          "  }\n"
                          "  op pocket \"d\" {\n"                                     // 24
