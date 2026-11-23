@@ -695,6 +695,8 @@ cad_add_test(model_profile_polygon SOURCES unit/model/profile_polygon_test.cpp
              REQUIRES src/cad/model/profile_polygon.hpp src/cad/model/profile.hpp agent-notes/T-219.md)
 cad_add_test(model_pattern_circular SOURCES unit/model/pattern_circular_test.cpp
              REQUIRES src/cad/model/pattern_circular.hpp src/cad/model/pattern.hpp agent-notes/T-216.md)
+cad_add_test(model_op_statements SOURCES unit/model/op_statements_test.cpp
+             REQUIRES src/cad/model/op_statements.hpp agent-notes/T-225.md)
 cad_add_test(model_pattern_skip SOURCES unit/model/pattern_skip_test.cpp
              REQUIRES src/cad/model/pattern_skip.hpp src/cad/model/pattern.hpp agent-notes/T-224.md)
 cad_add_test(model_pattern SOURCES unit/model/pattern_test.cpp
