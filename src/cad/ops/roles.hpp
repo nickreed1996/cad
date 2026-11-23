@@ -18,6 +18,9 @@
 // - a polygon pocket (the file's profile polygon, the roles of T-221): the floor and plane walls
 //   named not by a side but by the file's edge number, "wall[<k>]", counted from 1 so that the wall
 //   under the file's first edge is wall[1].
+// - a rounded polygon pocket (the same polygon with its convex corners rounded, the roles of
+//   T-238): those walls, plus "corner[<k>]" for a cylinder wall, <k> the number of the file's point
+//   it rounds.
 //
 // A wall's side comes from its normal, never from a fixed tool face order: the tool's corner order
 // depends on the access direction (T-125) and a recess ring's edge order on the face's frame
@@ -217,6 +220,43 @@ inline std::vector<std::string> polygon_roles(const cad::topo::Body& b, const Re
   for (std::size_t k = 0; k < n; ++k) {
     const std::size_t e = reversed ? n - 1 - k : k;
     out[t.walls[k].index] = "wall[" + std::to_string(e + 1) + "]";
+  }
+  return out;
+}
+
+// Roles of a rounded polygon pocket's faces (T-238), indexed by result face. out has
+// b.faces.size() entries, "" for every face the op did not make, except out[t.floor.index] =
+// "floor" and, for each wall of t.walls in order and with i = the number of planar walls before it:
+// a planar wall gives "wall[" + std::to_string(reversed ? n - i : i + 1) + "]" and a cylinder wall
+// gives "corner[" + std::to_string((reversed && i != 0) ? n - i + 1 : i + 1) + "]", where n is the
+// number of planar walls in t.walls — the number of the file's points.
+// A wall is named by the number of the file's edge it leaves, a corner by the number of the file's
+// point it rounds, both counted from 1 and both following the file rather than the ring, so the
+// names do not change when the same file is cut from the other side of the part and its ring runs
+// backwards. A reflex corner is not rounded, so the recess makes no cylinder wall there and that
+// point number has no face. `reversed` is reported by the op that cuts the polygon; nothing is
+// computed from the body here.
+// Precondition: t came from rounded_polygon_pocket on b, whose walls are, for each ring corner in
+// the ring's order, the corner's cylinder wall when the corner is rounded and then the planar wall
+// that leaves the corner. With no cylinder wall the result is polygon_roles(b, t, reversed).
+// Reads no geometry except each wall's surface kind. Cost: O(t.walls.size()).
+inline std::vector<std::string> rounded_polygon_roles(const cad::topo::Body& b,
+                                                      const RecessTopology& t, bool reversed) {
+  std::vector<std::string> out(b.faces.size());
+  out[t.floor.index] = "floor";
+  std::size_t n = 0;
+  for (const cad::topo::FaceId w : t.walls) {
+    if (cad::topo::at(b, w).surface.kind == cad::topo::SurfaceKind::plane)
+      ++n;
+  }
+  std::size_t i = 0;
+  for (const cad::topo::FaceId w : t.walls) {
+    if (cad::topo::at(b, w).surface.kind == cad::topo::SurfaceKind::plane) {
+      out[w.index] = "wall[" + std::to_string(reversed ? n - i : i + 1) + "]";
+      ++i;
+      continue;
+    }
+    out[w.index] = "corner[" + std::to_string((reversed && i != 0) ? n - i + 1 : i + 1) + "]";
   }
   return out;
 }
