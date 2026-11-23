@@ -77,8 +77,9 @@ is done.
 - Standard drill sizes (SPEC §5.4 bullet 6): the built-in table `standard_drill` (T-234; metric
   0.1 steps 1 to 13 and 0.5 steps to 25, inch 1/64 steps to 1/2). Next: `cad check` reports a
   drilled hole not in it. A project table is a later decision.
-- Rounded polygon corners: the ring (T-235; convex corners only, reflex ones stay sharp). Next:
-  its roles (`corner[k]`), then `corner_radius` on a polygon pocket.
+- Rounded polygon corners: the ring (T-235; convex corners only, reflex ones stay sharp) and the
+  op `rounded_polygon_pocket` (T-236). Next: its roles (`corner[k]`), then `corner_radius` on a
+  polygon pocket.
 - `extrude` is decided (D-015; Nick 2026-11-23: open syntax questions are the supervisor's to
   decide and record). A part with no process starts empty and its first op makes the body:
   `op extrude "body" { plane XY; offset 0; profile ...; height 20 }`, roles `start`, `end`,
