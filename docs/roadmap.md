@@ -64,8 +64,12 @@ is done.
   cut at all. Checked: a bolt circle of six with `skip [2]` builds `bolt[1]`, `bolt[3..6]`.
 - A statement an op kind does not take is a build error (T-225 the table, T-227 the build):
   `p.part:13:5: error: unknown statement in this op: skip`. Every op takes `was` (the rename
-  record). Kinds with no runner yet take anything. Still unchecked: unknown statements directly in
-  the part block or in `process` / `setup` blocks.
+  record). Kinds with no runner yet take anything. The part block and its
+  `process` and `setup` blocks have closed lists too (T-229, T-231): `unknown statement: parm`,
+  checked first, before `units`.
+- Check 2 of checks.md (SPEC §5.4: every cut face reachable from its setup, no undercuts) was
+  never written. In order: `reach_results` (T-232), then run_checks calls it with each face's
+  setup direction.
 - `pattern points((u, v), ...)` (§4.4's explicit list) is done: the reader (T-228) and the hole op
   (T-230); instance k is the k-th point written. Left of §4.4: `along_curve` (needs sketches or
   curves first).
