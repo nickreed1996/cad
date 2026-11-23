@@ -58,7 +58,7 @@ CAD_TEST(roles) {
   CAD_CHECK(ck::face_role("top_face.floor{slot.wall[+X]}#1") == R::floor);
   CAD_CHECK(ck::face_role("cable_slot.wall[-Y]") == R::wall && ck::face_role("cable_slot.corner[+X+Y]") == R::wall);
   CAD_CHECK(ck::face_role("mount[3].bore") == R::wall && ck::face_role("mount[3].floor") == R::floor);
-  CAD_CHECK(ck::face_role("a.wall") == R::other && ck::face_role("a.tip") == R::other);
+  CAD_CHECK(ck::face_role("a.walls") == R::other && ck::face_role("a.tip") == R::other);
   CAD_CHECK(ck::face_role("nodot") == R::other && ck::face_role("") == R::other);
   CAD_CHECK(ck::face_role("stocky.floor") == R::floor && ck::face_role("x.stock.floor") == R::other);
 }

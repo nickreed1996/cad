@@ -800,6 +800,11 @@ cad_add_test(check_corner_rules SOURCES unit/check/corner_rules_test.cpp
                       src/cad/naming/split_names.hpp src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp
                       src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp src/cad/ops/recess_topology.hpp
                       src/cad/geom/ring2.hpp agent-notes/T-155.md)
+cad_add_test(check_round_wall SOURCES unit/check/round_wall_test.cpp
+             REQUIRES src/cad/check/corner_rules.hpp src/cad/check/run_checks.hpp
+                      src/cad/model/profile_circle.hpp agent-notes/T-208.md)
+cad_add_test(check_round_wall_thickness SOURCES unit/check/round_wall_thickness_test.cpp
+             REQUIRES src/cad/check/thickness.hpp src/cad/model/profile_circle.hpp agent-notes/T-209.md)
 cad_add_test(mesh_ray_cast SOURCES unit/mesh/ray_cast_test.cpp
              REQUIRES src/cad/mesh/ray_cast.hpp agent-notes/T-156.md)
 cad_add_test(check_thickness SOURCES unit/check/thickness_test.cpp
