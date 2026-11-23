@@ -66,7 +66,7 @@ CAD_TEST(profile_error) {
   CAD_CHECK(spelled<m::ProfileError>({"none", "missing", "duplicate", "bad_form", "unknown_shape", "bad_args", "not_pair", "eval", "not_length", "not_finite", "not_positive"}));
 }
 
-// PatternError: checked in pattern_circular_test.cpp (T-216), with the list that ends in not_angle.
+// PatternError: checked in pattern_skip_test.cpp (T-224), with the list that ends in all_skipped.
 
 CAD_TEST(hole_error) {
   CAD_CHECK(spelled<m::HoleError>({"none", "missing_type", "duplicate_type", "bad_type", "unknown_type", "unknown_thread", "diameter", "extra_diameter"}));
