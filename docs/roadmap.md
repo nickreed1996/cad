@@ -74,11 +74,17 @@ is done.
 - `pattern points((u, v), ...)` (§4.4's explicit list) is done: the reader (T-228) and the hole op
   (T-230); instance k is the k-th point written. Left of §4.4: `along_curve` (needs sketches or
   curves first).
-- Open for Nick, blocking the remaining MVP ops of §4 (`extrude`, `revolve`, `contour`,
-  `edge_break`, `fillet`, `chamfer`): the SPEC gives them no syntax. For `extrude`: what a part
-  with no `process` starts from, how the op is written and on which plane its profile lies, and
-  the roles of its faces.
-- Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
+- `extrude` is decided (D-015; Nick 2026-11-23: open syntax questions are the supervisor's to
+  decide and record). A part with no process starts empty and its first op makes the body:
+  `op extrude "body" { plane XY; offset 0; profile ...; height 20 }`, roles `start`, `end`,
+  `side[...]`. Tasks, in order: the prism of a straight-sided ring on a plane (ops/extrude.hpp),
+  its roles, the statement table, the reader and runner (model/run_extrude.hpp), the build starting
+  empty, `cad check` with no process; then profiles with arcs (a prism with cylinder sides), then
+  extrude onto a body (union) with the "no process assigned" warning.
+- Still to decide (the supervisor's): `revolve`, `contour`, `edge_break`, `fillet`, `chamfer` —
+  each gets a decision before its first task. `contour` needs no new geometry idea (a recess
+  whose ring is the outside); the edge ops need edge references (§3.3).
+- To decide (the supervisor's) before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
   grammar as written, or choose other spellings?
