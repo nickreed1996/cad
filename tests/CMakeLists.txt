@@ -326,6 +326,8 @@ cad_add_test(lang_ast SOURCES unit/lang/ast_test.cpp
              REQUIRES src/cad/lang/ast.hpp src/cad/lang/ast.cpp)
 cad_add_test(lang_expr_parser SOURCES unit/lang/expr_parser_test.cpp
              REQUIRES src/cad/lang/expr_parser.hpp src/cad/lang/expr_parser.cpp src/cad/lang/ast.hpp src/cad/lang/ast.cpp src/cad/lang/lexer.cpp)
+cad_add_test(lang_list_expr SOURCES unit/lang/list_expr_test.cpp
+             REQUIRES src/cad/lang/expr_parser.cpp src/cad/lang/ast.hpp agent-notes/T-223.md)
 cad_add_test(lang_lexer SOURCES unit/lang/lexer_test.cpp
              REQUIRES src/cad/lang/lexer.hpp src/cad/lang/lexer.cpp)
 cad_add_test(lang_parser SOURCES unit/lang/parser_test.cpp
