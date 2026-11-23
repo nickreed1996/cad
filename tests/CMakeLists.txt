@@ -945,3 +945,5 @@ cad_add_test(ops_rounded_polygon_pocket SOURCES unit/ops/rounded_polygon_pocket_
 cad_add_test(ops_extrude SOURCES unit/ops/extrude_test.cpp
              REQUIRES src/cad/ops/extrude.hpp src/cad/ops/prism.hpp src/cad/geom/polygon_ring.hpp
                       src/cad/mesh/curved_mesh.hpp agent-notes/T-237.md)
+cad_add_test(ops_rounded_polygon_roles SOURCES unit/ops/rounded_polygon_roles_test.cpp
+             REQUIRES src/cad/ops/roles.hpp src/cad/ops/polygon_pocket.hpp agent-notes/T-238.md)
