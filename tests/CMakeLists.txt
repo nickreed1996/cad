@@ -681,6 +681,8 @@ cad_add_test(ops_slot_roles SOURCES unit/ops/slot_roles_test.cpp
 cad_add_test(ops_roles SOURCES unit/ops/roles_test.cpp
              REQUIRES src/cad/ops/roles.hpp src/cad/ops/recess_op.hpp src/cad/ops/recess_check.hpp src/cad/ops/recess.hpp
                       src/cad/ops/recess_topology.hpp src/cad/geom/ring2.hpp agent-notes/T-135.md)
+cad_add_test(model_profile_polygon SOURCES unit/model/profile_polygon_test.cpp
+             REQUIRES src/cad/model/profile_polygon.hpp src/cad/model/profile.hpp agent-notes/T-219.md)
 cad_add_test(model_pattern_circular SOURCES unit/model/pattern_circular_test.cpp
              REQUIRES src/cad/model/pattern_circular.hpp src/cad/model/pattern.hpp agent-notes/T-216.md)
 cad_add_test(model_pattern SOURCES unit/model/pattern_test.cpp
