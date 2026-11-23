@@ -71,7 +71,7 @@ CAD_TEST(op_level) {
   CAD_CHECK(line_for(part("  op face_mill \"a\" {\n    setup top\n    depth 5deg\n  }\n")) ==
             "p.part:11:11: error: op \"a\": argument: not_length\n");
   CAD_CHECK(line_for(part("  op pocket \"a\" {\n    setup top\n"
-                          "    profile slot(center: (50, 30), size: (40, 12))\n    depth 8\n  }\n")) ==
+                          "    profile polygon(center: (50, 30), size: (40, 12))\n    depth 8\n  }\n")) ==
             "p.part:11:13: error: op \"a\": profile: unknown_shape\n");
   CAD_CHECK(line_for(part("  op hole \"m[1..4]\" {\n    setup top\n    type tapped \"M5x0.7\"\n    depth 10\n  }\n")) ==
             "p.part:11:17: error: op \"m[1..4]\": hole_type: unknown_thread\n");

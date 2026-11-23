@@ -176,7 +176,7 @@ CAD_TEST(profile_errors) {
   x = run("    setup top\n    profile circle(center: 50, diameter: 6)\n    depth 8\n");
   CAD_CHECK(x.r.error == m::RunError::profile && x.r.profile == m::ProfileError::not_pair && x.unchanged);
   // Another shape is still unknown; a rect that does not read is still the rect's error.
-  x = run("    setup top\n    profile slot(center: (50, 30), size: (40, 12))\n    depth 8\n");
+  x = run("    setup top\n    profile polygon(center: (50, 30), size: (40, 12))\n    depth 8\n");
   CAD_CHECK(x.r.error == m::RunError::profile && x.r.profile == m::ProfileError::unknown_shape && x.unchanged);
   CAD_CHECK(line_of(x) == 13u && x.r.expr != 0u && x.p.tree.exprs[x.r.expr].kind == l::ExprKind::Call);
   x = run("    setup top\n    profile rect(center: (50, 30), diameter: 6)\n    depth 8\n");
