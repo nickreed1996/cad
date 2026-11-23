@@ -3,13 +3,19 @@
 // docs/roadmap.md M5 exit).
 //
 // The steps, in order, the first failure ending the call: file_units, collect_params, read_process,
-// collect_setups, collect_ops, the check that every op kind has a runner, make_stock, then each op in
-// file order through run_op. Each collector checks one part of the file and reports its own error with
-// the statement it is in, so BuildResult names the statement a person has to fix; a failing op adds
-// that runner's RunResult.
+// collect_setups, collect_ops, the check that every op kind has a runner, the check that no op holds a
+// statement its kind does not take, make_stock, then each op in file order through run_op. Each
+// collector checks one part of the file and reports its own error with the statement it is in, so
+// BuildResult names the statement a person has to fix; a failing op adds that runner's RunResult.
 //
-// An op kind with no runner is refused before the stock is made: a file that cannot be built fully is
-// refused before any work, rather than after some of its ops have been applied.
+// An op kind with no runner is refused before the stock is made, and so is an op that holds a statement
+// its kind does not take: a file that cannot be built fully is refused before any work, rather than
+// after some of its ops have been applied, and the statement named does not depend on which earlier op
+// happens to fail. The unknown statement is checked after the runner check because a kind with no
+// runner takes any statement — nothing is known about it — and "cannot be built yet" is the more useful
+// thing to hear first. An unknown statement is an error, not a warning: a statement that is read and
+// changes nothing lets two files that differ mean the same part, and a typo (dpeth for depth) builds the
+// wrong part silently.
 //
 // On error == op, state is the part as it was before the failing op — a failing runner leaves the
 // state unchanged — so the body and names so far are valid and can be shown. Before the stock is made,
@@ -34,6 +40,7 @@
 #include "cad/lang/ast.hpp"
 #include "cad/lang/parser.hpp"
 #include "cad/model/op_list.hpp"
+#include "cad/model/op_statements.hpp"
 #include "cad/model/params.hpp"
 #include "cad/model/process.hpp"
 #include "cad/model/run_hole.hpp"
@@ -57,6 +64,8 @@ enum class BuildError : std::uint8_t {
   unsupported,  // an op kind with no runner yet (op = its index, stmt = its statement)
   stock,        // make_stock failed (stock = its error, stmt = the process statement)
   op,           // a runner failed (op = the op's index, stmt = its statement, run = the runner's result)
+  statement,    // an op block holds a statement its kind does not take (op = the op's index,
+                // stmt = that statement)
 };
 
 // On success error == none and state is the built part. On failure error, and the fields it names
@@ -152,6 +161,17 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
     out.error = BuildError::unsupported;
     out.op = i;
     out.stmt = os.ops[i].stmt;
+    return out;
+  }
+  // 6b. no op may hold a statement its kind does not take, checked before any work is done so the
+  // report does not depend on which earlier op happens to fail
+  for (std::size_t i = 0; i < os.ops.size(); ++i) {
+    const UnknownStmt us = unknown_statement(tree, os.ops[i].stmt, os.ops[i].kind);
+    if (!us.found)
+      continue;
+    out.error = BuildError::statement;
+    out.op = i;
+    out.stmt = us.stmt;
     return out;
   }
   // 7. the stock
