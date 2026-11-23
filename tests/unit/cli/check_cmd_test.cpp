@@ -67,6 +67,24 @@ const char* kAll =
     "ok   cable_slot.corner[-X+Y]: corner_depth_ratio 2.667 <= 8 (max_depth_to_radius)\n"
     "ok   cable_slot.corner[-X-Y]: corner_radius 3 >= 1.5 (min_tool_diameter)\n"
     "ok   cable_slot.corner[-X-Y]: corner_depth_ratio 2.667 <= 8 (max_depth_to_radius)\n"
+    "ok   top_face.floor: reach 1 >= 0 (access)\n"
+    "ok   cable_slot.floor: reach 1 >= 0 (access)\n"
+    "ok   cable_slot.wall[-Y]: reach 0 >= 0 (access)\n"
+    "ok   cable_slot.corner[+X-Y]: reach 1 >= 1 (access)\n"
+    "ok   cable_slot.wall[+X]: reach 0 >= 0 (access)\n"
+    "ok   cable_slot.corner[+X+Y]: reach 1 >= 1 (access)\n"
+    "ok   cable_slot.wall[+Y]: reach 0 >= 0 (access)\n"
+    "ok   cable_slot.corner[-X+Y]: reach 1 >= 1 (access)\n"
+    "ok   cable_slot.wall[-X]: reach 0 >= 0 (access)\n"
+    "ok   cable_slot.corner[-X-Y]: reach 1 >= 1 (access)\n"
+    "ok   mount[1].bore: reach 1 >= 1 (access)\n"
+    "ok   mount[1].floor: reach 1 >= 0 (access)\n"
+    "ok   mount[2].bore: reach 1 >= 1 (access)\n"
+    "ok   mount[2].floor: reach 1 >= 0 (access)\n"
+    "ok   mount[3].bore: reach 1 >= 1 (access)\n"
+    "ok   mount[3].floor: reach 1 >= 0 (access)\n"
+    "ok   mount[4].bore: reach 1 >= 1 (access)\n"
+    "ok   mount[4].floor: reach 1 >= 0 (access)\n"
     "ok   top_face.floor: floor_thickness 19 >= 1 (min_floor)\n"
     "ok   cable_slot.floor: floor_thickness 11 >= 1 (min_floor)\n"
     "ok   cable_slot.wall[-Y]: wall_thickness 24 >= 1 (min_wall)\n"
@@ -86,7 +104,7 @@ const char* kAll =
     "ok   mount[4].bore: wall_thickness 7.913 >= 1 (min_wall)\n"
     "ok   mount[4].floor: floor_thickness 9 >= 1 (min_floor)\n"
     "ok   mount[1].bore & mount[2].bore & mount[3].bore & mount[4].bore: tap_depth_ratio 2 <= 3 (M5x0.8)\n"
-    "27 checks, 0 failed\n";
+    "45 checks, 0 failed\n";
 
 }  // namespace
 
@@ -112,7 +130,7 @@ CAD_TEST(arguments) {
 
 CAD_TEST(bracket) {
   const c::CheckRun quiet = c::run_check(spec(""), opts(false), nullptr);
-  CAD_CHECK(quiet.status == 0 && quiet.out == "27 checks, 0 failed\n" && quiet.err.empty());
+  CAD_CHECK(quiet.status == 0 && quiet.out == "45 checks, 0 failed\n" && quiet.err.empty());
   const c::CheckRun all = c::run_check(spec(""), opts(true), nullptr);
   CAD_CHECK(all.status == 0 && all.out == kAll && all.err.empty());
 }
@@ -125,7 +143,7 @@ CAD_TEST(spec_tool) {
             "FAIL cable_slot.corner[+X+Y]: corner_radius 3 < 3.175 (tool \"1/4in endmill\")\n"
             "FAIL cable_slot.corner[-X+Y]: corner_radius 3 < 3.175 (tool \"1/4in endmill\")\n"
             "FAIL cable_slot.corner[-X-Y]: corner_radius 3 < 3.175 (tool \"1/4in endmill\")\n"
-            "27 checks, 4 failed\n");
+            "45 checks, 4 failed\n");
 }
 
 CAD_TEST(rule_file) {
@@ -140,10 +158,10 @@ CAD_TEST(rule_file) {
             "FAIL mount[2].floor: floor_thickness 9 < 12 (min_floor)\n"
             "FAIL mount[3].floor: floor_thickness 9 < 12 (min_floor)\n"
             "FAIL mount[4].floor: floor_thickness 9 < 12 (min_floor)\n"
-            "27 checks, 5 failed\n");
+            "45 checks, 5 failed\n");
   // The part's own rule wins over the file's.
   const c::CheckRun p = c::run_check(spec("    rule min_floor = 5mm\n"), o, &floors);
-  CAD_CHECK(p.status == 0 && p.out == "27 checks, 0 failed\n");
+  CAD_CHECK(p.status == 0 && p.out == "45 checks, 0 failed\n");
   // An error in the rule file names the rule file.
   const std::string bad = "rules mill_3axis {\n  tool \"t\" { diameter 3 }\n}\n";
   const c::CheckRun e = c::run_check(spec(""), o, &bad);

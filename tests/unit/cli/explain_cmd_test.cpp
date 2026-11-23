@@ -54,7 +54,8 @@ CAD_TEST(bracket) {
             "cable_slot.floor\n"
             "  created by: op pocket \"cable_slot\" (line 12)\n"
             "  surface: plane\n"
-            "  checks: 1\n"
+            "  checks: 2\n"
+            "    ok   cable_slot.floor: reach 1 >= 0 (access)\n"
             "    ok   cable_slot.floor: floor_thickness 11 >= 1 (min_floor)\n");
   r = c::run_explain(s, "bracket.part", "cable_slot.corner[+X+Y]");
   CAD_CHECK(r.status == 0 &&
@@ -62,9 +63,10 @@ CAD_TEST(bracket) {
                 "cable_slot.corner[+X+Y]\n"
                 "  created by: op pocket \"cable_slot\" (line 12)\n"
                 "  surface: cylinder, radius 3\n"
-                "  checks: 3\n"
+                "  checks: 4\n"
                 "    ok   cable_slot.corner[+X+Y]: corner_radius 3 >= 1.5 (min_tool_diameter)\n"
                 "    ok   cable_slot.corner[+X+Y]: corner_depth_ratio 2.667 <= 8 (max_depth_to_radius)\n"
+                "    ok   cable_slot.corner[+X+Y]: reach 1 >= 1 (access)\n"
                 "    ok   cable_slot.corner[+X+Y]: wall_thickness 23.507 >= 1 (min_wall)\n");
   r = c::run_explain(s, "bracket.part", "mount[1].bore");
   CAD_CHECK(r.status == 0 &&
@@ -72,7 +74,8 @@ CAD_TEST(bracket) {
                 "mount[1].bore\n"
                 "  created by: op hole \"mount[1..4]\" (line 18)\n"
                 "  surface: cylinder, radius 2.1\n"
-                "  checks: 2\n"
+                "  checks: 3\n"
+                "    ok   mount[1].bore: reach 1 >= 1 (access)\n"
                 "    ok   mount[1].bore: wall_thickness 7.913 >= 1 (min_wall)\n"
                 "    ok   mount[1].bore & mount[2].bore & mount[3].bore & mount[4].bore: tap_depth_ratio 2 <= 3 (M5x0.8)\n");
   r = c::run_explain(s, "bracket.part", "stock.bottom");

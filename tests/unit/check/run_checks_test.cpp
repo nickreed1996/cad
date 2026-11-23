@@ -83,10 +83,14 @@ CAD_TEST(bracket_defaults) {
   const ck::ChecksRun r = ck::run_checks(b.tree, b.build.state, nullptr);
   CAD_REQUIRE(r.rules_ok);
   CAD_CHECK(r.ok && !r.project && r.rules.tools.empty() && near(r.rules.min_wall, 1.0));
-  CAD_REQUIRE(r.results.size() == 27u);
+  CAD_REQUIRE(r.results.size() == 45u);
   for (std::size_t k = 0; k < 8; ++k) CAD_CHECK(r.results[k].rule == (k % 2 == 0 ? "corner_radius" : "corner_depth_ratio"));
-  for (std::size_t k = 8; k < 26; ++k) CAD_CHECK(r.results[k].rule.ends_with("_thickness"));
-  CAD_CHECK(r.results[26].rule == "tap_depth_ratio");
+  // Check 2 (T-233): one reach result per face an op cut, in face index order, between the corner
+  // rules and the thicknesses.
+  for (std::size_t k = 8; k < 26; ++k) CAD_CHECK(r.results[k].rule == "reach" && r.results[k].note == "access");
+  CAD_CHECK(r.results[8].entities == Names{"top_face.floor"} && r.results[25].entities == Names{"mount[4].floor"});
+  for (std::size_t k = 26; k < 44; ++k) CAD_CHECK(r.results[k].rule.ends_with("_thickness"));
+  CAD_CHECK(r.results[44].rule == "tap_depth_ratio");
   for (const ck::CheckResult& c : r.results) CAD_CHECK(c.ok);
 }
 
@@ -94,7 +98,7 @@ CAD_TEST(spec_tool) {
   const Built b = build("    tool \"1/4in endmill\" { diameter 6.35mm; reach 25mm }\n");
   CAD_REQUIRE(b.ok);
   const ck::ChecksRun r = ck::run_checks(b.tree, b.build.state, nullptr);
-  CAD_REQUIRE(r.rules_ok && r.results.size() == 27u);
+  CAD_REQUIRE(r.rules_ok && r.results.size() == 45u);
   CAD_CHECK(!r.ok);
   CAD_CHECK(r.results[0].rule == "corner_radius" && !r.results[0].ok && near(r.results[0].required, 3.175));
   CAD_CHECK(r.results[0].entities == Names{"cable_slot.corner[+X-Y]"} && r.results[0].note == "tool \"1/4in endmill\"");

@@ -67,9 +67,10 @@ is done.
   record). Kinds with no runner yet take anything. The part block and its
   `process` and `setup` blocks have closed lists too (T-229, T-231): `unknown statement: parm`,
   checked first, before `units`.
-- Check 2 of checks.md (SPEC §5.4: every cut face reachable from its setup, no undercuts) was
-  never written. In order: `reach_results` (T-232), then run_checks calls it with each face's
-  setup direction.
+- Check 2 of checks.md (SPEC §5.4: every cut face reachable from its setup, no undercuts) is
+  done: `reach_results` (T-232), and run_checks calls it with each face's setup direction
+  (T-233), so `cad check` reports it (the bracket: 45 results, all pass). It judges a face by its
+  direction only; a face hidden behind other material (occlusion) is a later task.
 - `pattern points((u, v), ...)` (§4.4's explicit list) is done: the reader (T-228) and the hole op
   (T-230); instance k is the k-th point written. Left of §4.4: `along_curve` (needs sketches or
   curves first).

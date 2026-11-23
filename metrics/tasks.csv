@@ -231,3 +231,4 @@ T-229,2026-11-23,S,1,pass,none,2597,unknown_part_statement passed first round wi
 T-230,2026-11-23,S,1,pass,none,4166,points pattern in run_hole passed first round
 T-231,2026-11-23,S,1,pass,none,3452,build refuses unknown part-level statements; passed first round
 T-232,2026-11-23,S,1,pass,none,2971,reach_results passed first round
+T-233,2026-11-23,S,1,pass,none,3449,reach wired into run_checks first round; supervisor updated five tests' counts

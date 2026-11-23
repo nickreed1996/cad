@@ -91,7 +91,7 @@ lines marked. `cad check FILE` prints them and exits 1 if any failed.
    order, with errors that name the statement).
 2. `check/corners.hpp`: find the vertical internal corners of a body for an access direction.
 3. `check/corner_rules.hpp`: rules 1 and 2 on the corners with names.
-4. `check/reach.hpp`: reachability.
+4. `check/reach.hpp`: reachability (T-232; run by run_checks, T-233).
 5. `mesh/ray_cast.hpp` then `check/thickness.hpp`: floor and wall thickness.
 6. `check/holes.hpp`: hole ratios from the part file.
 7. `check/report.hpp`, `cad check`, and the checks level of `cad diff`.

@@ -77,9 +77,10 @@ endfunction()
 
 # --- explain -----------------------------------------------------------------------------------
 set(corner "cable_slot.corner[+X+Y]\n  created by: op pocket \"cable_slot\" (line 12)\n")
-string(APPEND corner "  surface: cylinder, radius 3\n  checks: 3\n")
+string(APPEND corner "  surface: cylinder, radius 3\n  checks: 4\n")
 string(APPEND corner "    ok   cable_slot.corner[+X+Y]: corner_radius 3 >= 1.5 (min_tool_diameter)\n")
 string(APPEND corner "    ok   cable_slot.corner[+X+Y]: corner_depth_ratio 2.667 <= 8 (max_depth_to_radius)\n")
+string(APPEND corner "    ok   cable_slot.corner[+X+Y]: reach 1 >= 1 (access)\n")
 string(APPEND corner "    ok   cable_slot.corner[+X+Y]: wall_thickness 23.507 >= 1 (min_wall)\n")
 run(explain_corner 0 "${corner}" "" ARGS explain bracket.part "cable_slot.corner[+X+Y]")
 run(explain_ddash 0 "${corner}" "" ARGS explain -- bracket.part "cable_slot.corner[+X+Y]")
