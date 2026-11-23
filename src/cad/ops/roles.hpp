@@ -15,6 +15,9 @@
 // - a slot pocket (the slot_ring outline of T-210, the roles of T-213): the floor and the plane
 //   walls as for the recess ops; a cylinder wall is "end[<side>]", the one side of the half
 //   circle's centre that its midpoint lies on.
+// - a polygon pocket (the file's profile polygon, the roles of T-221): the floor and plane walls
+//   named not by a side but by the file's edge number, "wall[<k>]", counted from 1 so that the wall
+//   under the file's first edge is wall[1].
 //
 // A wall's side comes from its normal, never from a fixed tool face order: the tool's corner order
 // depends on the access direction (T-125) and a recess ring's edge order on the face's frame
@@ -27,6 +30,12 @@
 // midpoint rather than from the ring's edge order for the same reason a wall's side comes from its
 // normal: the edge order depends on the face's frame and on the slot's direction, the midpoint does
 // not.
+//
+// A polygon's walls get a number, not a side: they may face any way and two may face the same way,
+// so only the order of the file's edges tells them apart — and that order is what the user sees in
+// the file. The number counts from 1, like pattern instances (SPEC §3.4.1), and follows the file's
+// edge order, not the ring's, so the names do not change when the same file is cut from the other
+// side of the part and its ring runs backwards.
 //
 // The boolean ops get lists indexed by tool face because those lists go to carry_names (T-127) as
 // tool names; a recess gets one indexed by result face because it keeps every old face's index and
@@ -186,6 +195,28 @@ inline std::vector<std::string> slot_roles(const cad::topo::Body& b, const Reces
     const cad::math::Point3 m = cad::topo::curve_point(b, e.curve, 0.5 * (e.t0 + e.t1));
     const cad::geom::Circle& c = b.circles[e.curve.index];
     out[wall.index] = "end[" + side_of(m - c.frame.origin) + "]";
+  }
+  return out;
+}
+
+// Roles of a polygon pocket's faces, indexed by result face. out has b.faces.size() entries, "" for
+// every face the op did not make, except out[t.floor.index] = "floor" and, with n = t.walls.size(),
+// out[t.walls[k].index] = "wall[" + std::to_string(e + 1) + "]" where e = reversed ? n - 1 - k : k.
+// A wall is named by the number of the file's edge it lies under, counted from 1, not by a side, and
+// no geometry is read. The recess makes wall k under ring edge k. The ring keeps the file's first
+// point first; when the face's own frame sees the file's points clockwise the ring runs through the
+// others backwards, so ring edge k is then the file's edge n - 1 - k (ring edge 0 runs from the first
+// point to the last one, which is the file's closing edge, number n). `reversed` is reported by the
+// op that cuts the polygon; nothing is computed from the body here.
+// Precondition: t came from add_recess on b with a polygon ring (every wall a plane).
+inline std::vector<std::string> polygon_roles(const cad::topo::Body& b, const RecessTopology& t,
+                                              bool reversed) {
+  std::vector<std::string> out(b.faces.size());
+  out[t.floor.index] = "floor";
+  const std::size_t n = t.walls.size();
+  for (std::size_t k = 0; k < n; ++k) {
+    const std::size_t e = reversed ? n - 1 - k : k;
+    out[t.walls[k].index] = "wall[" + std::to_string(e + 1) + "]";
   }
   return out;
 }
