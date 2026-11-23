@@ -224,3 +224,4 @@ T-222,2026-11-23,S,1,pass,none,5407,polygon profile in run_pocket passed first r
 T-223,2026-11-23,S,1,pass,none,3913,list expression passed first round; review flagged docs/lang/grammar.md which the task had put in scope
 T-224,2026-11-23,S,1,pass,none,2965,read_skip passed first round with two agents
 T-225,2026-11-23,S,1,pass,none,2571,unknown_statement passed first round with two agents
+T-227,2026-11-23,S,1,pass,none,2797,build refuses unknown op statements; passed first round
