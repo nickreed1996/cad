@@ -87,6 +87,7 @@ is done.
   its roles, the statement table, the reader and runner (model/run_extrude.hpp), the build starting
   empty, `cad check` with no process; then profiles with arcs (a prism with cylinder sides), then
   extrude onto a body (union) with the "no process assigned" warning.
+  Done: the prism of a polygon on a plane, `extrude_polygon` (T-237).
 - Still to decide (the supervisor's): `revolve`, `contour`, `edge_break`, `fillet`, `chamfer` —
   each gets a decision before its first task. `contour` needs no new geometry idea (a recess
   whose ring is the outside); the edge ops need edge references (§3.3).
