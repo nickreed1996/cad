@@ -218,3 +218,4 @@ T-216,2026-11-23,S,1,pass,none,3867,read_circular passed first round with two ag
 T-217,2026-11-23,S,1,pass,none,4007,polygon_ring passed first round with two agents
 T-218,2026-11-23,S,1,pass,none,5442,circular pattern in run_hole passed first round; run hit the timeout after the work and notes were complete
 T-219,2026-11-23,S,1,pass,none,2886,read_polygon passed first round with two agents
+T-221,2026-11-23,S,1,pass,none,3516,polygon_roles names walls by file edge order
