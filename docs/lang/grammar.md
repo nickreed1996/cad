@@ -45,7 +45,8 @@ unary       = [ "+" | "-" ] primary ;
 primary     = NUMBER
             | STRING
             | path [ call_args ]
-            | "(" expression { "," expression } ")" ;      (* parentheses or a tuple *)
+            | "(" expression { "," expression } ")"        (* parentheses or a tuple *)
+            | "[" expression { "," expression } "]" ;      (* a list *)
 path        = IDENT { "." IDENT | "[" expression "]" } ;  (* cable_slot.floor, mount[3].bore *)
 call_args   = "(" [ call_arg { "," call_arg } ] ")" ;
 call_arg    = [ IDENT ":" ] expression ;                  (* positional or named *)
@@ -62,6 +63,11 @@ Notes:
   statement `setup` with argument `top` and a block containing `access +Z`.
 - Juxtaposed arguments are separate: `type tapped "M5x0.8"` has two arguments, `tapped` and the string.
 - A tuple has at least two elements; `(x)` is just a parenthesized expression.
+- A list has at least one element, and `[x]` is a list of one: brackets group nothing, so `[x]` stays
+  a list and `skip [2]` is the same shape as `skip [2, 5]`, while `(x)` must mean `x` because
+  parentheses group too. A `[` directly after a name is an index, so `m [2]` is `m[2]`. There is no
+  empty list: `[]` is an error at `]`, and a statement with no items is written by leaving the items
+  out.
 - A value ends where an argument ends: `param a = 2 3` is an error at `3` (one expression only), and
   `x = 1 = 2` is an error at the second `=`.
 

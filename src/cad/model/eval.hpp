@@ -36,9 +36,9 @@
 // would say nothing useful and could wrap the int8_t exponents. The limit is checked before the value
 // is computed, and the sum is taken in int so neither term can overflow on the way.
 //
-// Why the unsupported kinds are refused rather than ignored: a call, a member, an index, a tuple or a
-// string has no value as a quantity, and skipping it silently would evaluate `f(1) + 2mm` to 2mm and
-// build the wrong part. Refusing it names the node the language needs an extension for.
+// Why the unsupported kinds are refused rather than ignored: a call, a member, an index, a tuple, a
+// list or a string has no value as a quantity, and skipping it silently would evaluate `f(1) + 2mm` to
+// 2mm and build the wrong part. Refusing it names the node the language needs an extension for.
 //
 // Precondition: `nodes` is well formed in the way to_sexpr requires — `root` and every child id in
 // range, each node holding the children its kind lists, no cycles — and a Unary node's op is '+' or
@@ -91,7 +91,7 @@ enum class EvalError : std::uint8_t {
   none,
   unknown_unit,      // a Number's unit is not in the unit table
   unknown_name,      // a Name matches no Param
-  unsupported,       // a String, Member, Index, Call or Tuple node
+  unsupported,       // a String, Member, Index, Call, Tuple or List node
   dim_mismatch,      // + or - between different dimensions
   division_by_zero,  // / with a right operand whose value is zero (+0.0 or -0.0)
   exponent_range,    // * or / would give an exponent outside -8 .. 8
@@ -221,6 +221,7 @@ inline EvalResult eval_at(const std::vector<cad::lang::Expr>& nodes, cad::lang::
   case ExprKind::Index:
   case ExprKind::Call:
   case ExprKind::Tuple:
+  case ExprKind::List:
     return failed(EvalError::unsupported, id);
   }
   return failed(EvalError::unsupported, id);
@@ -244,7 +245,7 @@ inline EvalResult eval_at(const std::vector<cad::lang::Expr>& nodes, cad::lang::
 //                     dim = {a.length - c.length, a.angle - c.angle}, value a.value / c.value.
 //           For '*' and '/', an exponent outside -8 .. 8 is exponent_range at this node (checked
 //           before the value is computed; compute the exponents in int, not int8_t).
-//   String, Member, Index, Call, Tuple: unsupported at this node, without evaluating its children.
+//   String, Member, Index, Call, Tuple, List: unsupported at this node, without evaluating its children.
 // After computing a node's value (Number, Unary, Binary): if !std::isfinite(value), not_finite at
 // this node. (A Name's value is taken as given.)
 // Errors found at the same node are reported in the order the rules above list them.

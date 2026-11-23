@@ -125,6 +125,14 @@ void append_expr(std::string& out, std::span<const Expr> nodes, ExprId id) {
       }
       out.push_back(')');
       break;
+    case ExprKind::List:
+      out.push_back('[');
+      for (std::size_t i = 0; i < e.children.size(); ++i) {
+        if (i > 0) out.append(", ", 2);
+        append_operand(out, nodes, e.children[i], false);
+      }
+      out.push_back(']');
+      break;
     case ExprKind::Unary: {
       out.push_back(e.op);
       const Expr& operand = nodes[static_cast<std::size_t>(e.children[0])];

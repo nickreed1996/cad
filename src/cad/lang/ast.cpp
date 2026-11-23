@@ -117,6 +117,14 @@ void append_node(std::string& out, const std::vector<Expr>& nodes, ExprId id) {
       }
       out.push_back(')');
       break;
+    case ExprKind::List:
+      out.append("(list");
+      for (const ExprId child : e.children) {
+        out.push_back(' ');
+        append_node(out, nodes, child);
+      }
+      out.push_back(')');
+      break;
   }
 }
 

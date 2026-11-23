@@ -35,6 +35,7 @@ enum class ExprKind : std::uint8_t {
   Unary,   // op operand: op is '+' or '-', children = {operand}
   Binary,  // lhs op rhs: op is '+', '-', '*' or '/', children = {lhs, rhs}
   Tuple,   // (e0, e1, ...): children = the elements, at least 2
+  List,    // [e0, e1, ...]: children = the elements, at least 1
 };
 
 // One node. Only the fields listed for its kind above are meaningful; the others keep their defaults.
@@ -64,6 +65,7 @@ struct Expr {
 //   Unary: "(<op> <operand>)".
 //   Binary: "(<op> <lhs> <rhs>)".
 //   Tuple: "(tuple <e0> <e1> ...)".
+//   List: "(list <e0> <e1> ...)".
 // The caller guarantees `nodes` is well formed: `root` and every child id are in range, each node
 // has the children its kind lists, and there are no cycles. to_sexpr checks none of this. The
 // output depends only on the tree, so it is identical in every build and on every thread count.

@@ -213,7 +213,40 @@ struct Parser {
     return add(std::move(node));
   }
 
-  // primary = NUMBER | STRING | path [ call_args ] | "(" expression { "," expression } ")" ;
+  // "[" expression { "," expression } "]" ; a List of one or more elements placed at the '['. Unlike
+  // paren_list there is no one-element shortcut: `[1]` is a list, not the number 1. The '[' is the
+  // token the parser looks at.
+  std::optional<ExprId> bracket_list(const Token& open_token) {
+    if (open >= kMaxOpen) return fail(open_token, "expression nested too deeply");
+    ++open;
+    ++pos;
+    std::vector<ExprId> items;
+    while (true) {
+      const std::optional<ExprId> item = expression();
+      if (!item) return std::nullopt;
+      items.push_back(*item);
+      const Token& next = peek();
+      if (next.kind == TokenKind::Comma) {
+        ++pos;
+        continue;
+      }
+      if (next.kind == TokenKind::RBracket) {
+        ++pos;
+        break;
+      }
+      return fail(next, "expected ',' or ']'");
+    }
+    --open;
+    Expr node;
+    node.kind = ExprKind::List;
+    node.line = open_token.line;
+    node.column = open_token.column;
+    node.children = std::move(items);
+    return add(std::move(node));
+  }
+
+  // primary = NUMBER | STRING | path [ call_args ] | "(" expression { "," expression } ")"
+  //         | "[" expression { "," expression } "]" ;
   std::optional<ExprId> primary() {
     const Token& token = peek();
     if (token.kind == TokenKind::Number) {
@@ -249,6 +282,7 @@ struct Parser {
       return base;
     }
     if (token.kind == TokenKind::LParen) return paren_list(token);
+    if (token.kind == TokenKind::LBracket) return bracket_list(token);
     if (token.kind == TokenKind::Error) return fail(token, std::string(token.message));
     return fail(token, "expected an expression");
   }
