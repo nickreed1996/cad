@@ -12,9 +12,9 @@
 // task) reads what follows.
 //
 // Newlines and comments: the open `(` and `[` tokens are counted (call arguments, parentheses or
-// tuples and indexes all count). While at least one is open, Newline and Comment tokens are skipped
-// wherever the parser looks at the next token, so a long argument list can wrap. With none open they
-// are not skipped and end the expression like any other token: `x\n+1` parses `x`.
+// tuples, lists and indexes all count). While at least one is open, Newline and Comment tokens are
+// skipped wherever the parser looks at the next token, so a long argument list can wrap. With none
+// open they are not skipped and end the expression like any other token: `x\n+1` parses `x`.
 //
 // Size: one call appends at most 4096 nodes; contents the caller already put in the vector do not
 // count. Appending one more is the error "expression too long", reported at the token the parser is
@@ -27,7 +27,7 @@
 // the root is the last node appended and every child id is smaller than its parent's. Contents the
 // caller already put in the vector are never removed or changed. Positions: Number, String and Name
 // take theirs from their token; Member, Index and Call from their base or callee node; Unary from the
-// sign token; Binary from its left operand; Tuple from its `(` token.
+// sign token; Binary from its left operand; Tuple from its `(` token; List from its `[` token.
 //
 // Error policy: on failure exactly one Diagnostic is appended — the first problem found, at the
 // offending token — and nothing throws, for any input. On success no diagnostic is appended.
