@@ -6,8 +6,9 @@
 //      caller passed one, then the part's own `process` block — SPEC §5.3's precedence, one
 //      apply_rules call per level on the same rule set, which is why the later level wins;
 //   2. the corner rules (corner_rules, T-155) for each access direction of the part;
-//   3. floor and wall thickness (thickness, T-157);
-//   4. the hole depth ratios (holes, T-158).
+//   3. reach (reach_results, T-232): every face an op cut must be reachable from that op's setup;
+//   4. floor and wall thickness (thickness, T-157);
+//   5. the hole depth ratios (holes, T-158).
 // A rule file or `process` block that apply_rules rejects ends the call: nothing is checked, so
 // ChecksRun holds the error and no results rather than results measured against a rule set the file
 // never asked for.
@@ -21,10 +22,17 @@
 // from the part file (op_setup), and a face name is traced to its op by op_of: the text before the
 // first '.' or '[', so cable_slot.wall[-Y] belongs to the op cable_slot.
 //
-// Why the results come in a fixed order — the access directions in setup order, then the thickness
-// results in face index order, then the hole results in op order — is D-004: the same part always
-// gives the same list bit for bit, which is what lets `cad diff` compare two runs' results one by one
-// (SPEC §5.6). Nothing here sorts by a pointer or a hash.
+// Why the reach check judges each face from the setup of the op that cut it: a part is cut in several
+// setups, and a face that is an undercut seen from the top may be the floor of a pocket cut from the
+// front. The face's name says which op cut it and the op says which setup, so face_accesses gives
+// reach one access direction per face rather than one per part. A stock face is left out — no tool
+// cut it — and the zero vector is how reach_results is told to skip a face.
+//
+// Why the results come in a fixed order — the access directions in setup order, then the reach
+// results in face index order, then the thickness results in face index order, then the hole
+// results in op order — is D-004: the same part always gives the same list bit for bit, which is
+// what lets `cad diff` compare two runs' results one by one (SPEC §5.6). Nothing here sorts by a
+// pointer or a hash.
 //
 // Precondition: `state` is what running `tree`'s ops produced, so names[f] is the name of face f of
 // `state.body` (PartState's invariant) and the names the results carry are the ones the file gave.
@@ -52,6 +60,7 @@
 
 #include "cad/check/corner_rules.hpp"
 #include "cad/check/holes.hpp"
+#include "cad/check/reach.hpp"
 #include "cad/check/result.hpp"
 #include "cad/check/rules.hpp"
 #include "cad/check/thickness.hpp"
@@ -104,6 +113,27 @@ inline std::vector<OpAccess> op_accesses(const cad::lang::SyntaxTree& tree,
   return out;
 }
 
+// The access direction to judge each face from: for names[f], the access of the first OpAccess in
+// acc whose op == op_of(names[f]); {0.0, 0.0, 0.0} when there is none (a stock face, whose "op" is
+// `stock`). One entry per name, in order. The comparison is exact.
+inline std::vector<cad::math::Vec3> face_accesses(std::span<const OpAccess> acc,
+                                                  std::span<const std::string> names) {
+  std::vector<cad::math::Vec3> out;
+  out.reserve(names.size());
+  for (const std::string& name : names) {
+    const std::string_view base = op_of(name);
+    cad::math::Vec3 access{0.0, 0.0, 0.0};
+    for (const OpAccess& a : acc) {
+      if (a.op == base) {
+        access = a.access;
+        break;
+      }
+    }
+    out.push_back(access);
+  }
+  return out;
+}
+
 namespace detail {
 
 // |dot(a, b)| >= 1.0 - 1e-9.
@@ -134,9 +164,10 @@ inline bool cut_along(std::span<const OpAccess> acc, std::string_view name, cad:
 //      one same_axis as an earlier one.
 //   5. For each axis in order: each r of corner_results(state.body, state.names, axis, rules), kept
 //      when detail::cut_along(acc, e, axis) holds for every e in r.entities.
-//   6. Then every result of thickness_results(state.body, state.names, rules), then every result of
+//   6. Then every result of reach_results(state.body, state.names, face_accesses(acc, state.names)).
+//   7. Then every result of thickness_results(state.body, state.names, rules), then every result of
 //      hole_results(tree, ops, params, units.factor, rules).
-//   7. ok = every result's ok.
+//   8. ok = every result's ok.
 inline ChecksRun run_checks(const cad::lang::SyntaxTree& tree, const cad::model::PartState& state,
                             const cad::lang::SyntaxTree* project) {
   ChecksRun out;
@@ -191,6 +222,10 @@ inline ChecksRun run_checks(const cad::lang::SyntaxTree& tree, const cad::model:
       }
       if (keep) out.results.push_back(r);
     }
+  }
+  const std::vector<cad::math::Vec3> face_acc = face_accesses(acc, state.names);
+  for (const CheckResult& r : reach_results(state.body, state.names, face_acc)) {
+    out.results.push_back(r);
   }
   for (const CheckResult& r : thickness_results(state.body, state.names, out.rules)) {
     out.results.push_back(r);
