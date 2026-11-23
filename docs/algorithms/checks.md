@@ -70,7 +70,8 @@ Phase 1 rules and defaults:
    floor's vertices pulled slightly inward and its centroid, on the body's mesh. The smallest is the
    floor's thickness; it fails below min_floor.
 4. **Wall thickness** (bullet 4). For each face named `<op>.wall[...]`, `<op>.corner[...]`,
-   `<op>.bore` or `<op>.wall` (a round pocket's wall, T-209), rays from
+   `<op>.bore`, `<op>.wall` (a round pocket's wall, T-209) or `<op>.end[...]` (a slot pocket's
+   round end, T-215), rays from
    sample points along the outward normal reversed (into the material) to the next face; the smallest
    distance is the wall's thickness; it fails below min_wall. (Phase 1 measures along the normal only;
    a thin wall at an angle is phase 2.)
