@@ -648,6 +648,9 @@ cad_add_test(model_profile SOURCES unit/model/profile_test.cpp
              REQUIRES src/cad/model/profile.hpp src/cad/model/op_args.hpp agent-notes/T-124.md)
 cad_add_test(model_profile_slot SOURCES unit/model/profile_slot_test.cpp
              REQUIRES src/cad/model/profile.hpp src/cad/model/op_args.hpp agent-notes/T-211.md)
+cad_add_test(model_run_pocket_slot SOURCES unit/model/run_pocket_slot_test.cpp
+             REQUIRES src/cad/model/run_pocket.hpp src/cad/geom/slot_ring.hpp agent-notes/T-212.md
+                      agent-notes/T-213.md agent-notes/T-214.md)
 cad_add_test(model_run_pocket_circle SOURCES unit/model/run_pocket_circle_test.cpp
              REQUIRES src/cad/model/run_pocket.hpp src/cad/model/profile_circle.hpp agent-notes/T-207.md)
 cad_add_test(model_profile_circle SOURCES unit/model/profile_circle_test.cpp
