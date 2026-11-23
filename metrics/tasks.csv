@@ -206,3 +206,5 @@ T-204,2026-11-22,S,1,pass,none,2589,cad diff prints possible renames; passed fir
 T-205,2026-11-22,S,1,pass,none,2720,cad merge -p PATH passed first round with one agent
 T-206,2026-11-22,S,1,pass,none,2309,read_circle passed first round with one agent
 T-207,2026-11-22,S,1,pass,none,3965,round pocket from a circle profile passed first round with one agent
+T-208,2026-11-22,S,1,pass,none,3878,round pocket walls in the corner rules passed first round with two agents
+T-209,2026-11-22,S,1,pass,none,3854,exact wall role in the thickness check passed first round with two agents
