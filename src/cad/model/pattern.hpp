@@ -82,6 +82,9 @@ enum class PatternError : std::uint8_t {
   not_count,        // a count component is not a whole plain number from 1 to kMaxPatternInstances
   too_many,         // count[0] * count[1] > kMaxPatternInstances (expr = the count pair)
   not_angle,        // a start angle is neither a plain number nor an angle (expr = it)
+  not_index,        // a skip element is not a whole plain number in the op name's range (expr = it)
+  repeated,         // a skip element names an instance an earlier element named (expr = it)
+  all_skipped,      // the skip list names every instance of the range (expr = the list)
 };
 
 // On success error == none: origin and pitch in mm, count, points (count[0] * count[1] of them, in
