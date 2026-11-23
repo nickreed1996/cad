@@ -1,10 +1,11 @@
-// recess_op.hpp — rounded_pocket and round_hole: the last two ops of the SPEC §0 bracket, built on the
-// recess headers (docs/algorithms/recess.md "Ops on top") and cut with add_recess (T-131).
+// recess_op.hpp — rounded_pocket, round_hole and slot_pocket: three ops built on the recess headers
+// (docs/algorithms/recess.md "Ops on top") and cut with add_recess (T-131).
 //
 //   setup top { access +Z }
 //   op rounded_pocket "cable_slot" { profile rect(center: (50, 30), size: (40, 12)) corner_radius 3
 //                                    depth 8 }        — the pocket of SPEC §0 and §4.1
 //   op round_hole "mount[k]" { center ... radius 2.1 depth 10 }  — the M5x0.8 tap-drill holes
+//   op pocket "stop_slot" { profile slot(center: (50, 30), size: (40, 12)) depth 8 }  — slot_pocket
 //
 // Part-axis inputs and the depth reference (D-012), as in pocket.hpp (T-125). `center` and `size` are
 // in the profile axes detail::profile_axes(axis): the two part axes other than the access axis, in x,
@@ -29,6 +30,14 @@
 // (u, v). The two size components are swapped when the face's x direction runs along the second
 // profile axis, so the profile keeps its width along the same part axis it was given for.
 //
+// Why the swap matters for a slot too. slot_ring takes the longer of the two size components as its
+// direction, so the swap that keeps a rectangle's width along the part axis it was given for is also
+// what keeps a slot pointing along the part axis it was written along, whatever the face's own frame.
+//
+// Why one enum for the three shapes. recess_op chooses between three rings, which is one choice, so
+// detail::RecessShape names them; two bools would allow a fourth combination that means nothing.
+// slot_pocket has no radius because a slot's ends are half circles of its width.
+//
 // Why a skew frame is refused instead of rotated. ring2's quarter arcs take their angles from the
 // aligned axes (k * kQuarterTurn from the center), so a rotated ring would need angles computed with
 // std::cos and std::sin and would agree only within a tolerance (D-004). A face whose x direction is
@@ -41,7 +50,8 @@
 //
 // What these ops do not do yet. The holes have flat floors — the drill point of SPEC §0's mount holes
 // is a later task — and corner_radius 0 is pocket (T-125), whose square corners need no cylindrical
-// faces; rounded_rect_ring refuses a radius leaving the straight parts no length.
+// faces; rounded_rect_ring refuses a radius leaving the straight parts no length — slot_pocket is the
+// op for that shape.
 //
 // Cost: the face search is O(coedges of the faces it checks up to and including the one it finds); the
 // rest is check_recess's and add_recess's.
@@ -50,9 +60,9 @@
 // one const body are safe; the result holds a copy of the body, which add_recess modified.
 //
 // Only <array>, <cmath>, <cstddef>, <cstdint>, <utility>, <vector>, "cad/geom/plane.hpp",
-// "cad/geom/ring2.hpp", "cad/math/box3.hpp", "cad/math/point2.hpp", "cad/math/point3.hpp",
-// "cad/math/point_in_polygon.hpp", "cad/math/vec2.hpp", "cad/math/vec3.hpp", "cad/ops/face_mill.hpp",
-// "cad/ops/pocket.hpp", "cad/ops/recess.hpp", "cad/ops/recess_check.hpp",
+// "cad/geom/ring2.hpp", "cad/geom/slot_ring.hpp", "cad/math/box3.hpp", "cad/math/point2.hpp",
+// "cad/math/point3.hpp", "cad/math/point_in_polygon.hpp", "cad/math/vec2.hpp", "cad/math/vec3.hpp",
+// "cad/ops/face_mill.hpp", "cad/ops/pocket.hpp", "cad/ops/recess.hpp", "cad/ops/recess_check.hpp",
 // "cad/ops/recess_topology.hpp", "cad/topo/body.hpp" and "cad/topo/geometry.hpp".
 #pragma once
 
@@ -65,6 +75,7 @@
 
 #include "cad/geom/plane.hpp"
 #include "cad/geom/ring2.hpp"
+#include "cad/geom/slot_ring.hpp"
 #include "cad/math/box3.hpp"
 #include "cad/math/point2.hpp"
 #include "cad/math/point3.hpp"
@@ -156,11 +167,31 @@ inline cad::topo::FaceId find_access_face(const cad::topo::Body& b, cad::math::V
   return t::FaceId{};
 }
 
-// The shared steps of both ops; is_circle selects circle_ring(center, radius) (size unused) or
-// rounded_rect_ring(center, size, radius).
+// Which ring a recess op cuts. One choice, not a bool per shape: with three shapes a second bool
+// would add a fourth combination that means nothing.
+enum class RecessShape : std::uint8_t { rounded_rect, circle, slot };
+
+// The ring of `shape`: rounded_rect cad::geom::rounded_rect_ring(c, size, radius); circle
+// cad::geom::circle_ring(c, radius), size unused; slot cad::geom::slot_ring(c, size), radius unused.
+// The error of the chosen constructor is returned unchanged. Cost: O(1). Pure.
+inline cad::geom::RingResult shape_ring(RecessShape shape, cad::geom::Point2 c, cad::geom::Vec2 size,
+                                        double radius) {
+  switch (shape) {
+  case RecessShape::rounded_rect:
+    return cad::geom::rounded_rect_ring(c, size, radius);
+  case RecessShape::circle:
+    return cad::geom::circle_ring(c, radius);
+  case RecessShape::slot:
+    return cad::geom::slot_ring(c, size);
+  }
+  return {};
+}
+
+// The shared steps of the three ops; `shape` selects the profile (shape_ring) — rounded_rect for
+// rounded_pocket, circle for round_hole, slot for slot_pocket.
 inline RecessOpResult recess_op(const cad::topo::Body& body, cad::math::Vec3 access,
                                 std::array<double, 2> center, std::array<double, 2> size,
-                                double radius, bool is_circle, double depth, double tol) {
+                                double radius, RecessShape shape, double depth, double tol) {
   namespace g = cad::geom;
   namespace m = cad::math;
   namespace t = cad::topo;
@@ -207,8 +238,7 @@ inline RecessOpResult recess_op(const cad::topo::Body& body, cad::math::Vec3 acc
   // 4. the ring in the part axes, so a bad profile is reported before any lookup.
   const g::Point2 r0{center[0], center[1]};
   const g::Vec2 s0{size[0], size[1]};
-  g::RingResult rr =
-      is_circle ? g::circle_ring(r0, radius) : g::rounded_rect_ring(r0, s0, radius);
+  g::RingResult rr = shape_ring(shape, r0, s0, radius);
   if (rr.error != g::RingError::none) {
     res.error = RecessOpError::ring;
     res.ring = rr.error;
@@ -252,9 +282,7 @@ inline RecessOpResult recess_op(const cad::topo::Body& body, cad::math::Vec3 acc
   // 9. the ring in the face's frame.
   const std::array<double, 2> cv = g::project(P, p);
   const g::Point2 c{cv[0], cv[1]};
-  rr = is_circle ? g::circle_ring(c, radius)
-                 : g::rounded_rect_ring(c, swap ? g::Vec2{size[1], size[0]} : g::Vec2{size[0], size[1]},
-                                        radius);
+  rr = shape_ring(shape, c, swap ? g::Vec2{size[1], size[0]} : g::Vec2{size[0], size[1]}, radius);
   if (rr.error != g::RingError::none) {
     res.error = RecessOpError::ring;
     res.ring = rr.error;
@@ -286,19 +314,33 @@ inline RecessOpResult recess_op(const cad::topo::Body& body, cad::math::Vec3 acc
 
 }  // namespace detail
 
-// A pocket with corners of radius `radius` (> 0): detail::recess_op with is_circle false.
+// A pocket with corners of radius `radius` (> 0): detail::recess_op with RecessShape::rounded_rect.
 inline RecessOpResult rounded_pocket(const cad::topo::Body& body, cad::math::Vec3 access,
                                      std::array<double, 2> center, std::array<double, 2> size,
                                      double radius, double depth, double tol) {
-  return detail::recess_op(body, access, center, size, radius, false, depth, tol);
+  return detail::recess_op(body, access, center, size, radius, detail::RecessShape::rounded_rect,
+                           depth, tol);
 }
 
-// A flat-bottomed round hole of radius `radius`: detail::recess_op with is_circle true, size {0, 0}.
+// A flat-bottomed round hole of radius `radius`: detail::recess_op with RecessShape::circle and
+// size {0, 0}, which that shape ignores.
 inline RecessOpResult round_hole(const cad::topo::Body& body, cad::math::Vec3 access,
                                  std::array<double, 2> center, double radius, double depth,
                                  double tol) {
-  return detail::recess_op(body, access, center, std::array<double, 2>{0.0, 0.0}, radius, true, depth,
-                           tol);
+  return detail::recess_op(body, access, center, std::array<double, 2>{0.0, 0.0}, radius,
+                           detail::RecessShape::circle, depth, tol);
+}
+
+// A pocket whose outline is a slot: detail::recess_op with RecessShape::slot and radius 0.0, which
+// that shape ignores. `center` and `size` are in the profile axes like rounded_pocket's (D-012):
+// size[0] is the extent along the first profile axis and size[1] along the second; the longer is the
+// slot's length, the shorter its width, and the ends are half circles of radius width / 2. The errors
+// are recess_op's: a slot whose straight part has no length and a bad size give
+// RecessOpError::ring with ring = too_round or bad_size.
+inline RecessOpResult slot_pocket(const cad::topo::Body& body, cad::math::Vec3 access,
+                                  std::array<double, 2> center, std::array<double, 2> size,
+                                  double depth, double tol) {
+  return detail::recess_op(body, access, center, size, 0.0, detail::RecessShape::slot, depth, tol);
 }
 
 }  // namespace cad::ops
