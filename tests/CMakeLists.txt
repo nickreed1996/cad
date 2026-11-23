@@ -935,3 +935,8 @@ cad_add_test(ops_boolean SOURCES unit/ops/boolean_test.cpp
              REQUIRES src/cad/math/split_polygon.hpp src/cad/ops/boolean_points.hpp src/cad/ops/boolean_segments.hpp
                       src/cad/ops/boolean_pieces.hpp src/cad/ops/boolean_classify.hpp src/cad/ops/boolean.hpp
                       agent-notes/T-117.md)
+cad_add_test(check_drill_sizes SOURCES unit/check/drill_sizes_test.cpp
+             REQUIRES src/cad/check/drill_sizes.hpp agent-notes/T-234.md)
+cad_add_test(geom_rounded_polygon_ring SOURCES unit/geom/rounded_polygon_ring_test.cpp
+             REQUIRES src/cad/geom/rounded_polygon_ring.hpp src/cad/geom/polygon_ring.hpp src/cad/ops/recess.hpp
+                      src/cad/mesh/curved_mesh.hpp agent-notes/T-235.md)
