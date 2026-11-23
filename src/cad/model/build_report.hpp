@@ -115,6 +115,7 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 //                d = detail::run_detail(tree, r.stmt, r.run) is not empty, then " (instance " +
 //                r.run.instance + ")" when that instance is not 0
 //   statement:   "unknown statement in this op: " + the keyword of tree.statements[r.stmt]
+//   part_statement: "unknown statement: " + the keyword of tree.statements[r.stmt]
 //   none:        "build: none"
 // Precondition: the statements r names are in tree — r came from build_part on this tree.
 inline std::string build_message(const cad::lang::SyntaxTree& tree,
@@ -148,6 +149,9 @@ inline std::string build_message(const cad::lang::SyntaxTree& tree,
     }
     case cad::model::BuildError::statement:
       return "unknown statement in this op: " +
+             std::string(tree.statements[static_cast<std::size_t>(r.stmt)].keyword);
+    case cad::model::BuildError::part_statement:
+      return "unknown statement: " +
              std::string(tree.statements[static_cast<std::size_t>(r.stmt)].keyword);
     case cad::model::BuildError::none:
       break;

@@ -2,11 +2,12 @@
 // (SPEC §0 the worked example, §2.2 the file as an ordered list of ops, §8 the build;
 // docs/roadmap.md M5 exit).
 //
-// The steps, in order, the first failure ending the call: file_units, collect_params, read_process,
-// collect_setups, collect_ops, the check that every op kind has a runner, the check that no op holds a
-// statement its kind does not take, make_stock, then each op in file order through run_op. Each
-// collector checks one part of the file and reports its own error with the statement it is in, so
-// BuildResult names the statement a person has to fix; a failing op adds that runner's RunResult.
+// The steps, in order, the first failure ending the call: unknown_part_statement, file_units,
+// collect_params, read_process, collect_setups, collect_ops, the check that every op kind has a runner,
+// the check that no op holds a statement its kind does not take, make_stock, then each op in file order
+// through run_op. Each collector checks one part of the file and reports its own error with the
+// statement it is in, so BuildResult names the statement a person has to fix; a failing op adds that
+// runner's RunResult.
 //
 // An op kind with no runner is refused before the stock is made, and so is an op that holds a statement
 // its kind does not take: a file that cannot be built fully is refused before any work, rather than
@@ -16,6 +17,13 @@
 // thing to hear first. An unknown statement is an error, not a warning: a statement that is read and
 // changes nothing lets two files that differ mean the same part, and a typo (dpeth for depth) builds the
 // wrong part silently.
+//
+// The part block's own check (and that of the process and setup blocks in it) comes first, before the
+// units, because every later step looks its statements up by keyword: a misspelt one looks to such a
+// step like a missing one, so a `unit` statement typed wrong would be blamed on the part as a missing
+// units statement, where naming the unknown statement points at the line of the typo. It comes before an
+// op's unknown statement for one rule, the outer block first: an op is only read once the part's own
+// statements are sound.
 //
 // On error == op, state is the part as it was before the failing op — a failing runner leaves the
 // state unchanged — so the body and names so far are valid and can be shown. Before the stock is made,
@@ -42,6 +50,7 @@
 #include "cad/model/op_list.hpp"
 #include "cad/model/op_statements.hpp"
 #include "cad/model/params.hpp"
+#include "cad/model/part_statements.hpp"
 #include "cad/model/process.hpp"
 #include "cad/model/run_hole.hpp"
 #include "cad/model/run_ops.hpp"
@@ -66,6 +75,8 @@ enum class BuildError : std::uint8_t {
   op,           // a runner failed (op = the op's index, stmt = its statement, run = the runner's result)
   statement,    // an op block holds a statement its kind does not take (op = the op's index,
                 // stmt = that statement)
+  part_statement,  // the part block, or a process or setup block in it, holds a statement it
+                   // does not take (stmt = that statement)
 };
 
 // On success error == none and state is the built part. On failure error, and the fields it names
@@ -107,6 +118,15 @@ inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& 
 // Build the part whose block is `part` (normally tree.root) with body tolerance tol.
 inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::StmtId part, double tol) {
   BuildResult out;
+  // 0. no statement the part, a process or a setup block does not take, checked before every other
+  // step because each later step looks statements up by keyword: a misspelt one looks to it like a
+  // missing one, so the file would be blamed for something it does not say
+  const UnknownStmt ups = unknown_part_statement(tree, part);
+  if (ups.found) {
+    out.error = BuildError::part_statement;
+    out.stmt = ups.stmt;
+    return out;
+  }
   // 1. units
   const FileUnits u = file_units(tree, part);
   if (u.error != UnitsError::none) {
