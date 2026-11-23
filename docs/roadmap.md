@@ -66,8 +66,13 @@ is done.
   `p.part:13:5: error: unknown statement in this op: skip`. Every op takes `was` (the rename
   record). Kinds with no runner yet take anything. Still unchecked: unknown statements directly in
   the part block or in `process` / `setup` blocks.
-- Next for patterns (§4.4): `pattern points((u, v), ...)` — the reader (T-228), then the hole op.
-  Left after that: `along_curve` (needs sketches or curves first).
+- `pattern points((u, v), ...)` (§4.4's explicit list) is done: the reader (T-228) and the hole op
+  (T-230); instance k is the k-th point written. Left of §4.4: `along_curve` (needs sketches or
+  curves first).
+- Open for Nick, blocking the remaining MVP ops of §4 (`extrude`, `revolve`, `contour`,
+  `edge_break`, `fillet`, `chamfer`): the SPEC gives them no syntax. For `extrude`: what a part
+  with no `process` starts from, how the op is written and on which plane its profile lies, and
+  the roles of its faces.
 - Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
