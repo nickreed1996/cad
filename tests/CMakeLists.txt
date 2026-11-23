@@ -227,6 +227,9 @@ cad_add_test(geom_line SOURCES unit/geom/line_test.cpp
              REQUIRES src/cad/geom/line.hpp)
 cad_add_test(geom_circle SOURCES unit/geom/circle_test.cpp
              REQUIRES src/cad/geom/circle.hpp)
+cad_add_test(geom_slot_ring SOURCES unit/geom/slot_ring_test.cpp
+             REQUIRES src/cad/geom/slot_ring.hpp src/cad/geom/ring2.hpp src/cad/ops/recess.hpp
+                      src/cad/mesh/curved_mesh.hpp agent-notes/T-210.md)
 cad_add_test(geom_ring2 SOURCES unit/geom/ring2_test.cpp
              REQUIRES src/cad/geom/ring2.hpp agent-notes/T-129.md)
 cad_add_test(geom_cylinder SOURCES unit/geom/cylinder_test.cpp
