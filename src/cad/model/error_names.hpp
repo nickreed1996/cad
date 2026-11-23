@@ -180,7 +180,8 @@ inline std::string_view error_name(BuildError e) noexcept {
                                     "ops",
                                     "unsupported",
                                     "stock",
-                                    "op"};
+                                    "op",
+                                    "statement"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
