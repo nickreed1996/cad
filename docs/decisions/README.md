@@ -19,6 +19,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-011](D-011-mesh-below-ops.md) | `mesh` moves to rank 4, below `ops` | Accepted |
 | [D-012](D-012-profile-plane-and-depth.md) | Profile coordinates and depth of setup-based ops | Accepted |
 | [D-013](D-013-rename-record.md) | A rename is recorded in the source as `was "<old name>"` in the op | Accepted |
+| [D-014](D-014-rename-and-edit-merge.md) | A recorded rename and an edit of the same op merge; a real conflict is flagged | Accepted |
 
 ## Template
 ```

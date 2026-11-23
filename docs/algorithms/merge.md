@@ -42,7 +42,8 @@ A rename with its record merges with an edit of the same op made on the other si
 `was` line come from the renaming side, the edit from the other. SPEC §7.2.2 lists "renames an op
 the other side edits" among the structural conflicts; that is what happens without the record (the
 rename is then a deletion and an addition). With the record the two changes do not overlap, and
-§7.2.3 says changes that do not overlap merge. (Open for Nick: make it a conflict anyway?)
+§7.2.3 says changes that do not overlap merge. Decided by Nick 2026-11-23 (D-014): they merge; a
+real collision — the merged file no longer builds — is flagged by the semantic check.
 
 ## The order of the merged block
 The order of ops is the recipe, so the merge must not invent one.

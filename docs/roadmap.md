@@ -23,8 +23,8 @@ is done.
 - M7 begun with the three-way merge (SPEC §7.2; docs/algorithms/merge.md): T-195 the order of a
   merged block, T-196 equal statements and block matching, T-197 the plan and the conflicts; then
   the merged text and `cad merge` (git merge driver), whose build finds semantic conflicts.
-- Open for Nick: a recorded rename on one side and an edit of the same op on the other merge cleanly
-  (SPEC §7.2.2 reads as a conflict; §7.2.3 as a merge). See merge.md.
+- Decided (D-014, Nick 2026-11-23): a recorded rename on one side and an edit of the same op on the
+  other merge cleanly; a real collision is flagged by the semantic check. See merge.md.
 - Merge chain written through `cad merge` (T-198 to T-202) with the semantic check (T-201); possible
   renames offered by the diff (SPEC §3.5.2; T-203, T-204).
 - **Three-way merge works end to end** (T-195 to T-202). Checked 2026-11-22 as a real git merge
