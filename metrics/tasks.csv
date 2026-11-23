@@ -220,3 +220,5 @@ T-218,2026-11-23,S,1,pass,none,5442,circular pattern in run_hole passed first ro
 T-219,2026-11-23,S,1,pass,none,2886,read_polygon passed first round with two agents
 T-221,2026-11-23,S,1,pass,none,3516,polygon_roles names walls by file edge order
 T-220,2026-11-23,S,1,pass,none,4629,polygon_pocket passed first round with two agents
+T-222,2026-11-23,S,1,pass,none,5407,polygon profile in run_pocket passed first round; run hit the timeout after the work and notes were complete
+T-223,2026-11-23,S,1,pass,none,3913,list expression passed first round; review flagged docs/lang/grammar.md which the task had put in scope

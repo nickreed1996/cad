@@ -38,6 +38,7 @@ Each op type documents the roles of its tool faces. The phase 1 table:
 | pocket (circle, T-207) | the one cylinder wall | `wall` | `boss_seat.wall` |
 | pocket (circle, T-207) | the bottom | `floor` | `boss_seat.floor` |
 | pocket (slot, T-213) | the two straight sides; the two half-cylinder ends | `wall[<side>]`; `end[<side>]` | `key_slot.wall[-Y]`, `key_slot.end[+X]` |
+| pocket (polygon, T-221) | the wall under the file's edge k (point k to point k + 1, the closing edge last) | `wall[<k>]`, k from 1 | `wedge.wall[1]` |
 | hole (later) | the cylinder, the cone tip | `bore`, `tip` | `mount[3].bore` |
 
 A round pocket (`profile circle(...)`) has one wall, so the role is `wall` with no side; it is a
