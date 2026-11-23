@@ -57,10 +57,17 @@ is done.
   Checked: an L and a thin triangle build with the exact volume; `cad check` fails every inside
   corner on corner_radius (0 < 1.5) — right for milling, so the follow-up is rounded polygon
   corners (`corner_radius` is refused on a polygon for now). Open for Nick: the numbering scheme.
-- `skip [k]` (SPEC §3.4.2), in order: the list expression `[2, 5]` (T-223, done; at least one
-  element, `[x]` is a list of one), then a reader for the `skip` statement, then run_hole leaving
-  the skipped instances out without renumbering. Found on the way: a statement an op does not know
-  (`skip [2]` in a hole op today) is ignored without a word; it should be a build error.
+- `skip [k]` (SPEC §3.4.2) is done (2026-11-23): the list expression `[2, 5]` (T-223; at least one
+  element, `[x]` is a list of one), the reader `read_skip` (T-224) and the hole op (T-226). The
+  numbers are the instances' own (`mount[3..8]`: 3 to 8), a repeat and a list of everything are
+  errors, the name's range still counts every place of the pattern, and a skipped instance is not
+  cut at all. Checked: a bolt circle of six with `skip [2]` builds `bolt[1]`, `bolt[3..6]`.
+- A statement an op kind does not take is a build error (T-225 the table, T-227 the build):
+  `p.part:13:5: error: unknown statement in this op: skip`. Every op takes `was` (the rename
+  record). Kinds with no runner yet take anything. Still unchecked: unknown statements directly in
+  the part block or in `process` / `setup` blocks.
+- Next for patterns (§4.4): `pattern points((u, v), ...)` — the reader (T-228), then the hole op.
+  Left after that: `along_curve` (needs sketches or curves first).
 - Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
