@@ -216,3 +216,5 @@ T-215,2026-11-22,S,1,pass,none,2866,slot ends as walls in face_role passed first
 T-214,2026-11-22,S,1,pass,none,5230,slot path in run_pocket passed first round with two agents
 T-216,2026-11-23,S,1,pass,none,3867,read_circular passed first round with two agents
 T-217,2026-11-23,S,1,pass,none,4007,polygon_ring passed first round with two agents
+T-218,2026-11-23,S,1,pass,none,5442,circular pattern in run_hole passed first round; run hit the timeout after the work and notes were complete
+T-219,2026-11-23,S,1,pass,none,2886,read_polygon passed first round with two agents

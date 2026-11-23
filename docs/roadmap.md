@@ -45,9 +45,16 @@ is done.
   near end on wall_thickness. Syntax as built, open for Nick: `profile slot(center: (u, v), size:
   (length, width))`, the longer side the direction; the alternative is `slot(start:, end:,
   width:)`.
-- Circular patterns, in order: the reader `read_circular` (T-216, `pattern circular(center:,
-  radius:, count:, start:)`, start optional, a full circle only), then the hole op taking either
-  pattern. Open for Nick: the argument names, and whether an arc of instances is needed.
+- Circular patterns are done for holes: the reader `read_circular` (T-216, `pattern
+  circular(center:, radius:, count:, start:)`, start optional, a full circle only) and the hole op
+  taking either pattern (T-218). Checked 2026-11-23: a part with `bolt[1..6]` on a bolt circle
+  builds, names its faces `bolt[k].bore` / `.floor` and passes `cad check`. Open for Nick: the
+  argument names, and whether an arc of instances is needed. Left of §3.4: `skip [k]`.
+- The `polygon` profile, in order: the ring (T-217, `polygon_ring`; the recess code cuts it, concave
+  too), the reader `read_polygon` (T-219, positional points), then the recess op with the roles of
+  its faces, then the pocket op. Open for Nick: the walls of a polygon pocket are not along the
+  axes, so `wall[+X]` cannot name them; planned `wall[1]`, `wall[2]`, ... in the order the file
+  lists the points (edge k runs from point k to point k + 1).
 - Open for Nick before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
