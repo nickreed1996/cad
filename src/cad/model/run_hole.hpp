@@ -16,7 +16,30 @@
 //     pattern circular(center: (50, 30), radius: 20, count: 4)
 //   }
 //
+//   op hole "mount[1..6]" {
+//     setup top
+//     type drilled
+//     diameter 6
+//     pattern grid(origin: (20, 15), pitch: (30, 30), count: (3, 2))
+//     depth 10
+//     skip [2, 5]
+//   }
+//
 // The build dispatches on OpKind::hole and calls this once per op; that build task comes later.
+//
+// The `skip` statement lists instances of the pattern that are not made; read_skip (pattern_skip.hpp)
+// reads it at step 5b, after the count check and before the first cut, so a bad list — a number
+// outside the op's range, a number listed twice, a list of every instance — ends the call with
+// RunError::pattern, that reader's error, statement and expression, and the state unchanged. The op
+// above makes mount[1], mount[3], mount[4] and mount[6], each at its own pattern point.
+//
+// Why `skip` does not shorten the count rule: the pattern says where the instances are and the name's
+// range numbers them all, skipped or not; step 5 still wants one pattern point per number in the
+// range, and `skip` only says which of those are not made. If the range shrank with the list,
+// removing a skip would renumber the holes after it — what SPEC §3.4.2 forbids.
+//
+// A skipped instance is not cut at all: no recess and no names, so a place where the hole could not be
+// made (off the part, say) does not fail the op when that instance is skipped.
 //
 // The diameter the op cuts is read_hole_type's: a `type drilled` hole takes its own `diameter`
 // statement, a `type tapped "M5x0.8"` hole takes the thread's tap drill — 4.2 for M5x0.8. The thread
@@ -46,10 +69,10 @@
 // pitch is not an unknown pattern. A pattern neither reader takes is reported as unknown_pattern by
 // the circular reader, at the same statement and call.
 //
-// The arguments are read in a fixed order — setup, type, depth, pattern, then the instance count
-// against the name's range — and the first failure ends the call with the state unchanged, reported
-// with the statement that caused it (and the expression, for an argument, a thread or a pattern
-// component). A failing pattern count is reported against the pattern statement.
+// The arguments are read in a fixed order — setup, type, depth, pattern, the instance count against
+// the name's range, then the skip list — and the first failure ends the call with the state
+// unchanged, reported with the statement that caused it (and the expression, for an argument, a
+// thread or a pattern component). A failing pattern count is reported against the pattern statement.
 //
 // Why the cut is done on a copy: if instance k fails, the instances before k must not be left in the
 // part. The build stops at the failing op and reports it with the instance number, and the body and
@@ -59,13 +82,14 @@
 // The op's own failure is RecessOpError under RunError::recess, reported against the op statement with
 // the failing instance index (op.first + k) in RunResult::instance, 0 for an op with no range.
 //
-// Cost: n recess ops, each copying the body, plus one recess_roles pass over the result's faces and
-// one copy of the names per instance.
+// Cost: one recess op per instance that is not skipped, each copying the body, plus one
+// recess_roles pass over the result's faces and one copy of the names per instance.
 //
 // Thread safety: reads the OpContext and the OpRecord and writes only the PartState it is given, and
 // the naming helpers read their inputs only, so two builds of different parts may run in parallel.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -79,6 +103,7 @@
 #include "cad/model/op_list.hpp"
 #include "cad/model/pattern.hpp"
 #include "cad/model/pattern_circular.hpp"
+#include "cad/model/pattern_skip.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/model/run_pocket.hpp"
 #include "cad/ops/face_mill.hpp"
@@ -106,7 +131,8 @@ inline std::string instance_name(const OpRecord& op, std::uint32_t k) {
 // which read_grid or read_circular supplies.
 // The steps are numbered below; the first failure ends the call, reports the RunError with the
 // statement (and expression) to blame, and leaves state as it was given. On success error == none and
-// state holds every instance.
+// state holds every instance the op's skip list does not leave out — step 5b reads that list, and
+// step 7 cuts no recess for an instance on it.
 inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord& op) {
   RunResult out;
   // 1. the setup.
@@ -169,14 +195,28 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
     out.stmt = pattern_stmt;
     return out;
   }
+  // 5b. the skip list, over the instance numbers the op makes: base .. base + n - 1. Read before any
+  // hole is cut, so a bad list is reported and nothing is committed.
+  const std::uint32_t base = op.pattern ? op.first : 1U;
+  const SkipResult sk = read_skip(*ctx.tree, op.stmt, ctx.params, base, base + (n - 1U));
+  if (sk.error != PatternError::none) {
+    out.error = RunError::pattern;
+    out.pattern = sk.error;
+    out.stmt = sk.stmt;
+    out.expr = sk.expr;
+    return out;
+  }
   // 6. the access direction of the op's setup.
   const cad::math::Vec3 access = ctx.setups[s.index].access;
   std::uint8_t axis = 0;
   bool positive = false;
   (void)cad::ops::detail::access_axis(access, axis, positive);
-  // 7. one recess per instance, on a copy of the state.
+  // 7. one recess per instance, on a copy of the state. A skipped instance is not cut at all: no
+  // recess and no names, and it keeps its number, so the others keep their places and numbers.
   PartState work = state;
   for (std::uint32_t k = 0; k < n; ++k) {
+    if (std::find(sk.skip.begin(), sk.skip.end(), base + k) != sk.skip.end())
+      continue;
     const cad::ops::RecessOpResult r = cad::ops::round_hole(work.body, access, points[k],
                                                             h.drill_diameter / 2.0, d.mm, ctx.tol);
     if (r.error != cad::ops::RecessOpError::none) {
