@@ -700,6 +700,8 @@ cad_add_test(model_build_statement SOURCES unit/model/build_statement_test.cpp
                       agent-notes/T-227.md)
 cad_add_test(model_op_statements SOURCES unit/model/op_statements_test.cpp
              REQUIRES src/cad/model/op_statements.hpp agent-notes/T-225.md)
+cad_add_test(model_part_statements SOURCES unit/model/part_statements_test.cpp
+             REQUIRES src/cad/model/part_statements.hpp src/cad/model/op_statements.hpp agent-notes/T-229.md)
 cad_add_test(model_pattern_points SOURCES unit/model/pattern_points_test.cpp
              REQUIRES src/cad/model/pattern_points.hpp src/cad/model/pattern.hpp agent-notes/T-228.md)
 cad_add_test(model_pattern_skip SOURCES unit/model/pattern_skip_test.cpp
