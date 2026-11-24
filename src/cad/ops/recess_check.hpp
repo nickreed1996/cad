@@ -12,12 +12,20 @@
 // Why each test is conservative
 // Every geometric test compares bounding boxes, never curves, so a placement that might be wrong is
 // refused instead of cut. Condition 2a compares the ring's box padded by tol against each edge of the
-// face: a circle edge contributes the box of its whole circle, whatever part of it the edge is, so an
-// edge whose box meets the padded ring is refused even when the arc itself misses it. Condition 2b
+// face: a circle edge contributes the box of the arc it covers, not of its whole circle (see
+// detail::edge_box_uv). The whole circle was too wide: the circle of a rounded outer corner reaches a
+// diameter into the face, refusing a ring well clear of the corner. An arc's box is still a box, so a
+// ring in the corner of that box is refused even when the arc itself misses it, and a closed circle
+// edge (t1 - t0 = 2 pi) still gets its whole circle. Condition 2b
 // tests one point of the ring (its first start point) against each loop. Condition 3 compares the
-// recess box against the 3D box of every other live face, built from the whole circle of each circle
+// recess box against the 3D box of every other live face, built from the arc box of each circle
 // edge and the two vertices of each other edge, so a face is refused even when only the part of it
 // outside the box would be safe.
+//
+// The arc boxes come from cad::geom::arc_extent and cad::geom::arc_box, which use std::atan2,
+// std::cos and std::sin, so they agree between builds only within a tolerance (D-004) and only
+// enlarge what they bound: arc_extent pads the arc's ends. Every test above is a refusal test, so a
+// box that is a little too large only refuses more.
 //
 // Tolerance padding
 // tol pads the ring's box on all four sides in the face's plane (used for conditions 2a and the
@@ -29,7 +37,9 @@
 // The inside test of condition 2b uses the polygon of each loop's vertices. After step 4 the test
 // point lies outside every edge box of the face, and the region between an arc and its chord lies
 // inside that arc's box, so the point is inside the true loop exactly when it is inside the polygon
-// of its vertices.
+// of its vertices. The argument is unchanged now that an edge's box is the arc's own box rather than
+// its whole circle's: the region between an arc and its chord lies inside the box of the arc (the box
+// of a set holds its convex hull), so a point outside the arc's box is outside it too.
 //
 // Why the first failure, in a fixed order, with an index
 // The steps run in the order given below and the first failure ends the call, so a bad input always
@@ -55,6 +65,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "cad/geom/arc_extent.hpp"
 #include "cad/geom/bounds.hpp"
 #include "cad/geom/circle.hpp"
 #include "cad/geom/plane.hpp"
@@ -93,12 +104,17 @@ struct PlacementCheck {
 
 namespace detail {
 
-// The box of edge e in plane p's (u, v). A circle edge (curve.kind == circle, and the curve in
-// range) gives its whole circle: m - (r, r) .. m + (r, r), with m = (u, v) of the circle's
-// frame.origin and r its radius. Conservative: the whole circle whatever part of it the edge is, so
-// an edge that only covers a small arc still refuses a ring near any part of that circle. Any other
-// edge gives the box of the (u, v) of its two vertices: lo the smaller and hi the larger of each
-// coordinate, the box of the straight segment between them. (u, v) of a point q is g::project(p, q).
+// The box of edge e in plane p's (u, v). (u, v) of a point q is (dot(q - p.origin, p.x_dir),
+// dot(q - p.origin, p.y_dir)), written g::project(p, q) below. A circle edge (curve.kind == circle,
+// and the curve in range) covers the circle from angle ed.t0 to ed.t1 and gives the box of that arc:
+// u and v are g::arc_extent(c, ed.t0, ed.t1, dir) for p.x_dir and p.y_dir, each shifted by the
+// negative dot of p.origin with the same dir (ou and ov, the fixed expressions below, D-004). A
+// closed circle edge (t1 - t0 = 2 pi) gets its whole circle. Conservative: an arc's box bounds the
+// arc, so a ring whose box meets it is refused even when the arc itself misses the ring. arc_extent
+// pads the arc's ends and uses std::atan2, std::cos and std::sin, so this box is a bound only and
+// agrees between builds within a tolerance. Any other edge gives the box of the (u, v) of its two
+// vertices: lo the smaller and hi the larger of each coordinate, the box of the straight segment
+// between them.
 inline cad::geom::Box2 edge_box_uv(const cad::topo::Body& b, const cad::geom::Plane& p,
                                    cad::topo::EdgeId e) {
   namespace t = cad::topo;
@@ -106,9 +122,12 @@ inline cad::geom::Box2 edge_box_uv(const cad::topo::Body& b, const cad::geom::Pl
   const t::Edge& ed = t::at(b, e);
   if (ed.curve.kind == t::CurveKind::circle && t::in_range(b, ed.curve)) {
     const g::Circle& c = b.circles[ed.curve.index];
-    const std::array<double, 2> m = g::project(p, c.frame.origin);
-    const double r = c.radius;
-    return {cad::math::Point2{m[0] - r, m[1] - r}, cad::math::Point2{m[0] + r, m[1] + r}};
+    const cad::geom::Extent u = g::arc_extent(c, ed.t0, ed.t1, p.x_dir);
+    const cad::geom::Extent v = g::arc_extent(c, ed.t0, ed.t1, p.y_dir);
+    const double ou = p.origin.x * p.x_dir.x + p.origin.y * p.x_dir.y + p.origin.z * p.x_dir.z;
+    const double ov = p.origin.x * p.y_dir.x + p.origin.y * p.y_dir.y + p.origin.z * p.y_dir.z;
+    return {cad::math::Point2{u.lo - ou, v.lo - ov},
+            cad::math::Point2{u.hi - ou, v.hi - ov}};
   }
   const std::array<double, 2> a = g::project(p, t::at(b, ed.v0).point);
   const std::array<double, 2> z = g::project(p, t::at(b, ed.v1).point);
@@ -138,10 +157,13 @@ inline std::vector<cad::math::Point2> loop_polygon(const cad::topo::Body& b,
 }
 
 // The 3D box of face f, for condition 3: start from an empty box; for each loop of f (first_loop
-// along next) and each coedge of it (from first along next), a circle edge merges g::box of its
-// circle, any other edge expands the box by the points of its v0 and v1. Conservative: the whole
-// circle, and a curved edge is bounded only by its two vertices, so a face is refused even when the
-// part of it inside the recess box would be left alone. A face with no coedge keeps the empty box.
+// along next) and each coedge of it (from first along next), a circle edge merges g::arc_box of its
+// circle over the arc the edge covers (ed.t0 to ed.t1; a closed circle edge is the whole circle), any
+// other edge expands the box by the points of its v0 and v1. Conservative: an arc's box bounds the
+// arc, and a non-circle edge is bounded only by its two vertices, so a face is refused even when the
+// part of it inside the recess box would be left alone. arc_box uses std::atan2, std::cos and
+// std::sin, so this box is a bound only and agrees between builds within a tolerance. A face with no
+// coedge keeps the empty box.
 inline cad::math::Box3 face_box(const cad::topo::Body& b, cad::topo::FaceId f) {
   namespace t = cad::topo;
   cad::math::Box3 out = cad::math::empty_box();
@@ -154,7 +176,7 @@ inline cad::math::Box3 face_box(const cad::topo::Body& b, cad::topo::FaceId f) {
     do {
       const t::Edge& ed = t::at(b, t::at(b, c).edge);
       if (ed.curve.kind == t::CurveKind::circle && t::in_range(b, ed.curve)) {
-        out = cad::math::merged(out, cad::geom::box(b.circles[ed.curve.index]));
+        out = cad::math::merged(out, cad::geom::arc_box(b.circles[ed.curve.index], ed.t0, ed.t1));
       } else {
         out = cad::math::expanded(out, t::at(b, ed.v0).point);
         out = cad::math::expanded(out, t::at(b, ed.v1).point);
