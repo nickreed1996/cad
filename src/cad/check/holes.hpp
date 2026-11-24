@@ -1,8 +1,9 @@
-// holes.hpp — hole_results(): the depth-to-diameter limits for drilled and tapped holes (SPEC §5.4,
-// docs/algorithms/checks.md check 5). A drill wanders and cannot clear chips past about ten diameters,
-// so a drilled hole's depth / diameter is checked against max_drill_depth_ratio; a tap is far more
-// fragile — past about three times the thread's size it breaks in the hole — so a tapped hole's depth
-// is checked against max_tap_depth_ratio. Both thresholds come from the RuleSet.
+// holes.hpp — hole_results(): the depth-to-diameter limits for drilled and tapped holes and the
+// standard-drill-size check for drilled ones (SPEC §5.4, docs/algorithms/checks.md check 5). A drill
+// wanders and cannot clear chips past about ten diameters, so a drilled hole's depth / diameter is
+// checked against max_drill_depth_ratio; a tap is far more fragile — past about three times the
+// thread's size it breaks in the hole — so a tapped hole's depth is checked against
+// max_tap_depth_ratio. Both thresholds come from the RuleSet.
 //
 //     op hole "mount[1..4]" { type tapped "M5x0.8"; depth 10 }
 //
@@ -29,14 +30,21 @@
 // cannot be built either, so the build reports it first and a check result on top of that would name
 // a part nobody measured. A skipped op produces no result at all.
 //
+// The size check is SPEC §5.4's "standard thread and drill sizes only" for a drilled hole's diameter:
+// the diameter is looked up in standard_drill's built-in table, and one that is not a table size fails.
+// The result carries the nearest table size as its `required`, so the report can say what to change the
+// diameter to. How far a diameter may be from a table size and still be it is standard_drill's own
+// tolerance, not one taken here.
+//
 // Cost: O(ops) for the walk. Per hole op: read_hole_type (O(statements in its block), one evaluation
 // for a drilled hole, find_thread's scan of the 21-row table for a tapped one), one op_length
 // evaluation for the depth, and one name string per instance. Thread safety: reads tree, ops, params
 // and rules and allocates only what it returns, so it is safe to call concurrently on shared read-only
 // inputs with one RuleSet each.
 //
-// Nothing here compares two doubles for equality: each rule is `!(ratio > limit)`, so a ratio exactly
-// at the limit passes and a limit is only ever compared with `>`.
+// Nothing here compares two doubles for equality: each ratio rule is `!(ratio > limit)`, so a ratio
+// exactly at the limit passes and a limit is only ever compared with `>`, and the size rule asks
+// standard_drill whether the diameter is a table size instead of comparing it here.
 #pragma once
 
 #include <cstdint>
@@ -44,6 +52,7 @@
 #include <string>
 #include <vector>
 
+#include "cad/check/drill_sizes.hpp"
 #include "cad/check/result.hpp"
 #include "cad/check/rules.hpp"
 #include "cad/lang/parser.hpp"
@@ -55,19 +64,27 @@
 
 namespace cad::check {
 
-// The two depth-to-diameter rules of docs/algorithms/checks.md check 5, over the hole ops of a part
-// file: `tree`, `ops`, `params` and `file_factor` are the part's syntax tree, its op list, the
-// parameters a value sees and the factor of the file's units statement, exactly as run_hole and
-// apply_rules take them, and `rules` holds the thresholds to compare against. Lengths are millimetres
-// after op_length and read_hole_type; a ratio is a plain number.
+// The rules of docs/algorithms/checks.md check 5, over the hole ops of a part file: `tree`, `ops`,
+// `params` and `file_factor` are the part's syntax tree, its op list, the parameters a value sees and
+// the factor of the file's units statement, exactly as run_hole and apply_rules take them, and `rules`
+// holds the thresholds to compare against. Lengths are millimetres after op_length and read_hole_type;
+// a ratio is a plain number.
 //
 // For each op of kind hole, in the order of `ops` (any other kind is skipped), appends one result
 // naming the bore of each of its instances: rule "drill_depth_ratio" with measured the op's depth
 // divided by the diameter read_hole_type gives, required max_drill_depth_ratio and note the rule's
 // name, or rule "tap_depth_ratio" with measured the depth divided by the thread's major diameter,
 // required max_tap_depth_ratio and note the thread's name. ok is `!(measured > required)`, so a depth
-// exactly at the limit passes. An op whose `type` or `depth` cannot be read contributes no result, and
-// an op list with no readable hole op gives an empty vector.
+// exactly at the limit passes.
+//
+// A drilled op then gets a second result, drill_depth_ratio immediately followed by "drill_size",
+// naming the same bores: measured the diameter read_hole_type gives, required the nearest size
+// standard_drill reports for it, ok when that diameter is a standard size at all, and note "metric",
+// "inch" or "not standard" for the series standard_drill named. A tapped op gets no drill_size result:
+// its drill is the thread table's tap drill, which the thread fixes.
+//
+// An op whose `type` or `depth` cannot be read contributes no result, and an op list with no readable
+// hole op gives an empty vector.
 //
 // The division and the comparison are the fixed formula above (D-004): the ratio is built only from
 // `/`, so it is bit-identical in every build. Cost and thread safety: see the file header.
@@ -98,6 +115,19 @@ inline std::vector<CheckResult> hole_results(const cad::lang::SyntaxTree& tree,
       r.required = rules.max_drill_depth_ratio;
       r.ok = !(ratio > rules.max_drill_depth_ratio);
       r.note = "max_drill_depth_ratio";
+      // The size check goes right after the ratio. The entities are copied out of `r` before the
+      // push_back, which may move the vector's storage and leave `r` dangling.
+      const DrillSize ds = standard_drill(h.drill_diameter);
+      CheckResult size_res;
+      size_res.entities = r.entities;
+      size_res.rule = "drill_size";
+      size_res.measured = h.drill_diameter;
+      size_res.required = ds.nearest;
+      size_res.ok = (ds.series != DrillSeries::none);
+      size_res.note = (ds.series == DrillSeries::metric)
+                          ? "metric"
+                          : (ds.series == DrillSeries::inch ? "inch" : "not standard");
+      out.push_back(std::move(size_res));
       continue;
     }
     const double ratio = d.mm / h.thread->major;
