@@ -17,11 +17,20 @@
 // How the face is found, and why it is deterministic. The op cuts the face at that extreme whose
 // outward direction is the access direction and whose region holds the profile's center, so
 // detail::find_access_face takes the first face index f = 0, 1, ... that is alive, not reversed, on a
-// plane in range, whose plane normal equals access exactly in x, y and z, that lies within tol of the
-// extreme level, and in whose (u, v) the center projects inside the first loop and outside every other
-// loop. Each test is exact rather than tolerance-based except the distance to the plane, which takes
-// tol: an approximate normal or region test could pick one of two neighbouring faces depending on
-// rounding, and the same part file would cut a different face in a different build (D-004). First in
+// plane in range, whose plane normal equals access exactly in x, y and z, and that lies within tol of
+// the extreme level. That face's region holds the center when the face's first loop holds it and every
+// other loop does not. A loop that is one coedge on a closed circle edge is judged by the distance from
+// the center to that circle's center, because the polygon of that loop's vertices is a single point,
+// which could hold nothing; every other loop is judged by the projection of the center into the face's
+// (u, v) against the polygon of its vertices. Judging a circle loop by its circle is what finds the end
+// of a round boss as an access face — the center of a hole into the end of a cylinder lies in the disc
+// there — and what sees the opening of a round hole as a hole of the face it opens, so a center inside
+// that opening no longer qualifies the face. Each test is exact rather than tolerance-based except the
+// distance to the plane, which takes tol: an approximate normal or region test could pick one of two
+// neighbouring faces depending on rounding, and the same part file would cut a different face in a
+// different build (D-004). The circle test compares a computed distance with the radius with < and >,
+// with no tolerance, so a center within rounding of a rim is decided by rounding. That is acceptable
+// because the placement check refuses any recess that close to an edge anyway. First in
 // index order fixes the choice when several faces qualify.
 //
 // Why the ring is built twice. Once in the part axes before any lookup, so a profile that cannot be
@@ -42,11 +51,6 @@
 // aligned axes (k * kQuarterTurn from the center), so a rotated ring would need angles computed with
 // std::cos and std::sin and would agree only within a tolerance (D-004). A face whose x direction is
 // not exactly along a profile axis is reported as skew_face and left to a later task.
-//
-// Known limit: the face search does not see a round hole. A hole's loop has one vertex, and the
-// polygon of a one-vertex loop is a single point, whose containment is outside everywhere except at
-// that point, so a center inside a hole cut earlier still qualifies the face. check_recess then refuses
-// the placement (crosses_edge against the hole's circle edge), so nothing is cut wrongly.
 //
 // What these ops do not do yet. The holes have flat floors — the drill point of SPEC §0's mount holes
 // is a later task — and corner_radius 0 is pocket (T-125), whose square corners need no cylindrical
@@ -122,10 +126,26 @@ struct RecessOpResult {
 
 namespace detail {
 
+// The edge of loop l when the loop is ONE coedge on a closed circle edge: a disc's rim, or a round
+// hole's opening. Invalid otherwise.
+inline cad::topo::EdgeId circle_loop_edge(const cad::topo::Body& b, cad::topo::LoopId l) {
+  namespace t = cad::topo;
+  const t::CoedgeId c = t::at(b, l).first;
+  if (!c.valid() || !(t::at(b, c).next == c))
+    return t::EdgeId{};
+  const t::EdgeId e = t::at(b, c).edge;
+  const t::Edge& ed = t::at(b, e);
+  if (!(ed.v0 == ed.v1) || ed.curve.kind != t::CurveKind::circle || !t::in_range(b, ed.curve))
+    return t::EdgeId{};
+  return e;
+}
+
 // The first face index f = 0, 1, ... with: alive, not reversed, surface a plane in range, the plane's
 // normal exactly equal to access in x, y and z, |dot(p - plane.origin, plane.normal)| <= tol, and with
-// q = (u, v) of g::project(plane, p): point_in_polygon(loop_polygon(b, plane, l), q) is inside for the
-// face's first loop and outside for every other loop. FaceId{} (invalid) when there is none.
+// q = (u, v) of g::project(plane, p), every loop holding p: a loop of one closed circle edge when
+// detail::circle_loop_edge finds one, by the distance from p to that circle's center; every other loop
+// by q against point_in_polygon(loop_polygon(b, plane, l)). The first loop must be inside, every other
+// loop outside. FaceId{} (invalid) when there is none.
 inline cad::topo::FaceId find_access_face(const cad::topo::Body& b, cad::math::Vec3 access,
                                           cad::math::Point3 p, double tol) {
   namespace g = cad::geom;
@@ -154,8 +174,16 @@ inline cad::topo::FaceId find_access_face(const cad::topo::Body& b, cad::math::V
     bool outer = true;
     bool holds = true;
     for (t::LoopId l = fa.first_loop; l.valid(); l = t::at(b, l).next) {
-      const m::Containment c = m::point_in_polygon(detail::loop_polygon(b, plane, l), q);
-      const bool want = outer ? c == m::Containment::inside : c == m::Containment::outside;
+      const t::EdgeId rim = detail::circle_loop_edge(b, l);
+      bool want = false;
+      if (rim.valid()) {
+        const g::Circle& rc = b.circles[t::at(b, rim).curve.index];
+        const double dist = m::length(p - rc.frame.origin);
+        want = outer ? (dist < rc.radius) : (dist > rc.radius);
+      } else {
+        const m::Containment c = m::point_in_polygon(detail::loop_polygon(b, plane, l), q);
+        want = outer ? c == m::Containment::inside : c == m::Containment::outside;
+      }
       if (!want) {
         holds = false;
         break;
