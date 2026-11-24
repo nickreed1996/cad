@@ -963,3 +963,6 @@ cad_add_test(model_build_extrude SOURCES unit/model/build_extrude_test.cpp
              REQUIRES src/cad/model/run_extrude.hpp agent-notes/T-244.md)
 cad_add_test(check_report_size SOURCES unit/check/report_size_test.cpp
              REQUIRES src/cad/check/report.hpp src/cad/check/result.hpp agent-notes/T-245.md)
+cad_add_test(model_build_report_extrude SOURCES unit/model/build_report_extrude_test.cpp
+             REQUIRES src/cad/model/build_report.hpp src/cad/ops/error_names.hpp src/cad/ops/extrude.hpp
+                      agent-notes/T-246.md)
