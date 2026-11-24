@@ -993,3 +993,5 @@ cad_add_test(ops_extrude_rounded_polygon SOURCES unit/ops/extrude_rounded_polygo
                       src/cad/geom/rounded_polygon_ring.hpp agent-notes/T-256.md)
 cad_add_test(model_run_extrude_rounded_polygon SOURCES unit/model/run_extrude_rounded_polygon_test.cpp
              REQUIRES src/cad/model/run_extrude.hpp src/cad/ops/extrude_rounded_polygon.hpp agent-notes/T-257.md)
+cad_add_test(geom_arc_extent SOURCES unit/geom/arc_extent_test.cpp
+             REQUIRES src/cad/geom/arc_extent.hpp src/cad/geom/bounds.hpp agent-notes/T-258.md)
