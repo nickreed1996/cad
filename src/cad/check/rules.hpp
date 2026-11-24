@@ -1,7 +1,8 @@
-// rules.hpp — RuleSet and apply_rules(): the thresholds and the tool table the manufacturing checks
-// read (SPEC §5; docs/algorithms/checks.md), taken from the `tool` and `rule` statements of the part
-// file syntax. First file of the check module (docs/architecture.md, rank 7: the built part, the part
-// file and a rule set become the results that say which named entity passes or fails which rule).
+// rules.hpp — RuleSet and apply_rules(): the thresholds, the tool table and the drill table the
+// manufacturing checks read (SPEC §5; docs/algorithms/checks.md), taken from the `tool`, `rule` and
+// `drill` statements of the part file syntax. First file of the check module (docs/architecture.md,
+// rank 7: the built part, the part file and a rule set become the results that say which named entity
+// passes or fails which rule).
 //
 // The phase 1 mill_3axis rules, their kind, their built-in default and what the rule requires — the
 // table of the design note:
@@ -22,6 +23,14 @@
 //
 //     tool "1/4in endmill" { diameter 6.35mm; reach 25mm }
 //     rule min_wall = 1.5mm
+//     drill 3.3mm
+//
+// The drill table is the project's list of allowed drill diameters (SPEC §5.4: standard thread and
+// drill sizes only), read from one `drill` statement per size. Why one statement per size instead of a
+// list of them: the table then diffs and merges line by line like every other statement, and needs no
+// list syntax (D-017). Why a size already in the table is dropped instead of added again: two levels
+// that list the same drill — a project rule file and the part's process block both listing 6.35mm —
+// must not make the table say it twice.
 //
 // Why apply_rules takes the block and the rule set to add to, and not a whole configuration: rules are
 // overridable per project and per part (SPEC §5.3), and the precedence — the built-in defaults, then a
@@ -41,9 +50,10 @@
 // still holds exactly what it passed in and can apply the next level from there.
 //
 // Cost: O(statements in the block) for the walk; a `tool` adds two op_length calls (one evaluation
-// each, O(nodes * params.size())) and a scan of the tool table, a `rule` one evaluation; the copy of
-// the rule set is O(tools). apply_rules reads the tree and the parameters and writes only its `rules`
-// argument, so it is safe to call concurrently on shared read-only trees with one RuleSet each.
+// each, O(nodes * params.size())) and a scan of the tool table, a `rule` one evaluation, a `drill` one
+// evaluation and a scan of the drill table; the copy of the rule set is O(tools + drills). apply_rules
+// reads the tree and the parameters and writes only its `rules` argument, so it is safe to call
+// concurrently on shared read-only trees with one RuleSet each.
 // Nothing here compares two doubles for equality: a value is accepted by `std::isfinite(v) &&
 // v > 0.0`, written so a NaN fails it (AGENTS.md rule 4).
 #pragma once
@@ -85,6 +95,8 @@ struct RuleSet {
   double max_drill_depth_ratio = 10.0;
   double max_tap_depth_ratio = 3.0;
   std::vector<Tool> tools;
+  std::vector<double> drills;   // the project drill table in mm, in the order written; empty:
+                                // no table (the built-in sizes apply)
 };
 
 // Why apply_rules stopped. none on success.
@@ -98,6 +110,7 @@ enum class RuleError : std::uint8_t {
   not_length,    // a length rule's value is not a length or plain number (expr = the value)
   not_number,    // a ratio rule's value is not a plain number (expr = the value)
   not_positive,  // the value (in mm for a length) is not finite and > 0 (expr = the value)
+  bad_drill,     // not exactly `drill <value>` (stmt = the drill statement)
 };
 
 // On failure: the error, op_length's error for tool_value, the statement and the expression it names
@@ -109,9 +122,10 @@ struct RuleResult {
   cad::lang::ExprId expr = 0;
 };
 
-// Apply the `tool` and `rule` statements among the direct children of `block` (a process block, or the
-// root of a rule file) to `rules`, in order, on top of whatever `rules` already holds — the precedence
-// of the file header is the caller applying defaults, a project file and then the part in that order.
+// Apply the `tool`, `rule` and `drill` statements among the direct children of `block` (a process
+// block, or the root of a rule file) to `rules`, in order, on top of whatever `rules` already holds —
+// the precedence of the file header is the caller applying defaults, a project file and then the part
+// in that order.
 // `params` are the parameters visible to a value (as evaluate takes them) and `file_factor` the factor
 // of the file's units statement, so a plain number in a value is in that file's unit (as in op_length).
 // Statements of nested blocks belong to their own block and are not looked at; any other keyword is
@@ -134,6 +148,13 @@ struct RuleResult {
 //     a ratio rule needs e.q.dim == Dim{0, 0} (not_number) and takes v = e.q.value. Then not_positive
 //     unless std::isfinite(v) && v > 0.0, which a NaN and a zero or negative value both fail; on
 //     success the field becomes v.
+//   keyword "drill": bad_drill unless s.args.size() == 1, !s.has_value and !s.has_block.
+//     e = evaluate(tree.exprs, s.args[0], params): eval unless its error is none. Then
+//     l = as_length(e.q, file_factor): not_length unless its error is none, so a plain number is in the
+//     file's unit, as for a length rule. not_positive unless std::isfinite(l.mm) && l.mm > 0.0. An
+//     entry d of the copy's drills with std::fabs(d - l.mm) <= 1e-6 (kDrillTol of
+//     cad/check/drill_sizes.hpp) means the size is already in the table and nothing is added; otherwise
+//     l.mm is appended, so the table keeps the order the sizes were written in, not a sorted one.
 //   any other keyword: skipped.
 // Precondition (as in op_args.hpp): block and every id reachable from it index the tree's vectors, as
 // the parser guarantees. Not checked.
@@ -206,6 +227,34 @@ inline RuleResult apply_rules(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return RuleResult{RuleError::not_positive, cad::model::ArgError::none, id, s.value};
       }
       *field = v;
+      continue;
+    }
+    if (s.keyword == "drill") {
+      // One size per statement; the value is a length like a length rule's, in the file's unit.
+      if (s.args.size() != 1 || s.has_value || s.has_block) {
+        return RuleResult{RuleError::bad_drill, cad::model::ArgError::none, id, 0};
+      }
+      const cad::model::EvalResult e = cad::model::evaluate(tree.exprs, s.args[0], params);
+      if (e.error != cad::model::EvalError::none) {
+        return RuleResult{RuleError::eval, cad::model::ArgError::none, id, s.args[0]};
+      }
+      const cad::model::LengthResult l = cad::model::as_length(e.q, file_factor);
+      if (l.error != cad::model::LengthError::none) {
+        return RuleResult{RuleError::not_length, cad::model::ArgError::none, id, s.args[0]};
+      }
+      if (!(std::isfinite(l.mm) && l.mm > 0.0)) {
+        return RuleResult{RuleError::not_positive, cad::model::ArgError::none, id, s.args[0]};
+      }
+      bool held = false;
+      for (const double d : work.drills) {
+        // 1e-6 is kDrillTol of cad/check/drill_sizes.hpp, written as a literal so this header needs
+        // no include: two entries that close are one size.
+        if (std::fabs(d - l.mm) <= 1e-6) {
+          held = true;
+          break;
+        }
+      }
+      if (!held) work.drills.push_back(l.mm);
       continue;
     }
   }
