@@ -13,6 +13,11 @@
 // ChecksRun holds the error and no results rather than results measured against a rule set the file
 // never asked for.
 //
+// A part with no `process` statement is not checked either. Every check below is a mill_3axis rule,
+// and a part that has not said it is milled must not be failed for a tool it never chose: results is
+// empty, ok is true, and ChecksRun's has_process says why (D-016, SPEC §5.1). The project rule file of
+// a part with no process still runs, and one that apply_rules rejects is still reported.
+//
 // Why corners go by the setups of the ops that cut them: internal_corners finds the inside corners
 // seen from one access direction, and a part is usually built in more than one setup, so a corner
 // that a +Z mill leaves as a floor edge is also a corner of a +X view. A corner is therefore kept
@@ -84,6 +89,8 @@ struct OpAccess {
 // The result of run_checks. rules_ok false: apply_rules failed (rules_error), in the project file when
 // project is true, else in the part; results empty, ok false. Otherwise rules is the rule set used,
 // results the results in order, ok true when every result passed.
+// has_process false: the part has no `process` statement, so no check ran — results empty, ok true,
+// rules_ok true, rules what the defaults and the project rule file (if any) give.
 struct ChecksRun {
   bool rules_ok = true;
   bool project = false;
@@ -91,6 +98,7 @@ struct ChecksRun {
   RuleSet rules;
   std::vector<CheckResult> results;
   bool ok = true;
+  bool has_process = true;   // false: the part has no `process` statement, so nothing was checked
 };
 
 // The op part of a face name: the text before the first '.' or '[' (all of it if neither occurs).
@@ -158,16 +166,19 @@ inline bool cut_along(std::span<const OpAccess> acc, std::string_view name, cad:
 //   2. rules = RuleSet{}. If project: apply_rules(*project, project->root, its collect_params' params,
 //      its file_units' factor (1.0 if file_units fails), rules); on failure: rules_ok false, project
 //      true, rules_error, ok false; return.
-//   3. The first direct child of tree.root with keyword "process", if any: apply_rules(tree, it,
-//      params, units.factor, rules); on failure: rules_ok false, rules_error, ok false; return.
-//   4. acc = op_accesses(tree, ops, setups). axes = the setups' access directions in order, leaving out
+//   3. has_process = whether tree.root has a first direct child with keyword "process", set before
+//      step 2 so it is set on that step's error return too. Without one: return — results empty, ok
+//      true, rules_ok true, rules as step 2 left it.
+//   4. apply_rules(tree, that child, params, units.factor, rules); on failure: rules_ok false,
+//      rules_error, ok false; return.
+//   5. acc = op_accesses(tree, ops, setups). axes = the setups' access directions in order, leaving out
 //      one same_axis as an earlier one.
-//   5. For each axis in order: each r of corner_results(state.body, state.names, axis, rules), kept
+//   6. For each axis in order: each r of corner_results(state.body, state.names, axis, rules), kept
 //      when detail::cut_along(acc, e, axis) holds for every e in r.entities.
-//   6. Then every result of reach_results(state.body, state.names, face_accesses(acc, state.names)).
-//   7. Then every result of thickness_results(state.body, state.names, rules), then every result of
+//   7. Then every result of reach_results(state.body, state.names, face_accesses(acc, state.names)).
+//   8. Then every result of thickness_results(state.body, state.names, rules), then every result of
 //      hole_results(tree, ops, params, units.factor, rules).
-//   8. ok = every result's ok.
+//   9. ok = every result's ok.
 inline ChecksRun run_checks(const cad::lang::SyntaxTree& tree, const cad::model::PartState& state,
                             const cad::lang::SyntaxTree* project) {
   ChecksRun out;
@@ -176,6 +187,17 @@ inline ChecksRun run_checks(const cad::lang::SyntaxTree& tree, const cad::model:
   const cad::model::SetupsResult setups = cad::model::collect_setups(tree, tree.root);
   const cad::model::OpsResult ops = cad::model::collect_ops(tree, tree.root);
   out.rules = RuleSet{};
+  // The part's `process` statement, if any. Read before the project rule file so has_process is set
+  // on that step's error return too.
+  cad::lang::StmtId process = 0;
+  bool has_process = false;
+  for (const cad::lang::StmtId id : tree.statements[tree.root].body) {
+    if (tree.statements[id].keyword != "process") continue;
+    process = id;
+    has_process = true;
+    break;
+  }
+  out.has_process = has_process;
   if (project != nullptr) {
     const cad::model::ParamsResult pparams = cad::model::collect_params(*project, project->root);
     const cad::model::FileUnits punits = cad::model::file_units(*project, project->root);
@@ -188,15 +210,12 @@ inline ChecksRun run_checks(const cad::lang::SyntaxTree& tree, const cad::model:
       return out;
     }
   }
-  for (const cad::lang::StmtId id : tree.statements[tree.root].body) {
-    if (tree.statements[id].keyword != "process") continue;
-    out.rules_error = apply_rules(tree, id, params.params, units.factor, out.rules);
-    if (out.rules_error.error != RuleError::none) {
-      out.rules_ok = false;
-      out.ok = false;
-      return out;
-    }
-    break;
+  if (!has_process) return out;
+  out.rules_error = apply_rules(tree, process, params.params, units.factor, out.rules);
+  if (out.rules_error.error != RuleError::none) {
+    out.rules_ok = false;
+    out.ok = false;
+    return out;
   }
   const std::vector<OpAccess> acc = op_accesses(tree, ops.ops, setups.setups);
   std::vector<cad::math::Vec3> axes;
