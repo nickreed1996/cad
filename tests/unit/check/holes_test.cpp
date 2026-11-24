@@ -84,17 +84,19 @@ CAD_TEST(drilled) {
       "  op hole \"c\" {\n    type tapped \"M10\"\n    depth 31\n  }\n");
   CAD_REQUIRE(f.ok);
   const std::vector<ck::CheckResult> r = run(f, ck::RuleSet{});
-  CAD_REQUIRE(r.size() == 3u);
+  // A drilled hole also gives a drill_size result after its ratio (T-243).
+  CAD_REQUIRE(r.size() == 5u);
+  CAD_CHECK(r[1].rule == "drill_size" && r[3].rule == "drill_size" && r[1].ok && r[3].ok);
   // 50 / 5 = 10: at the limit passes.
   CAD_CHECK(r[0].rule == "drill_depth_ratio" && r[0].entities == Names{"pin.bore"} && near(r[0].measured, 10.0) &&
             near(r[0].required, 10.0) && r[0].ok && r[0].note == "max_drill_depth_ratio");
-  CAD_CHECK((r[1].entities == Names{"h[3].bore", "h[4].bore"}) && near(r[1].measured, 10.0) && r[1].ok);
+  CAD_CHECK((r[2].entities == Names{"h[3].bore", "h[4].bore"}) && near(r[2].measured, 10.0) && r[2].ok);
   // M10 is M10x1.5 (major 10): 31 / 10 = 3.1 > 3.
-  CAD_CHECK(r[2].rule == "tap_depth_ratio" && near(r[2].measured, 3.1) && !r[2].ok && r[2].note == "M10x1.5");
+  CAD_CHECK(r[4].rule == "tap_depth_ratio" && near(r[4].measured, 3.1) && !r[4].ok && r[4].note == "M10x1.5");
   ck::RuleSet rules;
   rules.max_drill_depth_ratio = 9.0;
   const std::vector<ck::CheckResult> s = run(f, rules);
-  CAD_CHECK(!s[0].ok && !s[1].ok && near(s[0].required, 9.0));
+  CAD_CHECK(!s[0].ok && !s[2].ok && near(s[0].required, 9.0));
 }
 
 CAD_TEST(skipped) {
@@ -107,7 +109,8 @@ CAD_TEST(skipped) {
       "  op hole \"ok\" {\n    type drilled\n    diameter 2\n    depth 3\n  }\n");
   CAD_REQUIRE(f.ok);
   const std::vector<ck::CheckResult> r = run(f, ck::RuleSet{});
-  CAD_REQUIRE(r.size() == 1u);
+  CAD_REQUIRE(r.size() == 2u);
   CAD_CHECK(r[0].entities == Names{"ok.bore"} && near(r[0].measured, 1.5));
+  CAD_CHECK(r[1].rule == "drill_size" && r[1].entities == Names{"ok.bore"});
   CAD_CHECK(ck::hole_results(f.tree, {}, f.params.params, f.units.factor, ck::RuleSet{}).empty());
 }

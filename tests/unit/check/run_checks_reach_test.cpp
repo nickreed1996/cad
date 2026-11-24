@@ -104,8 +104,8 @@ CAD_TEST(the_bracket) {
   const ck::ChecksRun r = ck::run_checks(b.tree, b.build.state, nullptr);
   CAD_REQUIRE(r.rules_ok && r.ok);
   // 8 corner results, 14 reach results (every face but the 5 stock faces), 14 thickness results,
-  // 1 hole result — in that order.
-  CAD_REQUIRE(r.results.size() == 37u);
+  // 2 hole results (the depth ratio and the drill size) — in that order.
+  CAD_REQUIRE(r.results.size() == 38u);
   for (std::size_t k = 0; k < 8; ++k) CAD_CHECK(r.results[k].rule.rfind("corner_", 0) == 0);
   std::size_t k = 8;
   for (std::size_t f = 0; f < names.size(); ++f) {
@@ -117,7 +117,7 @@ CAD_TEST(the_bracket) {
   }
   CAD_CHECK(k == 22u);
   for (std::size_t i = 22; i < 36; ++i) CAD_CHECK(r.results[i].rule.ends_with("_thickness"));
-  CAD_CHECK(r.results[36].rule == "drill_depth_ratio");
+  CAD_CHECK(r.results[36].rule == "drill_depth_ratio" && r.results[37].rule == "drill_size" && r.results[37].ok);
   CAD_CHECK(reach_of(r).size() == 14u);
 }
 
