@@ -79,7 +79,8 @@ is done.
   drilled hole not in it. A project table is a later decision.
 - Rounded polygon corners: the ring (T-235; convex corners only, reflex ones stay sharp) and the
   op `rounded_polygon_pocket` (T-236), its roles (T-238: `wall[e]` by the file's edge, `corner[p]`
-  by the file's point). Next: `corner_radius` on a polygon pocket.
+  by the file's point), and `corner_radius` on a polygon pocket (T-240). Checked 2026-11-23: an
+  L-shaped polygon pocket with `corner_radius 3` builds (18 faces) and passes all 36 checks.
 - `extrude` is decided (D-015; Nick 2026-11-23: open syntax questions are the supervisor's to
   decide and record). A part with no process starts empty and its first op makes the body:
   `op extrude "body" { plane XY; offset 0; profile ...; height 20 }`, roles `start`, `end`,
@@ -87,7 +88,7 @@ is done.
   its roles, the statement table, the reader and runner (model/run_extrude.hpp), the build starting
   empty, `cad check` with no process; then profiles with arcs (a prism with cylinder sides), then
   extrude onto a body (union) with the "no process assigned" warning.
-  Done: the prism of a polygon on a plane, `extrude_polygon` (T-237), and its roles (T-239).
+  Done: the prism of a polygon on a plane, `extrude_polygon` (T-237), its roles (T-239), and the reader of `plane` and `offset` (T-241).
 - Still to decide (the supervisor's): `revolve`, `contour`, `edge_break`, `fillet`, `chamfer` —
   each gets a decision before its first task. `contour` needs no new geometry idea (a recess
   whose ring is the outside); the edge ops need edge references (§3.3).
