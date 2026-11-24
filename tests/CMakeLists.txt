@@ -1027,3 +1027,5 @@ cad_add_test(cli_check_tap_table SOURCES unit/cli/check_tap_table_test.cpp
                       agent-notes/T-270.md)
 cad_add_test(ops_block_box SOURCES unit/ops/block_box_test.cpp
              REQUIRES src/cad/ops/block_box.hpp agent-notes/T-271.md)
+cad_add_test(ops_contour_roles SOURCES unit/ops/contour_roles_test.cpp
+             REQUIRES src/cad/ops/contour_roles.hpp agent-notes/T-272.md)
