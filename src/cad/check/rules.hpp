@@ -1,6 +1,7 @@
-// rules.hpp — RuleSet and apply_rules(): the thresholds, the tool table and the drill table the
-// manufacturing checks read (SPEC §5; docs/algorithms/checks.md), taken from the `tool`, `rule` and
-// `drill` statements of the part file syntax. First file of the check module (docs/architecture.md,
+// rules.hpp — RuleSet and apply_rules(): the thresholds, the tool table, the drill table and the tap
+// table the manufacturing checks read (SPEC §5; docs/algorithms/checks.md), taken from the `tool`,
+// `rule`, `drill` and `tap` statements of the part file syntax. First file of the check module
+// (docs/architecture.md,
 // rank 7: the built part, the part file and a rule set become the results that say which named entity
 // passes or fails which rule).
 //
@@ -24,6 +25,7 @@
 //     tool "1/4in endmill" { diameter 6.35mm; reach 25mm }
 //     rule min_wall = 1.5mm
 //     drill 3.3mm
+//     tap "M5x0.8"
 //
 // The drill table is the project's list of allowed drill diameters (SPEC §5.4: standard thread and
 // drill sizes only), read from one `drill` statement per size. Why one statement per size instead of a
@@ -31,6 +33,12 @@
 // list syntax (D-017). Why a size already in the table is dropped instead of added again: two levels
 // that list the same drill — a project rule file and the part's process block both listing 6.35mm —
 // must not make the table say it twice.
+//
+// The tap table is the threads the shop has taps for (SPEC §5.4: standard thread sizes only), read from
+// one `tap` statement per thread. Why an entry is the full name of the row the string named and not the
+// text written: the hole check compares an entry with the name of the thread a hole uses, and "M5" and
+// "M5x0.8" must be one entry. Why a string that names no thread of the built-in table is an error
+// instead of an entry: it could never match a hole, so the mistake would stay hidden (D-018).
 //
 // Why apply_rules takes the block and the rule set to add to, and not a whole configuration: rules are
 // overridable per project and per part (SPEC §5.3), and the precedence — the built-in defaults, then a
@@ -51,7 +59,8 @@
 //
 // Cost: O(statements in the block) for the walk; a `tool` adds two op_length calls (one evaluation
 // each, O(nodes * params.size())) and a scan of the tool table, a `rule` one evaluation, a `drill` one
-// evaluation and a scan of the drill table; the copy of the rule set is O(tools + drills). apply_rules
+// evaluation and a scan of the drill table, a `tap` a scan of the 21-row thread table and of the tap
+// table; the copy of the rule set is O(tools + drills + taps). apply_rules
 // reads the tree and the parameters and writes only its `rules` argument, so it is safe to call
 // concurrently on shared read-only trees with one RuleSet each.
 // Nothing here compares two doubles for equality: a value is accepted by `std::isfinite(v) &&
@@ -69,6 +78,7 @@
 #include "cad/lang/ast.hpp"
 #include "cad/lang/parser.hpp"
 #include "cad/model/eval.hpp"
+#include "cad/model/hole.hpp"
 #include "cad/model/op_args.hpp"
 #include "cad/model/units.hpp"
 
@@ -97,6 +107,8 @@ struct RuleSet {
   std::vector<Tool> tools;
   std::vector<double> drills;   // the project drill table in mm, in the order written; empty:
                                 // no table (the built-in sizes apply)
+  std::vector<std::string> taps;  // the project tap table: full thread names ("M5x0.8") in the order
+                                  // written; empty: no table (any thread the build knows is allowed)
 };
 
 // Why apply_rules stopped. none on success.
@@ -111,6 +123,8 @@ enum class RuleError : std::uint8_t {
   not_number,    // a ratio rule's value is not a plain number (expr = the value)
   not_positive,  // the value (in mm for a length) is not finite and > 0 (expr = the value)
   bad_drill,     // not exactly `drill <value>` (stmt = the drill statement)
+  bad_tap,       // not exactly `tap "<thread>"` (stmt = the tap statement)
+  unknown_thread,  // the string names no thread of the built-in table (expr = the string)
 };
 
 // On failure: the error, op_length's error for tool_value, the statement and the expression it names
@@ -122,10 +136,10 @@ struct RuleResult {
   cad::lang::ExprId expr = 0;
 };
 
-// Apply the `tool`, `rule` and `drill` statements among the direct children of `block` (a process
-// block, or the root of a rule file) to `rules`, in order, on top of whatever `rules` already holds —
-// the precedence of the file header is the caller applying defaults, a project file and then the part
-// in that order.
+// Apply the `tool`, `rule`, `drill` and `tap` statements among the direct children of `block` (a
+// process block, or the root of a rule file) to `rules`, in order, on top of whatever `rules` already
+// holds — the precedence of the file header is the caller applying defaults, a project file and then
+// the part in that order.
 // `params` are the parameters visible to a value (as evaluate takes them) and `file_factor` the factor
 // of the file's units statement, so a plain number in a value is in that file's unit (as in op_length).
 // Statements of nested blocks belong to their own block and are not looked at; any other keyword is
@@ -155,6 +169,12 @@ struct RuleResult {
 //     entry d of the copy's drills with std::fabs(d - l.mm) <= 1e-6 (kDrillTol of
 //     cad/check/drill_sizes.hpp) means the size is already in the table and nothing is added; otherwise
 //     l.mm is appended, so the table keeps the order the sizes were written in, not a sorted one.
+//   keyword "tap": bad_tap unless s.args.size() == 1, args[0] is a String, !s.has_value and
+//     !s.has_block. th = cad::model::find_thread(tree.exprs[s.args[0]].text): unknown_thread with
+//     expr = args[0] when it is nullptr. An entry of the copy's taps equal to th->name means the thread
+//     is already in the table and nothing is added; otherwise th->name is appended, so the table holds
+//     the rows' full names in the order the statements were written — `tap "M5"` stores "M5x0.8". The
+//     string is never evaluated, so parameters and the file's unit play no part.
 //   any other keyword: skipped.
 // Precondition (as in op_args.hpp): block and every id reachable from it index the tree's vectors, as
 // the parser guarantees. Not checked.
@@ -255,6 +275,27 @@ inline RuleResult apply_rules(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         }
       }
       if (!held) work.drills.push_back(l.mm);
+      continue;
+    }
+    if (s.keyword == "tap") {
+      // One thread per statement; the String names a row of the built-in thread table and is never
+      // evaluated, so parameters and the file's unit play no part.
+      if (s.args.size() != 1 || s.has_value || s.has_block ||
+          tree.exprs[s.args[0]].kind != cad::lang::ExprKind::String) {
+        return RuleResult{RuleError::bad_tap, cad::model::ArgError::none, id, 0};
+      }
+      const cad::model::ThreadSpec* th = cad::model::find_thread(tree.exprs[s.args[0]].text);
+      if (th == nullptr) {
+        return RuleResult{RuleError::unknown_thread, cad::model::ArgError::none, id, s.args[0]};
+      }
+      bool held = false;
+      for (const std::string& t : work.taps) {
+        if (t == th->name) {
+          held = true;
+          break;
+        }
+      }
+      if (!held) work.taps.push_back(std::string(th->name));
       continue;
     }
   }
