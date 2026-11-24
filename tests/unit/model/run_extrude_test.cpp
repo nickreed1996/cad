@@ -199,13 +199,9 @@ CAD_TEST(errors) {
     const Ran z = run("    profile rect(center: (0, 0), size: (10, 5))\n    height 30deg\n");
     CAD_CHECK(failed(z, R::argument, "height", 6) && z.r.arg == A::not_length);
   }
-  // corner_radius is not cut yet: refused at its statement, whatever it says.
-  for (const char* cr : {"    corner_radius 1\n", "    corner_radius\n", "    corner_radius 1\n    corner_radius 2\n"}) {
-    const Ran x = run("    profile rect(center: (0, 0), size: (10, 5))\n    height 5\n" + std::string(cr));
-    CAD_CHECK(x.parsed && x.r.error == R::argument && x.r.arg == A::bad_form && x.r.expr == 0u && x.state.body.faces.empty());
-    CAD_CHECK(x.tree.statements[x.r.stmt].keyword == "corner_radius");
-  }
-  CAD_CHECK(failed(run("    profile rect(center: (0, 0), size: (10, 5))\n    height 5\n    corner_radius 1\n"), R::argument,
+  // corner_radius on a rect is cut (T-255, run_extrude_rounded_test.cpp); a statement with no value
+  // is still refused at its statement.
+  CAD_CHECK(failed(run("    profile rect(center: (0, 0), size: (10, 5))\n    height 5\n    corner_radius\n"), R::argument,
                    "corner_radius", 7));
   // The solid's own errors, at the op: a polygon that crosses itself, a height below the tolerance.
   {
