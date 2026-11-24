@@ -7,6 +7,7 @@
 //     FAIL cable_slot.corner[+X+Y]: corner_radius 3 < 3.175 (tool "1/4in endmill")
 //     ok   cable_slot.floor: floor_thickness 11 >= 1 (min_floor)
 //     ok   m.bore: drill_size 5 = 5 (metric)
+//     ok   m.bore: tap_size M5x0.8 in project table
 //     27 checks, 4 failed
 //
 // `ok` and `FAIL` go in a fixed five-character column so the lines line up and grep well. The
@@ -15,6 +16,9 @@
 // rules with an upper limit are the ones named in is_upper_limit. A rule that asks for one of a list
 // of sizes rather than a limit (is_listed_size, e.g. "drill_size") prints "=" when the diameter is
 // that size and "!=" when it is not: a size of the table is not a bound the measurement sits under.
+// A rule whose result is a name and a verdict in the note rather than a measurement (is_named_value,
+// e.g. "tap_size") prints that note where the numbers would go. A thread is a name: the numbers of
+// such a result say nothing, and "10 < 10" would read as a wrong inequality.
 //
 // A number goes through "%.3f" and then loses its trailing zeros and its point. Three decimals of a
 // millimetre is a micron, finer than a report needs, and trimming makes 3 read as 3 and not 3.000.
@@ -96,6 +100,12 @@ inline bool is_listed_size(std::string_view rule) noexcept {
   return rule == "drill_size";
 }
 
+// True for the rules whose result is a name and a verdict in the note, not two numbers: "tap_size"
+// (compared exactly, case-sensitively). False for every other rule.
+inline bool is_named_value(std::string_view rule) noexcept {
+  return rule == "tap_size";
+}
+
 // True for the rules whose requirement is an upper limit (measured <= required passes):
 // "corner_depth_ratio", "drill_depth_ratio", "tap_depth_ratio", "tool_reach". False for every other
 // rule, which is a lower limit (measured >= required passes).
@@ -104,13 +114,15 @@ inline bool is_upper_limit(std::string_view rule) noexcept {
          rule == "tool_reach";
 }
 
-// One result as one line, with no newline: "ok   " or "FAIL ", the entities joined by " & ", ": ", the
-// rule, " ", then the numbers and the comparison, then " (" + note + ")" when the note is not empty.
-// For a listed size (is_listed_size) that is size_text(measured), " = " when the result passed and
-// " != " when it failed, then size_text(required); r.ok alone picks the sign, and the numbers are
-// never compared here. For every other rule it is number_text(measured), " ", the comparison (">="
-// when a lower limit passed, "<" when it failed, "<=" and ">" the same way for an upper limit), " ",
-// number_text(required). An empty entities list puts nothing between the column and the ':'.
+// One result as one line, with no newline: "ok   " or "FAIL ", the entities joined by " & ", ": " and
+// the rule, then one of three forms. A named value (is_named_value) puts nothing else after the rule
+// when the note is empty and " " + note when it is not; measured and required are not printed and not
+// looked at. A listed size (is_listed_size) puts " ", size_text(measured), " = " when the result
+// passed and " != " when it failed, then size_text(required); r.ok alone picks the sign, and the
+// numbers are never compared here. Every other rule puts " ", number_text(measured), " ", the
+// comparison (">=" when a lower limit passed, "<" when it failed, "<=" and ">" the same way for an
+// upper limit), " ", number_text(required), then " (" + note + ")" when the note is not empty. An
+// empty entities list puts nothing between the column and the ':'.
 inline std::string result_line(const CheckResult& r) {
   std::string out = r.ok ? "ok   " : "FAIL ";
   for (std::size_t i = 0; i < r.entities.size(); ++i) {
@@ -120,6 +132,13 @@ inline std::string result_line(const CheckResult& r) {
   }
   out += ": ";
   out += r.rule;
+  if (is_named_value(r.rule)) {
+    if (!r.note.empty()) {
+      out += ' ';
+      out += r.note;
+    }
+    return out;
+  }
   out += ' ';
   if (is_listed_size(r.rule)) {
     out += size_text(r.measured);
