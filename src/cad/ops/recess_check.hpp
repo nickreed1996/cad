@@ -41,6 +41,23 @@
 // its whole circle's: the region between an arc and its chord lies inside the box of the arc (the box
 // of a set holds its convex hull), so a point outside the arc's box is outside it too.
 //
+// A disc
+// A disc is a planar face whose first loop is one coedge on one closed circle edge: the flat end of a
+// round boss (make_cylinder_solid). Its three box tests refuse every recess. Step 4 boxes the rim by
+// its circle, and the box of a full circle covers the whole face, so it meets any ring's padded box.
+// Step 5 asks whether a point is inside the polygon of the outer loop's vertices, and a rim has one
+// vertex. Step 6 compares the recess box with the box of every other face, and the box of the boss's
+// own wall is the whole boss. For a disc: step 4 judges the rim by its circle instead — the recess
+// meets the rim unless every corner of the padded box lies strictly inside the circle; step 5 passes
+// the first loop without the polygon test; step 6 skips the face across the rim when that face is an
+// unreversed cylinder (detail::rim_wall). Every other edge, loop and face is judged as before.
+// Why the disc tests stay conservative: it is the corners of the padded BOX that must be inside the
+// circle, so a round hole near the rim can be refused though the hole itself would fit. Why skipping
+// the wall is safe: an unreversed cylinder's material is inside it, so it is the outside of a boss,
+// and a recess inside the rim circle stays inside it at any depth. A reversed cylinder across a rim is
+// the wall of a hole standing on its floor and is not skipped; the boss's start face is not skipped
+// either, so a recess that would go through the boss still stops.
+//
 // Why the first failure, in a fixed order, with an index
 // The steps run in the order given below and the first failure ends the call, so a bad input always
 // reports the same error. The index names where the failure is (the ring edge, the face's edge, the
@@ -192,6 +209,57 @@ inline bool overlap2(const cad::geom::Box2& a, const cad::geom::Box2& c) {
   return a.lo.x <= c.hi.x && c.lo.x <= a.hi.x && a.lo.y <= c.hi.y && c.lo.y <= a.hi.y;
 }
 
+// The rim of face f: the edge of f's first loop when that loop is ONE coedge (its next is itself)
+// on a closed circle edge (v0 == v1) whose curve is a circle in range — the round boundary of a
+// disc, the flat end of a round boss. Gives that edge, invalid when f is no disc: no first loop, a
+// loop with more than one coedge or no coedge, an edge that is not closed, a curve that is not a
+// circle or out of range.
+inline cad::topo::EdgeId rim_edge(const cad::topo::Body& b, cad::topo::FaceId f) {
+  namespace t = cad::topo;
+  const t::LoopId lr = t::at(b, f).first_loop;
+  if (!lr.valid()) {
+    return t::EdgeId{};
+  }
+  const t::CoedgeId cr = t::at(b, lr).first;
+  if (!cr.valid() || !(t::at(b, cr).next == cr)) {
+    return t::EdgeId{};
+  }
+  const t::EdgeId rim = t::at(b, cr).edge;
+  const t::Edge& rim_ed = t::at(b, rim);
+  if (!(rim_ed.v0 == rim_ed.v1) || rim_ed.curve.kind != t::CurveKind::circle ||
+      !t::in_range(b, rim_ed.curve)) {
+    return t::EdgeId{};
+  }
+  return rim;
+}
+
+// The wall of the round boss that the disc f caps: the face across the rim from f, when that face is
+// a cylinder that is not reversed. Invalid for an invalid rim, a rim coedge with no partner, a
+// neighbouring face that is f itself, a surface that is not a cylinder, or a reversed one.
+// Why "not reversed": an unreversed cylinder's outward normal points away from its axis, so its
+// material is inside it and it is the outside of a boss. A recess whose padded box lies inside the
+// rim circle is inside that wall at any depth, so the wall cannot refuse it. A reversed cylinder
+// across a rim is the wall of a hole standing on its floor: its material is outside it, and it must
+// keep stopping a recess, so it is not reported here.
+inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
+                                  cad::topo::EdgeId rim) {
+  namespace t = cad::topo;
+  if (!rim.valid()) {
+    return t::FaceId{};
+  }
+  const t::CoedgeId cr = t::at(b, t::at(b, f).first_loop).first;
+  const t::CoedgeId pr = t::at(b, cr).partner;
+  if (!pr.valid()) {
+    return t::FaceId{};
+  }
+  const t::FaceId w = t::at(b, t::at(b, pr).loop).face;
+  if (!w.valid() || w == f || t::at(b, w).surface.kind != t::SurfaceKind::cylinder ||
+      t::at(b, w).reversed) {
+    return t::FaceId{};
+  }
+  return w;
+}
+
 }  // namespace detail
 
 // May ring be cut depth deep into face of body b, with tolerance tol? Returns the first failure in
@@ -205,15 +273,20 @@ inline bool overlap2(const cad::geom::Box2& a, const cad::geom::Box2& c) {
 //      the length from edges[k].start to edges[(k + 1) % m].start; small_edge with index k unless
 //      s > tol.
 //   3. P = the face's plane; rb = g::ring_box(ring); rp = rb padded by tol on all four sides.
-//   4. Condition 2a. For each loop of the face in list order (first_loop along next) and each coedge
-//      of it: crosses_edge with the coedge's edge index if detail::edge_box_uv meets rp.
+//   4. Condition 2a. rim = detail::rim_edge(b, face); wall = detail::rim_wall(b, face, rim). For each
+//      loop of the face in list order (first_loop along next) and each coedge of it: crosses_edge with
+//      the coedge's edge index. For the coedge whose edge is rim (a disc's rim), the failure is that a
+//      corner of rp is not strictly inside the rim's circle: with rc the circle of that edge and d the
+//      point_at(P, u, v) of that corner (u in {rp.lo.x, rp.hi.x}, v in {rp.lo.y, rp.hi.y}) minus
+//      rc.frame.origin, unless cad::math::length(d) < rc.radius for all four corners. Any other edge:
+//      detail::edge_box_uv meets rp.
 //   5. Condition 2b. p = edges[0].start. For each loop in list order, point_in_polygon against
 //      detail::loop_polygon: the first loop must give inside, every other loop outside; otherwise
-//      outside_face with that loop's index.
+//      outside_face with that loop's index. A valid rim passes the first loop without the test.
 //   6. Condition 3. box = the empty Box3 expanded by point_at(P, u, v) + P.normal * tol and
 //      + P.normal * (-(depth + tol)) for u in {rp.lo.x, rp.hi.x} and v in {rp.lo.y, rp.hi.y}. For
-//      each face index g = 0, 1, ... in order, skipping the face itself and dead faces: too_close
-//      with index g if cad::math::overlaps(detail::face_box(b, g), box).
+//      each face index g = 0, 1, ... in order, skipping the face itself, dead faces and (when it is
+//      valid) wall: too_close with index g if cad::math::overlaps(detail::face_box(b, g), box).
 //   7. none.
 // Reads b only, so concurrent calls on a shared body are safe.
 inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId face,
@@ -268,7 +341,10 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
   const g::Box2 rp{cad::math::Point2{rb.lo.x - tol, rb.lo.y - tol},
                    cad::math::Point2{rb.hi.x + tol, rb.hi.y + tol}};
 
-  // 4. Condition 2a: the padded ring box meets no edge of the face.
+  // 4. Condition 2a: the padded ring box meets no edge of the face. The rim of a disc is judged by
+  // its circle: every corner of rp must lie strictly inside it.
+  const t::EdgeId rim = detail::rim_edge(b, face);
+  const t::FaceId wall = detail::rim_wall(b, face, rim);
   for (t::LoopId l = t::at(b, face).first_loop; l.valid(); l = t::at(b, l).next) {
     const t::CoedgeId first = t::at(b, l).first;
     if (!first.valid()) {
@@ -277,7 +353,23 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
     t::CoedgeId c = first;
     do {
       const t::EdgeId e = t::at(b, c).edge;
-      if (detail::overlap2(detail::edge_box_uv(b, P, e), rp)) {
+      bool crosses = false;
+      if (rim.valid() && e == rim) {
+        const g::Circle& rc = b.circles[t::at(b, e).curve.index];
+        const double cu[2] = {rp.lo.x, rp.hi.x};
+        const double cv[2] = {rp.lo.y, rp.hi.y};
+        for (const double u0 : cu) {
+          for (const double v0 : cv) {
+            const cad::math::Vec3 d = g::point_at(P, u0, v0) - rc.frame.origin;
+            if (!(cad::math::length(d) < rc.radius)) {
+              crosses = true;
+            }
+          }
+        }
+      } else {
+        crosses = detail::overlap2(detail::edge_box_uv(b, P, e), rp);
+      }
+      if (crosses) {
         out.error = PlacementError::crosses_edge;
         out.index = e.index;
         return out;
@@ -286,10 +378,15 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
     } while (c.valid() && !(c == first));
   }
 
-  // 5. Condition 2b: the ring's first point is inside the outer loop and in no hole.
+  // 5. Condition 2b: the ring's first point is inside the outer loop and in no hole. The first loop
+  // of a disc passes without the polygon test: step 4 put the ring's box inside the rim circle.
   const cad::math::Point2 q = ring.edges[0].start;
   bool outer = true;
   for (t::LoopId l = t::at(b, face).first_loop; l.valid(); l = t::at(b, l).next) {
+    if (outer && rim.valid()) {
+      outer = false;
+      continue;
+    }
     const cad::math::Containment c =
         cad::math::point_in_polygon(detail::loop_polygon(b, P, l), q);
     const bool want = outer ? c == cad::math::Containment::inside
@@ -320,6 +417,9 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
     }
     const t::FaceId other = t::make_handle<t::FaceTag>(gi);
     if (!t::at(b, other).alive) {
+      continue;
+    }
+    if (wall.valid() && other == wall) {
       continue;
     }
     if (cad::math::overlaps(detail::face_box(b, other), vol)) {
