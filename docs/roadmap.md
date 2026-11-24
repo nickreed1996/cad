@@ -76,8 +76,8 @@ is done.
   curves first).
 - Standard drill sizes (SPEC §5.4 bullet 6): the built-in table `standard_drill` (T-234; metric
   0.1 steps 1 to 13 and 0.5 steps to 25, inch 1/64 steps to 1/2), and `cad check` gives every
-  drilled hole a `drill_size` result against it (T-243). Next: the report prints it as an equality
-  (T-245). A project table is a later decision.
+  drilled hole a `drill_size` result against it (T-243). The report prints it as an equality with
+  six decimals (T-245). A project table is a later decision.
 - Rounded polygon corners: the ring (T-235; convex corners only, reflex ones stay sharp) and the
   op `rounded_polygon_pocket` (T-236), its roles (T-238: `wall[e]` by the file's edge, `corner[p]`
   by the file's point), and `corner_radius` on a polygon pocket (T-240). Checked 2026-11-23: an
