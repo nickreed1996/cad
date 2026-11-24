@@ -30,11 +30,15 @@
 // cannot be built either, so the build reports it first and a check result on top of that would name
 // a part nobody measured. A skipped op produces no result at all.
 //
-// The size check is SPEC §5.4's "standard thread and drill sizes only" for a drilled hole's diameter:
-// the diameter is looked up in standard_drill's built-in table, and one that is not a table size fails.
-// The result carries the nearest table size as its `required`, so the report can say what to change the
-// diameter to. How far a diameter may be from a table size and still be it is standard_drill's own
-// tolerance, not one taken here.
+// The size check is SPEC §5.4's "standard thread and drill sizes only" for a drilled hole's diameter,
+// against one of two tables. With RuleSet::drills empty the diameter is looked up in standard_drill's
+// built-in table; when the project lists the drills it stocks, that list replaces the built-in sizes
+// and a diameter that is not one of them fails. The list replaces rather than adds to the built-in
+// table because "only the drills we stock" is the point of writing it: if the built-in sizes still
+// passed, a shop could never report that a size is not available (D-017). The result carries the
+// nearest table size as its `required`, so the report can say what to change the diameter to. How far
+// a diameter may be from a table size and still be it is kDrillTol in both cases — standard_drill's own
+// tolerance for the built-in table, taken here for the project's.
 //
 // Cost: O(ops) for the walk. Per hole op: read_hole_type (O(statements in its block), one evaluation
 // for a drilled hole, find_thread's scan of the 21-row table for a tapped one), one op_length
@@ -43,10 +47,12 @@
 // inputs with one RuleSet each.
 //
 // Nothing here compares two doubles for equality: each ratio rule is `!(ratio > limit)`, so a ratio
-// exactly at the limit passes and a limit is only ever compared with `>`, and the size rule asks
-// standard_drill whether the diameter is a table size instead of comparing it here.
+// exactly at the limit passes and a limit is only ever compared with `>`, the built-in-table size rule
+// asks standard_drill whether the diameter is a table size, and the project-table size rule compares
+// the distance from a listed size with kDrillTol using `<=` — never one diameter with another.
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -80,8 +86,11 @@ namespace cad::check {
 // A drilled op then gets a second result, drill_depth_ratio immediately followed by "drill_size",
 // naming the same bores: measured the diameter read_hole_type gives, required the nearest size
 // standard_drill reports for it, ok when that diameter is a standard size at all, and note "metric",
-// "inch" or "not standard" for the series standard_drill named. A tapped op gets no drill_size result:
-// its drill is the thread table's tap drill, which the thread fixes.
+// "inch" or "not standard" for the series standard_drill named. When rules.drills is not empty the
+// project's table applies instead and standard_drill is not called, so a standard size the project does
+// not list fails: required the nearest listed size, ok when the diameter is within kDrillTol of it, and
+// note "project table" or "not in project table". A tapped op gets no drill_size result: its drill is
+// the thread table's tap drill, which the thread fixes.
 //
 // An op whose `type` or `depth` cannot be read contributes no result, and an op list with no readable
 // hole op gives an empty vector.
@@ -117,16 +126,34 @@ inline std::vector<CheckResult> hole_results(const cad::lang::SyntaxTree& tree,
       r.note = "max_drill_depth_ratio";
       // The size check goes right after the ratio. The entities are copied out of `r` before the
       // push_back, which may move the vector's storage and leave `r` dangling.
-      const DrillSize ds = standard_drill(h.drill_diameter);
       CheckResult size_res;
       size_res.entities = r.entities;
       size_res.rule = "drill_size";
       size_res.measured = h.drill_diameter;
-      size_res.required = ds.nearest;
-      size_res.ok = (ds.series != DrillSeries::none);
-      size_res.note = (ds.series == DrillSeries::metric)
-                          ? "metric"
-                          : (ds.series == DrillSeries::inch ? "inch" : "not standard");
+      if (rules.drills.empty()) {
+        const DrillSize ds = standard_drill(h.drill_diameter);
+        size_res.required = ds.nearest;
+        size_res.ok = (ds.series != DrillSeries::none);
+        size_res.note = (ds.series == DrillSeries::metric)
+                            ? "metric"
+                            : (ds.series == DrillSeries::inch ? "inch" : "not standard");
+      } else {
+        // The project table replaces the built-in one. The first entry written wins a tie, because
+        // the distance must be strictly smaller before the nearest size moves (D-004).
+        const double dia = h.drill_diameter;
+        double nearest = rules.drills[0];
+        double best = std::fabs(dia - nearest);
+        for (const double s : rules.drills) {
+          const double err = std::fabs(dia - s);
+          if (err < best) {
+            best = err;
+            nearest = s;
+          }
+        }
+        size_res.required = nearest;
+        size_res.ok = (best <= kDrillTol);
+        size_res.note = size_res.ok ? "project table" : "not in project table";
+      }
       out.push_back(std::move(size_res));
       continue;
     }
