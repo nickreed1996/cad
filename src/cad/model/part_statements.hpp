@@ -19,7 +19,7 @@
 //
 // Keywords per block (compared exactly, case-sensitively):
 //   part:    units, material, param, process, setup, op
-//   process: stock, tool, rule
+//   process: stock, tool, rule, drill
 //   setup:   access
 // Anything else is not taken, including a BlockKind value that is no enumerator.
 //
@@ -66,7 +66,7 @@ inline bool block_takes(BlockKind kind, std::string_view keyword) noexcept {
       return false;
     }
     case BlockKind::process: {
-      static constexpr std::string_view kProcess[] = {"stock", "tool", "rule"};
+      static constexpr std::string_view kProcess[] = {"stock", "tool", "rule", "drill"};
       for (std::string_view known : kProcess) {
         if (known == keyword) return true;
       }

@@ -145,14 +145,14 @@ struct CheckRun {
 namespace detail {
 
 // The spelling of e's enumerator exactly as declared in cad/check/rules.hpp ("none" for none, "bad_tool",
-// "tool_value", "bad_rule", "unknown_rule", "eval", "not_length", "not_number", "not_positive");
-// "unknown" for a value past the last. The array is correct only while the enumerators stay 0, 1, ..., 8
-// in that order, so a new enumerator goes into this array in the same place. O(1), reads constexpr data
-// only.
+// "tool_value", "bad_rule", "unknown_rule", "eval", "not_length", "not_number", "not_positive",
+// "bad_drill"); "unknown" for a value past the last. The array is correct only while the enumerators stay
+// 0, 1, ..., 9 in that order, so a new enumerator goes into this array in the same place. O(1), reads
+// constexpr data only.
 inline std::string_view rule_error_name(cad::check::RuleError e) noexcept {
   constexpr std::string_view k[] = {"none",      "bad_tool",   "tool_value", "bad_rule",
                                     "unknown_rule", "eval",     "not_length", "not_number",
-                                    "not_positive"};
+                                    "not_positive", "bad_drill"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
