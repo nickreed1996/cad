@@ -232,12 +232,12 @@ CAD_TEST(errors) {
   const ops::RecessOpResult slot = ops::rounded_pocket(b, up, {50.0, 30.0}, {20.0, 10.0}, 2.0, 3.0, kTol);
   CAD_REQUIRE(slot.error == E::none);
   CAD_CHECK(ops::round_hole(slot.body, up, {50.0, 30.0}, 1.0, 1.0, kTol).error == E::no_face);
-  // Inside a round hole cut earlier: a one-vertex loop's polygon is a point, so the face is found;
-  // check_recess then refuses the ring (the hole's circle box): still a refusal, never a wrong cut.
+  // Inside a round hole cut earlier: the hole's opening is one closed circle, judged by its circle
+  // (T-266), so the point is in a hole of the face and no face holds it — as for the pocket above.
   const ops::RecessOpResult first = ops::round_hole(b, up, {50.0, 30.0}, 5.0, 3.0, kTol);
   CAD_REQUIRE(first.error == E::none);
   const ops::RecessOpResult inner = ops::round_hole(first.body, up, {50.0, 30.0}, 1.0, 1.0, kTol);
-  CAD_CHECK(inner.error == E::placement && inner.placement.error == ops::PlacementError::crosses_edge);
+  CAD_CHECK(inner.error == E::no_face);
   // Placement: carried, with the face found.
   const ops::RecessOpResult near_edge = ops::round_hole(first.body, up, {50.0, 37.0}, 2.5, 1.0, kTol);
   CAD_CHECK(near_edge.error == E::placement && near_edge.placement.error == ops::PlacementError::crosses_edge &&
