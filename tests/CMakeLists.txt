@@ -1020,3 +1020,5 @@ cad_add_test(check_rules_tap SOURCES unit/check/rules_tap_test.cpp
              REQUIRES src/cad/check/rules.hpp src/cad/model/hole.hpp agent-notes/T-267.md)
 cad_add_test(check_report_tap SOURCES unit/check/report_tap_test.cpp
              REQUIRES src/cad/check/report.hpp src/cad/check/result.hpp agent-notes/T-268.md)
+cad_add_test(check_hole_tap_table SOURCES unit/check/hole_tap_table_test.cpp
+             REQUIRES src/cad/check/holes.hpp src/cad/check/rules.hpp agent-notes/T-269.md)
