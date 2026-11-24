@@ -959,3 +959,5 @@ cad_add_test(model_run_extrude SOURCES unit/model/run_extrude_test.cpp
                       agent-notes/T-242.md)
 cad_add_test(check_hole_drill_size SOURCES unit/check/hole_drill_size_test.cpp
              REQUIRES src/cad/check/holes.hpp src/cad/check/drill_sizes.hpp agent-notes/T-243.md)
+cad_add_test(model_build_extrude SOURCES unit/model/build_extrude_test.cpp
+             REQUIRES src/cad/model/run_extrude.hpp agent-notes/T-244.md)
