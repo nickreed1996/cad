@@ -23,6 +23,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-015](D-015-extrude.md) | `extrude`: a part with no process starts empty and its first op makes the body | Accepted |
 | [D-016](D-016-checks-without-a-process.md) | A part with no process gets no manufacturing checks; `cad check` says so | Accepted |
 | [D-017](D-017-project-drill-table.md) | The project drill table is `drill <diameter>` statements; with any, it replaces the built-in table | Accepted |
+| [D-018](D-018-project-tap-table.md) | The project tap table is `tap "<thread>"` statements; with any, a tapped hole must use a listed thread | Accepted |
 
 ## Template
 ```
@@ -36,4 +37,3 @@ Date: YYYY-MM-DD
 ## Consequences   costs, risks, what it makes easier or harder
 ## Enforcement    how it is checked (test, review rule), if at all
 ```
-| [D-018](D-018-project-tap-table.md) | The project tap table is `tap "<thread>"` statements; with any, a tapped hole must use a listed thread | Accepted |
