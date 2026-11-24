@@ -88,10 +88,11 @@ CAD_TEST(crosses_edge) {
   const std::uint32_t bottom_line = s.topo.top_edges[0].index;
   CAD_CHECK(is(ops::check_recess(b, kTop, hole(50.0, 24.0 - 2.1 - 2.0 * kTol), 5.0, kTol), E::none));
   CAD_CHECK(is(ops::check_recess(b, kTop, hole(50.0, 24.0 - 2.1 - 0.5 * kTol), 5.0, kTol), E::crosses_edge, bottom_line));
-  // Near the +X-Y corner: the arc's box is its whole circle, (64 .. 70, 24 .. 30), even though the
-  // arc itself is only the quarter at the bottom right. A small hole in the gap outside that quarter
-  // (on the face, 3.5 from the arc's centre) is refused; the slot loop lists that arc (ring edge 1)
-  // before the bottom line (ring edge 0), and the bottom line's box is not met anyway.
+  // Near the +X-Y corner: the arc's box is the box of the quarter itself, (67 .. 70, 24 .. 27)
+  // (T-259; it used to be the whole circle's). A small hole in the gap between the quarter and the
+  // corner of its box (on the face, 3.5 from the arc's centre) is refused; the slot loop lists that
+  // arc (ring edge 1) before the bottom line (ring edge 0), and the bottom line's box is not met
+  // anyway.
   CAD_CHECK(is(ops::check_recess(b, kTop, hole(69.5, 24.5, 0.2), 5.0, kTol), E::crosses_edge, s.topo.top_edges[1].index));
   // Right of the circle's box: 2 tol clear passes, 0.5 tol clear is within the padding.
   CAD_CHECK(is(ops::check_recess(b, kTop, hole(70.2 + 2.0 * kTol, 25.0, 0.2), 5.0, kTol), E::none));
@@ -205,11 +206,12 @@ CAD_TEST(helpers) {
   const ops::RecessBuild s = ops::add_recess(b, kTop, slot(), 8.0);
   CAD_REQUIRE(s.error == ops::RecessError::none);
   const g::Plane& p = b.planes[t::at(b, kTop).surface.index];
-  // A line's box: its two ends; an arc's: the whole circle.
+  // A line's box: its two ends; an arc's: the box of the arc itself (T-259).
   const g::Box2 lb = ops::detail::edge_box_uv(b, p, s.topo.top_edges[0]);
   CAD_CHECK(at(lb.lo, 33.0, 24.0) && at(lb.hi, 67.0, 24.0));
   const g::Box2 ab = ops::detail::edge_box_uv(b, p, s.topo.top_edges[7]);
-  CAD_CHECK(at(ab.lo, 30.0, 24.0) && at(ab.hi, 36.0, 30.0));
+  CAD_CHECK(std::fabs(ab.lo.x - 30.0) < 1e-9 && std::fabs(ab.lo.y - 24.0) < 1e-9 && std::fabs(ab.hi.x - 33.0) < 1e-9 &&
+            std::fabs(ab.hi.y - 27.0) < 1e-9);
   // Loop polygons: the start vertices of the coedges, from first, in the plane frame.
   const std::vector<Point2> hp = ops::detail::loop_polygon(b, p, s.topo.top_loop);
   CAD_REQUIRE(hp.size() == 8u);
@@ -218,10 +220,10 @@ CAD_TEST(helpers) {
   const std::vector<Point2> fl = ops::detail::loop_polygon(b, fp, t::at(b, s.topo.floor).first_loop);
   CAD_REQUIRE(fl.size() == 8u);
   CAD_CHECK(at(fl[0], 30.0, 27.0) && at(fl[1], 33.0, 24.0));
-  // Face boxes: lines by their ends, circles by the whole circle.
+  // Face boxes: lines by their ends, circle edges by the box of their arc.
   const cad::math::Box3 fb = ops::detail::face_box(b, s.topo.walls[1]);
-  CAD_CHECK(same(fb.lo.x, 64.0) && same(fb.lo.y, 24.0) && same(fb.lo.z, 12.0) && same(fb.hi.x, 70.0) && same(fb.hi.y, 30.0) &&
-            same(fb.hi.z, 20.0));
+  CAD_CHECK(std::fabs(fb.lo.x - 67.0) < 1e-9 && std::fabs(fb.lo.y - 24.0) < 1e-9 && same(fb.lo.z, 12.0) &&
+            std::fabs(fb.hi.x - 70.0) < 1e-9 && std::fabs(fb.hi.y - 27.0) < 1e-9 && same(fb.hi.z, 20.0));
   const cad::math::Box3 tb = ops::detail::face_box(b, kTop);
   CAD_CHECK(same(tb.lo.x, 0.0) && same(tb.hi.x, 100.0) && same(tb.lo.z, 20.0) && same(tb.hi.z, 20.0));
   // overlap2: closed boxes, touching counts.
