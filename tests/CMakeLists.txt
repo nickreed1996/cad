@@ -1008,3 +1008,5 @@ cad_add_test(ops_recess_disc SOURCES unit/ops/recess_disc_test.cpp
                       agent-notes/T-262.md)
 cad_add_test(model_run_extrude_slot SOURCES unit/model/run_extrude_slot_test.cpp
              REQUIRES src/cad/model/run_extrude.hpp src/cad/ops/extrude_slot.hpp agent-notes/T-263.md)
+cad_add_test(ops_extrude_circle SOURCES unit/ops/extrude_circle_test.cpp
+             REQUIRES src/cad/ops/extrude_circle.hpp src/cad/ops/cylinder_solid.hpp agent-notes/T-264.md)

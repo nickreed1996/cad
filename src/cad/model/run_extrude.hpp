@@ -1,8 +1,9 @@
 // run_extrude.hpp — the runner of `op extrude`: the first op of a part with no body makes that body
-// (D-015, SPEC §4). It reads plane and offset (read_plane), the profile (read_rect, or read_polygon
-// when the profile is not a rect), height and corner_radius (op_length), extrudes the profile points
-// with extrude_polygon, a rect with corner_radius with extrude_rounded_rect, or a polygon with
-// corner_radius with extrude_rounded_polygon, and names the faces op.name + "." + role.
+// (D-015, SPEC §4). It reads plane and offset (read_plane), the profile (read_rect, or read_slot
+// when the profile is not a rect, or read_polygon when it is neither), height and corner_radius
+// (op_length), extrudes the profile points with extrude_polygon, a rect with corner_radius with
+// extrude_rounded_rect, a polygon with corner_radius with extrude_rounded_polygon, or a slot with
+// extrude_slot, and names the faces op.name + "." + role.
 //
 //     op extrude "body" {
 //       plane XZ
@@ -34,6 +35,14 @@
 // wing.corner[1], wing.side[1], wing.corner[2], wing.side[2], wing.corner[3], wing.side[3],
 // wing.side[4], wing.corner[5], wing.side[5], wing.corner[6], wing.side[6].
 //
+//     op extrude "link" {
+//       profile slot(center: (50, 30), size: (40, 12))
+//       height 5
+//     }
+//
+// builds the slot-shaped link with the faces link.end, link.start, link.side[-Y], link.round[+X],
+// link.side[+Y], link.round[-X].
+//
 // The statements are read in a fixed order — plane, profile, height, corner_radius — never in the
 // order they happen to appear in the file. Only the first failure is reported, so the order in the
 // file must not change which failure a given file reports.
@@ -43,20 +52,25 @@
 // corner_radius on a rect cuts its four corners (extrude_rounded_rect); a radius too large for the
 // rectangle fails there as ExtrudeError::ring. corner_radius on a polygon profile rounds its convex
 // corners (extrude_rounded_polygon); a reflex corner stays sharp, and a radius too large for one of
-// the polygon's sides fails there as ExtrudeError::ring.
+// the polygon's sides fails there as ExtrudeError::ring. corner_radius with a slot profile is
+// refused with ArgError::bad_form at the corner_radius statement: a slot's ends are round by
+// definition, so a corner radius has nothing to round, and ignoring the statement would hide a
+// mistake.
 //
 // A profile written as `rect` gets its sides named by direction (extrude_rect_roles), one written as
 // `polygon` by number (extrude_polygon_roles): the name follows what the file says. A rect with
 // corner_radius gets the roles of extrude_ring_roles, which names each corner as well as each side.
 // A polygon with corner_radius gets the roles extrude_rounded_polygon returns, one per face of the
-// body in face order, as in the `wing` example above.
-// A `polygon` profile with arcs is read by neither reader; read_polygon reports it as an unknown
-// shape, and profiles with arcs are a later task.
+// body in face order, as in the `wing` example above. A slot gets the roles extrude_slot returns,
+// one per face of the body in face order, as in the `link` example above.
+// A `polygon` profile with arcs is read by none of the three readers; read_polygon reports it as an
+// unknown shape, and profiles with arcs are a later task.
 //
-// Cost: read_plane, read_rect (plus read_polygon for a polygon profile), op_length twice, then
-// extrude_polygon's — polygon_ring's O(n^2) crossing test plus make_prism's checks — or, for a rect
-// with corner_radius, extrude_rounded_rect and extrude_ring_roles, or, for a polygon with
-// corner_radius, extrude_rounded_polygon.
+// Cost: read_plane, read_rect (plus read_slot for a profile that is not a rect, plus read_polygon
+// for one that is neither), op_length twice, then extrude_polygon's — polygon_ring's O(n^2) crossing
+// test plus make_prism's checks — or, for a rect with corner_radius, extrude_rounded_rect and
+// extrude_ring_roles, or, for a polygon with corner_radius, extrude_rounded_polygon, or, for a slot,
+// extrude_slot.
 //
 // Thread safety: reads *ctx.tree, ctx.params, ctx.file_factor, ctx.tol and op, and writes only the
 // PartState it is given, so two builds of different parts may run in parallel.
@@ -80,6 +94,7 @@
 #include "cad/ops/extrude_rect.hpp"
 #include "cad/ops/extrude_roles.hpp"
 #include "cad/ops/extrude_rounded_polygon.hpp"
+#include "cad/ops/extrude_slot.hpp"
 
 namespace cad::model {
 
@@ -88,25 +103,34 @@ namespace cad::model {
 // 1. a part that already has a body: RunError::op with op_error = ExtrudeError::onto_body.
 // 2. a patterned op name ("body[1..2]"): RunError::count.
 // 3. read_plane: RunError::argument with arg = its error and its stmt and expr.
-// 4. read_rect. unknown_shape means the profile is not a rect, so read_polygon reads it: its error
-//    gives RunError::profile (a circle or a slot stays unknown_shape there). Any other rect error
-//    gives RunError::profile with rect's error, stmt and expr.
+// 4. read_rect. unknown_shape means the profile is not a rect, so read_slot reads it: a slot is
+//    remembered and built at step 7. read_slot's error other than none gives RunError::profile with
+//    slot's error, stmt and expr; its unknown_shape means read_polygon reads a polygon: its error
+//    gives RunError::profile (a circle stays unknown_shape there). Any other rect error gives
+//    RunError::profile with rect's error, stmt and expr.
 // 5. op_length of "height": RunError::argument with h's error, stmt and expr.
-// 6. op_length of "corner_radius". missing means there is no corner_radius and steps 7 to 9 run.
-//    Any other error than none gives RunError::argument with cr's error, stmt and expr (corner_radius
-//    0 is not_positive at its statement, a statement written twice duplicate, one with no value
-//    bad_form). An error-free corner_radius runs extrude_rounded_rect with the rect, cr.mm, pl.axis,
-//    pl.offset, the height in mm and ctx.tol on a rect profile, or extrude_rounded_polygon with the
-//    polygon's points and the same four values on a polygon profile: a failure is RunError::op with
-//    op_error = its error as an integer and stmt = the op (a radius too large for the rectangle, or
-//    for one of the polygon's sides, arrives as ExtrudeError::ring), on success the names are
-//    op.name + "." + role for every role of extrude_ring_roles (rect) or the result's roles
-//    (polygon), the body moves in and steps 7 to 9 are not run.
-// 7. the points: a rect's four corners (u0, v0), (u1, v0), (u1, v1), (u0, v1) from its center and
+// 6. op_length of "corner_radius". missing means there is no corner_radius; step 7 then builds a
+//    slot, steps 8 to 10 a rect or a polygon. Any other error than none gives RunError::argument
+//    with cr's error, stmt and expr (corner_radius 0 is not_positive at its statement, a statement
+//    written twice duplicate, one with no value bad_form). On a slot profile an error-free
+//    corner_radius gives RunError::argument with arg = bad_form and stmt = cr's statement. On any
+//    other profile an error-free corner_radius runs extrude_rounded_rect with the rect, cr.mm,
+//    pl.axis, pl.offset, the height in mm and ctx.tol on a rect profile, or extrude_rounded_polygon
+//    with the polygon's points and the same four values on a polygon profile: a failure is
+//    RunError::op with op_error = its error as an integer and stmt = the op (a radius too large for
+//    the rectangle, or for one of the polygon's sides, arrives as ExtrudeError::ring), on success
+//    the names are op.name + "." + role for every role of extrude_ring_roles (rect) or the result's
+//    roles (polygon), the body moves in and steps 8 to 10 are not run.
+// 7. a slot profile: extrude_slot with the slot's center and size, pl.axis, pl.offset, the height in
+//    mm and ctx.tol. A failure is RunError::op with op_error = its error as an integer and stmt = the
+//    op (a square slot arrives as ExtrudeError::ring); on success the names are
+//    op.name + "." + role for every role the result returns, the body moves in, and steps 8 to 10
+//    are not run.
+// 8. the points: a rect's four corners (u0, v0), (u1, v0), (u1, v1), (u0, v1) from its center and
 //    size, or the polygon's points.
-// 8. extrude_polygon with the points, pl.axis, pl.offset, the height in mm and ctx.tol: a failure is
+// 9. extrude_polygon with the points, pl.axis, pl.offset, the height in mm and ctx.tol: a failure is
 //    RunError::op with op_error = its error as an integer and stmt = the op.
-// 9. the names: op.name + "." + role for every face, the roles from extrude_rect_roles for a rect
+// 10. the names: op.name + "." + role for every face, the roles from extrude_rect_roles for a rect
 //    and extrude_polygon_roles for a polygon; the body moves in and state.names with it.
 inline RunResult run_extrude(PartState& state, const OpContext& ctx, const OpRecord& op) {
   RunResult out;
@@ -131,14 +155,27 @@ inline RunResult run_extrude(PartState& state, const OpContext& ctx, const OpRec
   }
   RectResult rect = read_rect(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
   PolygonResult poly;
+  RectResult slot;
+  bool is_slot = false;
   if (rect.error == ProfileError::unknown_shape) {
-    poly = read_polygon(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
-    if (poly.error != ProfileError::none) {
+    slot = read_slot(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
+    if (slot.error == ProfileError::none) {
+      is_slot = true;
+    } else if (slot.error != ProfileError::unknown_shape) {
       out.error = RunError::profile;
-      out.profile = poly.error;
-      out.stmt = poly.stmt;
-      out.expr = poly.expr;
+      out.profile = slot.error;
+      out.stmt = slot.stmt;
+      out.expr = slot.expr;
       return out;
+    } else {
+      poly = read_polygon(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
+      if (poly.error != ProfileError::none) {
+        out.error = RunError::profile;
+        out.profile = poly.error;
+        out.stmt = poly.stmt;
+        out.expr = poly.expr;
+        return out;
+      }
     }
   } else if (rect.error != ProfileError::none) {
     out.error = RunError::profile;
@@ -161,6 +198,30 @@ inline RunResult run_extrude(PartState& state, const OpContext& ctx, const OpRec
     out.arg = cr.error;
     out.stmt = cr.stmt;
     out.expr = cr.expr;
+    return out;
+  }
+  if (is_slot) {
+    if (cr.error == ArgError::none) {
+      out.error = RunError::argument;
+      out.arg = ArgError::bad_form;
+      out.stmt = cr.stmt;
+      return out;
+    }
+    cad::ops::ExtrudeSlotResult es =
+        cad::ops::extrude_slot(slot.center, slot.size, pl.axis, pl.offset, h.mm, ctx.tol);
+    if (es.error != cad::ops::ExtrudeError::none) {
+      out.error = RunError::op;
+      out.op_error = static_cast<std::uint8_t>(es.error);
+      out.stmt = op.stmt;
+      return out;
+    }
+    std::vector<std::string> slot_names;
+    slot_names.reserve(es.roles.size());
+    for (const std::string& role : es.roles) {
+      slot_names.push_back(op.name + "." + role);
+    }
+    state.body = std::move(es.body);
+    state.names = std::move(slot_names);
     return out;
   }
   if (cr.error == ArgError::none) {
