@@ -166,7 +166,8 @@ CAD_TEST(inches) {
 
 CAD_TEST(runners) {
   CAD_CHECK(m::has_runner(m::OpKind::face_mill) && m::has_runner(m::OpKind::pocket) && m::has_runner(m::OpKind::hole));
-  for (const m::OpKind k : {m::OpKind::contour, m::OpKind::slot, m::OpKind::edge_break, m::OpKind::extrude,
+  CAD_CHECK(m::has_runner(m::OpKind::extrude));
+  for (const m::OpKind k : {m::OpKind::contour, m::OpKind::slot, m::OpKind::edge_break,
                             m::OpKind::revolve, m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell,
                             m::OpKind::fillet, m::OpKind::chamfer, m::OpKind::boolean, m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
@@ -232,7 +233,7 @@ CAD_TEST(errors) {
     CAD_CHECK(r.expr != 0u && p.tree.exprs[r.expr].line == 3u);
   }
   {  // no process: phase 1 has nothing to start from
-    const Parsed p = parse("part \"p\" {\n  units mm\n  setup Top { access +Z }\n}\n");
+    const Parsed p = parse("part \"p\" {\n  units mm\n  setup top { access +Z }\n}\n");
     CAD_REQUIRE(p.ok);
     const m::BuildResult r = build(p);
     CAD_CHECK(r.error == m::BuildError::no_process && r.stmt == p.tree.root && r.state.names.empty());
@@ -255,7 +256,7 @@ CAD_TEST(errors) {
   }
   {  // an op with no runner, in a file whose stock is too thin: the runner check comes first, and no
      // op runs
-    const Parsed p = parse(head("block(100, 60, 0.000001)") + "  op extrude \"e\" {\n  }\n}\n");
+    const Parsed p = parse(head("block(100, 60, 0.000001)") + "  op revolve \"e\" {\n  }\n}\n");
     CAD_REQUIRE(p.ok);
     const m::BuildResult r = build(p);
     CAD_CHECK(r.error == m::BuildError::unsupported && r.op == 1u && line(p, r.stmt) == 9u && r.state.names.empty());

@@ -59,7 +59,7 @@ CAD_TEST(file_level) {
   CAD_CHECK(line_for("part \"p\" {\n  units mm\n  process mill_3axis { stock block(100, 60, 20) }\n"
                      "  setup Top { access +Z }\n}\n") == "p.part:4:3: error: setup: bad_name\n");
   CAD_CHECK(line_for(part("  op pocket \"top_face\" {\n  }\n")) == "p.part:9:3: error: op: duplicate\n");
-  CAD_CHECK(line_for(part("  op extrude \"e\" {\n  }\n")) == "p.part:9:3: error: op extrude cannot be built yet\n");
+  CAD_CHECK(line_for(part("  op revolve \"e\" {\n  }\n")) == "p.part:9:3: error: op revolve cannot be built yet\n");
   CAD_CHECK(line_for(part("", "block(100, 60, 0.000001)")) == "p.part:3:3: error: stock: too_thin\n");
   CAD_CHECK(line_for(part("")) == "BUILT");
 }

@@ -53,7 +53,9 @@ const OpKind kAll[] = {OpKind::face_mill, OpKind::pocket,  OpKind::contour, OpKi
                        OpKind::edge_break, OpKind::extrude, OpKind::revolve, OpKind::sweep,  OpKind::loft,
                        OpKind::shell,     OpKind::fillet,  OpKind::chamfer, OpKind::boolean, OpKind::mirror};
 
-bool has_runner(OpKind k) { return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole; }
+bool has_runner(OpKind k) {
+  return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole || k == OpKind::extrude;
+}
 
 }  // namespace
 
@@ -92,7 +94,7 @@ CAD_TEST(kinds_with_no_runner_take_anything) {
       CAD_CHECK(m::op_takes(kind, k));
     }
   }
-  CAD_CHECK(unknown_line("extrude", OpKind::extrude, "    sketch s\n    distance 5\n    whatever\n") == 0u);
+  CAD_CHECK(unknown_line("revolve", OpKind::revolve, "    sketch s\n    distance 5\n    whatever\n") == 0u);
   CAD_CHECK(unknown_line("contour", OpKind::contour, "    bogus 1\n") == 0u);
 }
 
