@@ -89,7 +89,7 @@ is done.
   its roles, the statement table, the reader and runner (model/run_extrude.hpp), the build starting
   empty, `cad check` with no process; then profiles with arcs (a prism with cylinder sides), then
   extrude onto a body (union) with the "no process assigned" warning.
-  Done: the prism of a polygon on a plane, `extrude_polygon` (T-237), its roles (T-239), the reader of `plane` and `offset` (T-241), the runner `run_extrude` (T-242), and the build starting empty (T-244). Checked 2026-11-23: a part with no process — extrude 100 x 60 x 20, a rounded pocket, two holes — builds (19 faces) and `cad check` runs on it. A part with no process gets no manufacturing checks (T-247, D-016). Next: error text (T-246), `cad check` saying that no checks ran.
+  Done: the prism of a polygon on a plane, `extrude_polygon` (T-237), its roles (T-239), the reader of `plane` and `offset` (T-241), the runner `run_extrude` (T-242), and the build starting empty (T-244). Checked 2026-11-23: a part with no process — extrude 100 x 60 x 20, a rounded pocket, two holes — builds (19 faces) and `cad check` runs on it. A part with no process gets no manufacturing checks (T-247, D-016). A failed extrude op is reported by its `ExtrudeError` name (T-246). Next: `cad check` saying that no checks ran (T-248), then profiles with arcs.
 - Still to decide (the supervisor's): `revolve`, `contour`, `edge_break`, `fillet`, `chamfer` —
   each gets a decision before its first task. `contour` needs no new geometry idea (a recess
   whose ring is the outside); the edge ops need edge references (§3.3).
