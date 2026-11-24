@@ -954,3 +954,6 @@ cad_add_test(model_run_pocket_rounded_polygon SOURCES unit/model/run_pocket_roun
                       agent-notes/T-240.md)
 cad_add_test(model_extrude_plane SOURCES unit/model/extrude_plane_test.cpp
              REQUIRES src/cad/model/extrude_plane.hpp src/cad/model/op_args.hpp agent-notes/T-241.md)
+cad_add_test(model_run_extrude SOURCES unit/model/run_extrude_test.cpp
+             REQUIRES src/cad/model/run_extrude.hpp src/cad/model/extrude_plane.hpp src/cad/ops/extrude_roles.hpp
+                      agent-notes/T-242.md)
