@@ -3,11 +3,18 @@
 // docs/roadmap.md M5 exit).
 //
 // The steps, in order, the first failure ending the call: unknown_part_statement, file_units,
-// collect_params, read_process, collect_setups, collect_ops, the check that every op kind has a runner,
-// the check that no op holds a statement its kind does not take, make_stock, then each op in file order
+// collect_params, read_process, collect_setups, collect_ops, the check that a part with no process has
+// an extrude first, the check that every op kind has a runner, the check that no op holds a statement
+// its kind does not take, make_stock (only when the part has a process), then each op in file order
 // through run_op. Each collector checks one part of the file and reports its own error with the
 // statement it is in, so BuildResult names the statement a person has to fix; a failing op adds that
 // runner's RunResult.
+//
+// A part with no process statement is allowed (D-015): it starts with no body, and an extrude is the
+// op that makes one, so the first op must be an extrude. Any other first op has no body to work on and
+// the part is refused with no_process. The check needs the op list, so it sits after collect_setups and
+// collect_ops: those errors name a statement and are the more useful report, and until the ops have been
+// collected nothing says whether the part opens with an extrude.
 //
 // An op kind with no runner is refused before the stock is made, and so is an op that holds a statement
 // its kind does not take: a file that cannot be built fully is refused before any work, rather than
@@ -27,7 +34,8 @@
 //
 // On error == op, state is the part as it was before the failing op — a failing runner leaves the
 // state unchanged — so the body and names so far are valid and can be shown. Before the stock is made,
-// state is empty.
+// state is empty; a part with no process makes no stock at all, so its state is empty before its first
+// op as well, and that op — an extrude — is what makes the body.
 //
 // Names come from the runners: carry_names and split_names (T-127, T-128) name a boolean op's result,
 // recess_names names a recess op's faces. The SPEC §0 worked example therefore reads stock.bottom ...
@@ -52,6 +60,7 @@
 #include "cad/model/params.hpp"
 #include "cad/model/part_statements.hpp"
 #include "cad/model/process.hpp"
+#include "cad/model/run_extrude.hpp"
 #include "cad/model/run_hole.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/model/run_pocket.hpp"
@@ -67,7 +76,7 @@ enum class BuildError : std::uint8_t {
   units,        // file_units failed (units = its error, stmt = its stmt)
   params,       // collect_params failed (params = its error, stmt = its stmt, expr = its eval.at)
   process,      // read_process failed (process = its error, stmt and expr = its stmt and expr)
-  no_process,   // the part has no process statement: phase 1 starts from the stock (stmt = part)
+  no_process,   // the part has no process statement and its first op is not an extrude (stmt = part)
   setups,       // collect_setups failed (setups = its error, stmt = its stmt)
   ops,          // collect_ops failed (ops = its error, stmt = its stmt)
   unsupported,  // an op kind with no runner yet (op = its index, stmt = its statement)
@@ -80,8 +89,9 @@ enum class BuildError : std::uint8_t {
 };
 
 // On success error == none and state is the built part. On failure error, and the fields it names
-// above, are set; the others keep their defaults. state is empty before the stock is made; after
-// that, on error == op, it is the part as it was before the failing op (the ops before it applied).
+// above, are set; the others keep their defaults. state is empty before the stock is made, and for a
+// part with no process before its first op; after that, on error == op, it is the part as it was
+// before the failing op (the ops before it applied).
 struct BuildResult {
   BuildError error = BuildError::none;
   PartState state;
@@ -97,19 +107,21 @@ struct BuildResult {
   RunResult run{};
 };
 
-// True for the op kinds with a runner: face_mill, pocket and hole. False for every other kind.
+// True for the op kinds with a runner: face_mill, pocket, hole and extrude. False for every other kind.
 inline bool has_runner(OpKind k) noexcept {
-  return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole;
+  return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole || k == OpKind::extrude;
 }
 
-// The runner for op.kind: run_face_mill, run_pocket or run_hole, with the same arguments, returning
-// its result. Precondition: has_runner(op.kind) (anything else is given to run_hole).
+// The runner for op.kind: run_face_mill, run_pocket, run_hole or run_extrude, with the same arguments,
+// returning its result. Precondition: has_runner(op.kind) (anything else is given to run_hole).
 inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& op) {
   switch (op.kind) {
     case OpKind::face_mill:
       return run_face_mill(state, ctx, op);
     case OpKind::pocket:
       return run_pocket(state, ctx, op);
+    case OpKind::extrude:
+      return run_extrude(state, ctx, op);
     default:
       return run_hole(state, ctx, op);
   }
@@ -153,11 +165,6 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
     out.expr = pr.expr;
     return out;
   }
-  if (!pr.present) {
-    out.error = BuildError::no_process;
-    out.stmt = part;
-    return out;
-  }
   // 4. setups
   const SetupsResult su = collect_setups(tree, part);
   if (su.error != SetupsError::none) {
@@ -172,6 +179,14 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
     out.error = BuildError::ops;
     out.ops = os.error;
     out.stmt = os.stmt;
+    return out;
+  }
+  // 5b. a part with no process starts with no body, so its first op must be the extrude that makes
+  // it. Decided here because only the op list says whether it does: a setups or ops error is the
+  // more specific report and comes first.
+  if (!pr.present && (os.ops.empty() || os.ops[0].kind != OpKind::extrude)) {
+    out.error = BuildError::no_process;
+    out.stmt = part;
     return out;
   }
   // 6. every op must have a runner before any work is done
@@ -194,15 +209,18 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
     out.stmt = us.stmt;
     return out;
   }
-  // 7. the stock
-  cad::ops::StockBuild sb = cad::ops::make_stock(pr.size, tol);
-  if (sb.error != cad::ops::StockError::none) {
-    out.error = BuildError::stock;
-    out.stock = sb.error;
-    out.stmt = pr.stmt;
-    return out;
+  // 7. the stock, only when the part has a process. With none, out.state stays the empty PartState
+  // and the first op, an extrude, makes the body
+  if (pr.present) {
+    cad::ops::StockBuild sb = cad::ops::make_stock(pr.size, tol);
+    if (sb.error != cad::ops::StockError::none) {
+      out.error = BuildError::stock;
+      out.stock = sb.error;
+      out.stmt = pr.stmt;
+      return out;
+    }
+    out.state = stock_state(std::move(sb.body));
   }
-  out.state = stock_state(std::move(sb.body));
   // 8. the ops in file order
   const OpContext ctx{&tree, p.params, u.factor, su.setups, tol};
   for (std::size_t i = 0; i < os.ops.size(); ++i) {

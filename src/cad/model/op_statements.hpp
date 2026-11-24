@@ -16,6 +16,7 @@
 //   face_mill: setup, depth, was
 //   pocket:    setup, profile, depth, corner_radius, was
 //   hole:      setup, type, diameter, depth, pattern, skip, was
+//   extrude:   plane, offset, profile, height, corner_radius, was
 //   any other kind: any keyword
 // `was "old_name"` is the rename record `cad mv` writes into an op (docs/algorithms/rename.md); no
 // runner reads it — the naming commands do — but it belongs in every op, so every kind takes it.
@@ -63,6 +64,14 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
       static constexpr std::string_view kHole[] = {"setup", "type", "diameter", "depth", "pattern",
                                                    "skip", "was"};
       for (std::string_view known : kHole) {
+        if (known == keyword) return true;
+      }
+      return false;
+    }
+    case OpKind::extrude: {
+      static constexpr std::string_view kExtrude[] = {"plane", "offset", "profile", "height",
+                                                      "corner_radius", "was"};
+      for (std::string_view known : kExtrude) {
         if (known == keyword) return true;
       }
       return false;
