@@ -985,3 +985,6 @@ cad_add_test(ops_extrude_rect SOURCES unit/ops/extrude_rect_test.cpp
 cad_add_test(cli_check_drill_table SOURCES unit/cli/check_drill_table_test.cpp
              REQUIRES src/cad/cli/check_cmd.hpp src/cad/model/part_statements.hpp src/cad/check/rules.hpp
                       agent-notes/T-254.md)
+cad_add_test(model_run_extrude_rounded SOURCES unit/model/run_extrude_rounded_test.cpp
+             REQUIRES src/cad/model/run_extrude.hpp src/cad/ops/extrude_rect.hpp src/cad/ops/extrude_roles.hpp
+                      agent-notes/T-255.md)
