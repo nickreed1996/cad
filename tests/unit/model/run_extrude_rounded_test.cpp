@@ -6,8 +6,8 @@
 //   corner cylinders' radius, the box it occupies, a valid solid;
 // - without corner_radius nothing changes; later ops cut the rounded plate;
 // - errors, each at the statement it names and with nothing built: a radius that cannot be read,
-//   a radius too large for the rectangle (the solid's error, at the op), corner_radius on a
-//   polygon profile (not supported yet); the height is still judged before the radius.
+//   a radius too large for the rectangle (the solid's error, at the op); the height is still
+//   judged before the radius.
 #include "cad/model/run_extrude.hpp"
 #include "cad_test.hpp"
 
@@ -205,10 +205,10 @@ CAD_TEST(errors) {
     CAD_CHECK(failed(b, R::op, "op", 3) && b.r.run.op_error == static_cast<std::uint8_t>(cad::ops::ExtrudeError::ring));
   }
   CAD_CHECK(rounded(build(base + "    corner_radius 29\n"), 29.0));
-  // A polygon profile does not take corner_radius yet: refused at the statement, whatever it says.
+  // A polygon profile takes corner_radius too (T-257, run_extrude_rounded_polygon_test.cpp).
   {
     const Built b = build("    profile polygon((0, 0), (30, 0), (30, 20), (0, 20))\n    height 20\n    corner_radius 2\n");
-    CAD_CHECK(failed(b, R::argument, "corner_radius", 6) && b.r.run.arg == A::bad_form && b.r.run.expr == 0u);
+    CAD_CHECK(b.parsed && b.r.error == m::BuildError::none && b.r.state.body.cylinders.size() == 4u);
   }
   // The earlier statements are still judged first: no height, a bad plane.
   {
