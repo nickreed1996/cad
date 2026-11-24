@@ -991,3 +991,5 @@ cad_add_test(model_run_extrude_rounded SOURCES unit/model/run_extrude_rounded_te
 cad_add_test(ops_extrude_rounded_polygon SOURCES unit/ops/extrude_rounded_polygon_test.cpp
              REQUIRES src/cad/ops/extrude_rounded_polygon.hpp src/cad/ops/ring_prism.hpp
                       src/cad/geom/rounded_polygon_ring.hpp agent-notes/T-256.md)
+cad_add_test(model_run_extrude_rounded_polygon SOURCES unit/model/run_extrude_rounded_polygon_test.cpp
+             REQUIRES src/cad/model/run_extrude.hpp src/cad/ops/extrude_rounded_polygon.hpp agent-notes/T-257.md)
