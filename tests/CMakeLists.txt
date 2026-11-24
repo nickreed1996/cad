@@ -970,3 +970,6 @@ cad_add_test(check_run_checks_no_process SOURCES unit/check/run_checks_no_proces
              REQUIRES src/cad/check/run_checks.hpp src/cad/check/reach.hpp agent-notes/T-247.md)
 cad_add_test(cli_check_no_process SOURCES unit/cli/check_no_process_test.cpp
              REQUIRES src/cad/cli/check_cmd.hpp src/cad/check/run_checks.hpp agent-notes/T-248.md)
+cad_add_test(ops_ring_prism SOURCES unit/ops/ring_prism_test.cpp
+             REQUIRES src/cad/ops/ring_prism.hpp src/cad/geom/rounded_polygon_ring.hpp src/cad/mesh/curved_mesh.hpp
+                      agent-notes/T-249.md)
