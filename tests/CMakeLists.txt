@@ -968,3 +968,5 @@ cad_add_test(model_build_report_extrude SOURCES unit/model/build_report_extrude_
                       agent-notes/T-246.md)
 cad_add_test(check_run_checks_no_process SOURCES unit/check/run_checks_no_process_test.cpp
              REQUIRES src/cad/check/run_checks.hpp src/cad/check/reach.hpp agent-notes/T-247.md)
+cad_add_test(cli_check_no_process SOURCES unit/cli/check_no_process_test.cpp
+             REQUIRES src/cad/cli/check_cmd.hpp src/cad/check/run_checks.hpp agent-notes/T-248.md)
