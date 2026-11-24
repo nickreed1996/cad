@@ -185,7 +185,7 @@ CAD_TEST(errors) {
     const Ran z = run("    profile polygon((0, 0), (1, 0))\n    height 0\n");
     CAD_CHECK(failed(z, R::profile, "profile", 5) && z.r.profile != m::ProfileError::none &&
               z.r.profile != m::ProfileError::unknown_shape);
-    for (const char* shape : {"ellipse(1, 2)", "circle(center: (0, 0), diameter: 10)", "oval(center: (0, 0), size: (20, 5))"}) {
+    for (const char* shape : {"ellipse(1, 2)", "ring(center: (0, 0), diameter: 10)", "oval(center: (0, 0), size: (20, 5))"}) {
       const Ran w = run("    profile " + std::string(shape) + "\n    height 5\n");
       CAD_CHECK(failed(w, R::profile, "profile", 5) && w.r.profile == m::ProfileError::unknown_shape);
     }
