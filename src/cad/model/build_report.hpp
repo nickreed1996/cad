@@ -61,6 +61,27 @@ inline std::string_view stmt_arg_text(const cad::lang::SyntaxTree& tree, cad::la
   return tree.exprs[static_cast<std::size_t>(st.args[i])].text;
 }
 
+// The name of a contour op's error value: 0 "none"; 1 "not_block" — the body is not an axis-aligned
+// block, so there is no outline to cut around; 2 "solid" — the profile's solid cannot be built, for
+// example a corner radius too large for the rectangle; 3 "outside" — the profile reaches or crosses a
+// side of the block. "unknown" for any other value.
+// It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
+// value is an enumerator of.
+inline std::string_view contour_error_name(std::uint8_t e) noexcept {
+  switch (e) {
+    case 0:
+      return "none";
+    case 1:
+      return "not_block";
+    case 2:
+      return "solid";
+    case 3:
+      return "outside";
+    default:
+      return "unknown";
+  }
+}
+
 // The detail word of a runner's failure r for the op statement `op` — what comes after the stage word in
 // an op message, empty when the failure has none:
 //   setup, argument: error_name(r.arg);   profile: error_name(r.profile);
@@ -68,7 +89,7 @@ inline std::string_view stmt_arg_text(const cad::lang::SyntaxTree& tree, cad::la
 //   names: error_name(r.carry);           recess: the RecessOpError name of r.op_error;
 //   op: by the op's kind, the text of argument 0 of `op`: "face_mill" the FaceMillError name of
 //       r.op_error, "pocket" the PocketError name of r.op_error, "extrude" the ExtrudeError name of
-//       r.op_error, any other kind empty;
+//       r.op_error, "contour" the contour_error_name of r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -95,6 +116,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(cad::ops::error_name(static_cast<cad::ops::PocketError>(r.op_error)));
       if (kind == "extrude")
         return std::string(cad::ops::error_name(static_cast<cad::ops::ExtrudeError>(r.op_error)));
+      if (kind == "contour")
+        return std::string(contour_error_name(r.op_error));
       return {};
     }
     case cad::model::RunError::count:
