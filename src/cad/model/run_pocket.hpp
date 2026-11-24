@@ -34,14 +34,16 @@
 // unknown_shape the same way for a shape that is not their own — and a shape none of them takes is
 // reported at the profile statement. A `circle` is a flat-bottomed round pocket cut by round_hole, a
 // `slot` a flat-bottomed slot cut by slot_pocket and a `polygon` a flat-bottomed pocket whose outline
-// is the points the file lists, cut by polygon_pocket; a `rect` is cut by one of two methods, and
+// is the points the file lists, cut by polygon_pocket, or by rounded_polygon_pocket when the op has a
+// corner_radius statement; a `rect` is cut by one of two methods, and
 // corner_radius decides which. Without corner_radius the pocket has square corners:
 // pocket (T-125) subtracts a box tool with the planar boolean, and its result is named like any
 // boolean op — carry_names and split_names through
 // name_boolean_result (run_ops.hpp). With corner_radius the two corner walls of each corner are
 // cylindrical, which the planar boolean cannot cut, so rounded_pocket (T-133) builds the faces with
-// the Euler operators instead. round_hole, rounded_pocket, slot_pocket and polygon_pocket are all
-// recesses, and a recess works only for a profile lying strictly inside one planar face of the body
+// the Euler operators instead. round_hole, rounded_pocket, slot_pocket, polygon_pocket and
+// rounded_polygon_pocket are all recesses, and a recess works only for a profile lying strictly inside
+// one planar face of the body
 // (docs/algorithms/recess.md): a rounded, a round, a slot or a polygon pocket that would cross an edge
 // is refused, not approximated, and the body's old faces keep their names.
 //
@@ -56,9 +58,15 @@
 // that size or contradict it. A rounded rectangle is not a slot either: it needs a straight part on all
 // four sides, and a slot is what the drawing says, so the file says slot.
 //
-// Why corner_radius on a polygon is refused too: a polygon's corners are the points the file lists,
-// and rounding them is a different outline — arcs between the edges — which this op does not cut.
-// The statement would be read and change nothing, the same failure as on a circle or a slot.
+// Why corner_radius on a polygon rounds the outline: a cutter cannot leave the convex corners of the
+// outline — the pocket's inside corners — sharp, so the one radius rounds all of them; the reflex
+// corners stay sharp. rounded_polygon_pocket (T-236) cuts the rounded outline and
+// rounded_polygon_roles (T-238) names its faces: wall[<edge>] for the wall under each edge of the
+// file's list and corner[<point>] for the rounded face at each convex point, both numbered by the
+// file's order. The op of the example above named p — `profile polygon((20, 10), (60, 10), (40, 40))`
+// with `corner_radius 3` — gives p.floor, p.wall[1], p.wall[2], p.wall[3], p.corner[1], p.corner[2],
+// p.corner[3]. A radius too large for the outline is refused by the ring (RecessOpError::ring),
+// reported at the op like any other outline the recess refuses.
 //
 // Why a polygon's walls are numbered and not named by the side they face: the walls may face any way and
 // two of them may face the same way, so only the file's edge order tells them apart. wall[k] is the wall
@@ -82,7 +90,8 @@
 // cut into gains a hole loop but is not cut into pieces, which is the one case where a face keeps its
 // name unchanged (docs/algorithms/naming.md, "Splits"). The new faces are named
 // <op name> + "." + <role>, from recess_roles (T-135) or, for a slot, slot_roles (T-213) or, for a
-// polygon, polygon_roles (T-221), whose entries for the appended faces come after the old faces'
+// polygon, polygon_roles (T-221) or rounded_polygon_roles (T-238), whose entries for the appended
+// faces come after the old faces'
 // indices.
 //
 // On the bracket, after top_face, a pocket named cable_slot leaves the six names of the milled stock
@@ -95,9 +104,11 @@
 // in the file's edge order — for the example above wedge.floor, wedge.wall[1], wedge.wall[2],
 // wedge.wall[3].
 //
-// Cost: the op's own (pocket's, rounded_pocket's, round_hole's, slot_pocket's or polygon_pocket's) plus
+// Cost: the op's own (pocket's, rounded_pocket's, round_hole's, slot_pocket's, polygon_pocket's or
+// rounded_polygon_pocket's) plus
 // the roles function's one pass over the op's floor and wall lists — recess_roles for the rounded and
-// the round pocket, slot_roles for a slot, polygon_roles for a polygon — with one curve point per
+// the round pocket, slot_roles for a slot, polygon_roles for a polygon or rounded_polygon_roles for a
+// rounded polygon — with one curve point per
 // cylindrical wall.
 // The square path adds name_boolean_result's cost — two face_neighbours calls and the two naming
 // passes (run_ops.hpp); the rounded, the round, the slot and the polygon path only copy the old names
@@ -152,7 +163,8 @@ inline std::vector<std::string> recess_names(std::span<const std::string> before
 }
 
 // Run a pocket op: for a `circle` profile the recess of round_hole; for a `slot` profile the recess
-// of slot_pocket; for a `polygon` profile the recess of polygon_pocket; for a `rect` profile the
+// of slot_pocket; for a `polygon` profile the recess of polygon_pocket, or of rounded_polygon_pocket
+// when the op has a corner_radius statement; for a `rect` profile the
 // boolean pocket with square corners when the op has no corner_radius statement, rounded_pocket when it
 // has one. Inputs: state the part so far, ctx the
 // tree, parameters, file unit factor, setups and body tolerance, op the op record (its name the base
@@ -177,9 +189,8 @@ inline std::vector<std::string> recess_names(std::span<const std::string> before
 //   4. cr = op_length(*ctx.tree, op.stmt, "corner_radius", ctx.params, ctx.file_factor); argument
 //      unless cr.error is none or missing (arg, stmt, expr from cr). (So `corner_radius 0` is an
 //      error: leave the statement out for square corners.)
-//   4b. A circle, a slot or a polygon with cr.error == none: argument (arg = ArgError::bad_form,
-//      stmt = cr.stmt, expr 0). (Neither the circle nor the slot has corners; a polygon's corners are
-//      its points, and rounding them is an outline this op does not cut.)
+//   4b. A circle or a slot with cr.error == none: argument (arg = ArgError::bad_form,
+//      stmt = cr.stmt, expr 0). (Neither the circle nor the slot has corners this op rounds.)
 //   5. access = ctx.setups[s.index].access.
 //   5b. A circle:
 //        rc = cad::ops::round_hole(state.body, access, circle.center, 0.5 * circle.diameter, d.mm,
@@ -194,12 +205,18 @@ inline std::vector<std::string> recess_names(std::span<const std::string> before
 //        recess unless none (op_error = static_cast<std::uint8_t>(rs.error), stmt = op.stmt);
 //        names = recess_names(state.names, op.name, cad::ops::slot_roles(rs.body, rs.topo));
 //        state.body = std::move(rs.body); state.names = std::move(names).
-//   5d. A polygon:
+//   5d. A polygon. cr.error == missing (square corners):
 //        rp = cad::ops::polygon_pocket(state.body, access,
 //        std::span<const std::array<double, 2>>(poly.points), d.mm, ctx.tol); recess unless none
 //        (op_error = static_cast<std::uint8_t>(rp.error), stmt = op.stmt);
 //        names = recess_names(state.names, op.name, cad::ops::polygon_roles(rp.body, rp.topo,
 //        rp.reversed)); state.body = std::move(rp.body); state.names = std::move(names).
+//      cr.error == none (rounded corners):
+//        rp = cad::ops::rounded_polygon_pocket(state.body, access,
+//        std::span<const std::array<double, 2>>(poly.points), d.mm, cr.mm, ctx.tol); recess unless
+//        none the same way; names = recess_names(state.names, op.name,
+//        cad::ops::rounded_polygon_roles(rp.body, rp.topo, rp.reversed)); state.body and state.names
+//        replaced the same way.
 //   6. cr.error == missing (square corners):
 //        r = cad::ops::pocket(state.body, access, rect.center, rect.size, d.mm, ctx.tol); op unless
 //        none (op_error = static_cast<std::uint8_t>(r.error), stmt = op.stmt);
@@ -294,9 +311,9 @@ inline RunResult run_pocket(PartState& state, const OpContext& ctx, const OpReco
     out.expr = cr.expr;
     return out;
   }
-  // 4b. a circle, a slot and a polygon have no corners this op rounds, so a corner_radius that read
+  // 4b. a circle and a slot have no corners this op rounds, so a corner_radius that read
   // has no meaning to give.
-  if ((is_circle || is_slot || is_polygon) && cr.error == ArgError::none) {
+  if ((is_circle || is_slot) && cr.error == ArgError::none) {
     out.error = RunError::argument;
     out.arg = ArgError::bad_form;
     out.stmt = cr.stmt;
@@ -348,7 +365,25 @@ inline RunResult run_pocket(PartState& state, const OpContext& ctx, const OpReco
   }
   if (is_polygon) {
     // 5d. the polygon: the recess of the outline the file lists. The walls are numbered by the file's
-    // edge order, since a polygon's walls may face any way.
+    // edge order, since a polygon's walls may face any way. With a corner_radius the outline is
+    // rounded first: rounded_polygon_pocket rounds its convex corners and rounded_polygon_roles
+    // names the wall of each edge and the corner of each point.
+    if (cr.error == ArgError::none) {
+      const cad::ops::RecessOpResult rp = cad::ops::rounded_polygon_pocket(
+          state.body, access, std::span<const std::array<double, 2>>(poly.points), d.mm, cr.mm,
+          ctx.tol);
+      if (rp.error != cad::ops::RecessOpError::none) {
+        out.error = RunError::recess;
+        out.op_error = static_cast<std::uint8_t>(rp.error);
+        out.stmt = op.stmt;
+        return out;
+      }
+      std::vector<std::string> names = recess_names(
+          state.names, op.name, cad::ops::rounded_polygon_roles(rp.body, rp.topo, rp.reversed));
+      state.body = std::move(rp.body);
+      state.names = std::move(names);
+      return out;
+    }
     const cad::ops::RecessOpResult rp = cad::ops::polygon_pocket(
         state.body, access, std::span<const std::array<double, 2>>(poly.points), d.mm, ctx.tol);
     if (rp.error != cad::ops::RecessOpError::none) {
