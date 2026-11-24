@@ -36,3 +36,4 @@ Date: YYYY-MM-DD
 ## Consequences   costs, risks, what it makes easier or harder
 ## Enforcement    how it is checked (test, review rule), if at all
 ```
+| [D-018](D-018-project-tap-table.md) | The project tap table is `tap "<thread>"` statements; with any, a tapped hole must use a listed thread | Accepted |

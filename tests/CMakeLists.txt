@@ -1016,3 +1016,5 @@ cad_add_test(model_run_extrude_circle SOURCES unit/model/run_extrude_circle_test
 cad_add_test(ops_recess_op_disc SOURCES unit/ops/recess_op_disc_test.cpp
              REQUIRES src/cad/ops/recess_op.hpp src/cad/ops/cylinder_solid.hpp src/cad/geom/arc_extent.hpp
                       agent-notes/T-266.md)
+cad_add_test(check_rules_tap SOURCES unit/check/rules_tap_test.cpp
+             REQUIRES src/cad/check/rules.hpp src/cad/model/hole.hpp agent-notes/T-267.md)
