@@ -14,6 +14,10 @@
 // report holds the failures plus the "N checks, M failed" count that says how many checks ran; --all
 // prints every result, which is the full record a person archives or diffs.
 //
+// A part with no `process` statement: run_checks runs no manufacturing check on it (T-247, D-016), so out
+// leads with "no process: manufacturing checks not run\n" before the report — "0 checks, 0 failed" alone
+// would read as a pass when nothing was checked. The notice goes to out, not err; the status stays 0.
+//
 // Where the rule file comes from: --rules names it and the program reads it (opt.rules). Finding one on
 // its own is a later task; until then, with no --rules the checks run on the built-in defaults and the
 // part's own `process` block, which is what run_checks applies (T-159).
@@ -129,9 +133,9 @@ inline std::optional<CheckOptions> parse_check_args(std::span<const std::string_
   return opt;
 }
 
-// What `cad check` prints and its exit status: status 0 (every check passed) or 1 (some failed) with the
-// report in out and err empty, or 2 (the part could not be checked) with the one line in err and out
-// empty.
+// What `cad check` prints and its exit status: status 0 (every check passed, or the part has no `process`
+// statement — whose out starts with the notice run_check's step 5 gives) or 1 (some failed) with the report
+// in out and err empty, or 2 (the part could not be checked) with the one line in err and out empty.
 struct CheckRun {
   int status = 0;
   std::string out;
@@ -190,8 +194,9 @@ inline bool parse_text(std::string_view text, std::string_view name, cad::lang::
 //      the file at fault — project and opt.rules when ChecksRun::project, else tree and opt.file — the
 //      place the blamed expression when there is one else the blamed statement, and the message
 //      "rule: " + rule_error_name(error), plus ": " + error_name(arg) for tool_value;
-//   5. success: out = report_text(c.results, !opt.all) — the failures only unless --all — and status 0 when
-//      every check passed, 1 when some failed, with err empty.
+//   5. success: out = report_text(c.results, !opt.all) — the failures only unless --all — preceded, when
+//      !c.has_process, by "no process: manufacturing checks not run\n" (the notice comes first, with and
+//      without --all), and status 0 when every check passed, 1 when some failed, with err empty.
 // Cost: the file header's. Reads source, opt and rules_source only, so concurrent calls are safe.
 inline CheckRun run_check(std::string_view source, const CheckOptions& opt,
                           const std::string* rules_source) {
@@ -256,7 +261,10 @@ inline CheckRun run_check(std::string_view source, const CheckOptions& opt,
   }
 
   // 5. the report.
-  run.out = cad::check::report_text(c.results, !opt.all);
+  if (!c.has_process) {
+    run.out = "no process: manufacturing checks not run\n";
+  }
+  run.out += cad::check::report_text(c.results, !opt.all);
   run.status = c.ok ? 0 : 1;
   return run;
 }
