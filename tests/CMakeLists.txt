@@ -1025,3 +1025,5 @@ cad_add_test(check_hole_tap_table SOURCES unit/check/hole_tap_table_test.cpp
 cad_add_test(cli_check_tap_table SOURCES unit/cli/check_tap_table_test.cpp
              REQUIRES src/cad/cli/check_cmd.hpp src/cad/model/part_statements.hpp src/cad/check/rules.hpp
                       agent-notes/T-270.md)
+cad_add_test(ops_block_box SOURCES unit/ops/block_box_test.cpp
+             REQUIRES src/cad/ops/block_box.hpp agent-notes/T-271.md)
