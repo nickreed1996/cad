@@ -40,6 +40,17 @@
 // a diameter may be from a table size and still be it is kDrillTol in both cases — standard_drill's own
 // tolerance for the built-in table, taken here for the project's.
 //
+// The tap check is the same rule for a tapped hole's thread, against RuleSet::taps: the project's tap
+// table, the full thread names of the taps the shop actually owns. When it is not empty a tapped op gets
+// a second result, tap_size, ok when some entry is that thread's name and failing otherwise, its note
+// reading "M10x1.25 not in project table" so the report can name the thread (T-268). With the table empty
+// there is no tap_size result at all: a part only builds with a thread of the built-in table, so a check
+// against nothing could never fail (D-018). The comparison is by full name because that is what a thread
+// carries — h.thread->name is the full name even when the op wrote the coarse one, "M5x0.8" for
+// `type tapped "M5"` — so the table is written the same way and no name is expanded here. The two tables
+// are independent: rules.drills says nothing about which taps exist, and a tapped hole gets no drill_size
+// result.
+//
 // Cost: O(ops) for the walk. Per hole op: read_hole_type (O(statements in its block), one evaluation
 // for a drilled hole, find_thread's scan of the 21-row table for a tapped one), one op_length
 // evaluation for the depth, and one name string per instance. Thread safety: reads tree, ops, params
@@ -49,13 +60,15 @@
 // Nothing here compares two doubles for equality: each ratio rule is `!(ratio > limit)`, so a ratio
 // exactly at the limit passes and a limit is only ever compared with `>`, the built-in-table size rule
 // asks standard_drill whether the diameter is a table size, and the project-table size rule compares
-// the distance from a listed size with kDrillTol using `<=` — never one diameter with another.
+// the distance from a listed size with kDrillTol using `<=` — never one diameter with another. The tap
+// rule compares no numbers at all: its `ok` is a thread's name against a table entry.
 #pragma once
 
 #include <cmath>
 #include <cstdint>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "cad/check/drill_sizes.hpp"
@@ -91,6 +104,12 @@ namespace cad::check {
 // not list fails: required the nearest listed size, ok when the diameter is within kDrillTol of it, and
 // note "project table" or "not in project table". A tapped op gets no drill_size result: its drill is
 // the thread table's tap drill, which the thread fixes.
+//
+// A tapped op gets a second result of its own when rules.taps is not empty, tap_depth_ratio immediately
+// followed by "tap_size", naming the same bores: measured and required both the thread's major diameter —
+// a thread is a name and a result carries only two numbers, so the report reads this rule by its note —
+// ok when some entry of rules.taps is exactly that thread's full name, and note "<name> in project table"
+// or "<name> not in project table". With rules.taps empty no tap_size result is appended.
 //
 // An op whose `type` or `depth` cannot be read contributes no result, and an op list with no readable
 // hole op gives an empty vector.
@@ -163,6 +182,24 @@ inline std::vector<CheckResult> hole_results(const cad::lang::SyntaxTree& tree,
     r.required = rules.max_tap_depth_ratio;
     r.ok = !(ratio > rules.max_tap_depth_ratio);
     r.note = std::string(h.thread->name);
+    if (rules.taps.empty()) continue;
+    // The size check goes right after the ratio. The entities are copied out of `r` before the
+    // push_back, which may move the vector's storage and leave `r` dangling.
+    CheckResult tap_res;
+    tap_res.entities = r.entities;
+    tap_res.rule = "tap_size";
+    tap_res.measured = h.thread->major;
+    tap_res.required = h.thread->major;
+    bool listed = false;
+    for (const std::string& tap : rules.taps) {
+      if (std::string_view(tap) == h.thread->name) {
+        listed = true;
+        break;
+      }
+    }
+    tap_res.ok = listed;
+    tap_res.note = std::string(h.thread->name) + (listed ? " in project table" : " not in project table");
+    out.push_back(std::move(tap_res));
   }
   return out;
 }
