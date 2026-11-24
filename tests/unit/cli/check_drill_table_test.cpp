@@ -130,5 +130,5 @@ CAD_TEST(rule_error_names) {
   CAD_CHECK(c::detail::rule_error_name(E::unknown_rule) == "unknown_rule" && c::detail::rule_error_name(E::eval) == "eval");
   CAD_CHECK(c::detail::rule_error_name(E::not_length) == "not_length" && c::detail::rule_error_name(E::not_number) == "not_number");
   CAD_CHECK(c::detail::rule_error_name(E::not_positive) == "not_positive");
-  CAD_CHECK(c::detail::rule_error_name(static_cast<E>(10)) == "unknown" && c::detail::rule_error_name(static_cast<E>(255)) == "unknown");
+  CAD_CHECK(c::detail::rule_error_name(static_cast<E>(12)) == "unknown" && c::detail::rule_error_name(static_cast<E>(255)) == "unknown");
 }
