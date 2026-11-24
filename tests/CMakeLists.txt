@@ -1031,3 +1031,5 @@ cad_add_test(ops_contour_roles SOURCES unit/ops/contour_roles_test.cpp
              REQUIRES src/cad/ops/contour_roles.hpp agent-notes/T-272.md)
 cad_add_test(model_profile_shape SOURCES unit/model/profile_shape_test.cpp
              REQUIRES src/cad/model/profile_shape.hpp agent-notes/T-273.md)
+cad_add_test(model_profile_solid SOURCES unit/model/profile_solid_test.cpp
+             REQUIRES src/cad/model/profile_solid.hpp src/cad/model/profile_shape.hpp agent-notes/T-274.md)
