@@ -255,3 +255,5 @@ T-253,2026-11-24,S,1,pass,none,2756,passed first round
 T-254,2026-11-24,S,1,pass,none,2536,passed first round
 T-255,2026-11-24,S,1,pass,none,4883,passed first round; supervisor updated one existing test
 T-256,2026-11-24,M,1,pass,none,3596,passed first round
+T-257,2026-11-24,S,1,pass,none,3177,passed first round; supervisor updated one existing test
+T-258,2026-11-24,S,1,pass,none,2652,passed first round
