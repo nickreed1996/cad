@@ -975,3 +975,5 @@ cad_add_test(ops_ring_prism SOURCES unit/ops/ring_prism_test.cpp
                       agent-notes/T-249.md)
 cad_add_test(check_rules_drill SOURCES unit/check/rules_drill_test.cpp
              REQUIRES src/cad/check/rules.hpp src/cad/check/drill_sizes.hpp agent-notes/T-250.md)
+cad_add_test(ops_extrude_ring_roles SOURCES unit/ops/extrude_ring_roles_test.cpp
+             REQUIRES src/cad/ops/extrude_roles.hpp src/cad/ops/ring_prism.hpp agent-notes/T-251.md)
