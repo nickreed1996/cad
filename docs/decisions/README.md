@@ -21,6 +21,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-013](D-013-rename-record.md) | A rename is recorded in the source as `was "<old name>"` in the op | Accepted |
 | [D-014](D-014-rename-and-edit-merge.md) | A recorded rename and an edit of the same op merge; a real conflict is flagged | Accepted |
 | [D-015](D-015-extrude.md) | `extrude`: a part with no process starts empty and its first op makes the body | Accepted |
+| [D-016](D-016-checks-without-a-process.md) | A part with no process gets no manufacturing checks; `cad check` says so | Accepted |
 
 ## Template
 ```
