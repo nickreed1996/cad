@@ -55,7 +55,8 @@ CAD_TEST(file_level) {
   CAD_CHECK(line_for("part \"p\" {\n  units mm\n  process mill_3axis { stock block(100, 0, 20) }\n}\n") ==
             "p.part:3:41: error: process: not_positive\n");
   CAD_CHECK(line_for("part \"p\" {\n  units mm\n}\n") ==
-            "p.part:1:1: error: no process: the part needs `process mill_3axis { stock block(x, y, z) }`\n");
+            "p.part:1:1: error: no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an "
+            "`op extrude` as its first op\n");
   CAD_CHECK(line_for("part \"p\" {\n  units mm\n  process mill_3axis { stock block(100, 60, 20) }\n"
                      "  setup Top { access +Z }\n}\n") == "p.part:4:3: error: setup: bad_name\n");
   CAD_CHECK(line_for(part("  op pocket \"top_face\" {\n  }\n")) == "p.part:9:3: error: op: duplicate\n");
