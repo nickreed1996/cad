@@ -1003,3 +1003,6 @@ cad_add_test(ops_extrude_slot SOURCES unit/ops/extrude_slot_test.cpp
                       agent-notes/T-260.md)
 cad_add_test(ops_cylinder_solid SOURCES unit/ops/cylinder_solid_test.cpp
              REQUIRES src/cad/ops/cylinder_solid.hpp src/cad/mesh/curved_mesh.hpp agent-notes/T-261.md)
+cad_add_test(ops_recess_disc SOURCES unit/ops/recess_disc_test.cpp
+             REQUIRES src/cad/ops/recess_check.hpp src/cad/ops/cylinder_solid.hpp src/cad/geom/arc_extent.hpp
+                      agent-notes/T-262.md)
