@@ -6,16 +6,22 @@
 //
 //     FAIL cable_slot.corner[+X+Y]: corner_radius 3 < 3.175 (tool "1/4in endmill")
 //     ok   cable_slot.floor: floor_thickness 11 >= 1 (min_floor)
+//     ok   m.bore: drill_size 5 = 5 (metric)
 //     27 checks, 4 failed
 //
 // `ok` and `FAIL` go in a fixed five-character column so the lines line up and grep well. The
 // comparison between the two numbers shows the direction of the rule — ">=" or "<" for a lower limit,
 // "<=" or ">" for an upper one — so the line says what was required, not only that it failed. The
-// rules with an upper limit are the ones named in is_upper_limit.
+// rules with an upper limit are the ones named in is_upper_limit. A rule that asks for one of a list
+// of sizes rather than a limit (is_listed_size, e.g. "drill_size") prints "=" when the diameter is
+// that size and "!=" when it is not: a size of the table is not a bound the measurement sits under.
 //
 // A number goes through "%.3f" and then loses its trailing zeros and its point. Three decimals of a
 // millimetre is a micron, finer than a report needs, and trimming makes 3 read as 3 and not 3.000.
-// The format is a fixed C one, so every build prints the same characters (D-004).
+// A listed size goes through "%.6f" instead (size_text): the inch sizes are multiples of
+// 25.4/64 = 0.396875 mm, which three decimals cannot print, and standard_drill tells sizes apart
+// down to 1e-6 mm, so a diameter that fails by a few microns must not print as the size it missed.
+// Both formats are fixed C ones, so every build prints the same characters (D-004).
 //
 // The last line counts the results passed in rather than the lines printed, so a report filtered to
 // the failures still says how many checks ran.
@@ -62,6 +68,34 @@ inline std::string number_text(double v) {
   return s;
 }
 
+// v as report text with six decimals: exactly number_text's steps, with "%.6f" in place of "%.3f".
+// 5 → "5", 3.175 → "3.175", 25.4/64 → "0.396875", 5.0004 → "5.0004", 8/3 → "2.666667",
+// -0.0000001 → "0". A value whose fixed form is longer than the buffer is printed truncated. Gives
+// the same characters in every build (D-004).
+inline std::string size_text(double v) {
+  char buf[64];
+  const int written = std::snprintf(buf, sizeof(buf), "%.6f", v);
+  int n = written;
+  if (n < 0)
+    n = 0;
+  else if (static_cast<std::size_t>(written) >= sizeof(buf))
+    n = static_cast<int>(sizeof(buf)) - 1;  // snprintf returns the length it would have written
+  std::string s(buf, static_cast<std::size_t>(n));
+  while (!s.empty() && s.back() == '0')
+    s.pop_back();
+  if (!s.empty() && s.back() == '.')
+    s.pop_back();
+  if (s == "-0")
+    s = "0";
+  return s;
+}
+
+// True for the rules that ask for one of a list of sizes, not a limit: "drill_size" (compared
+// exactly, case-sensitively). False for every other rule.
+inline bool is_listed_size(std::string_view rule) noexcept {
+  return rule == "drill_size";
+}
+
 // True for the rules whose requirement is an upper limit (measured <= required passes):
 // "corner_depth_ratio", "drill_depth_ratio", "tap_depth_ratio", "tool_reach". False for every other
 // rule, which is a lower limit (measured >= required passes).
@@ -71,10 +105,12 @@ inline bool is_upper_limit(std::string_view rule) noexcept {
 }
 
 // One result as one line, with no newline: "ok   " or "FAIL ", the entities joined by " & ", ": ", the
-// rule, " ", number_text(measured), " ", the comparison (">=" when a lower limit passed, "<" when it
-// failed, "<=" and ">" the same way for an upper limit), " ", number_text(required), then
-// " (" + note + ")" when the note is not empty. An empty entities list puts nothing between the column
-// and the ':'.
+// rule, " ", then the numbers and the comparison, then " (" + note + ")" when the note is not empty.
+// For a listed size (is_listed_size) that is size_text(measured), " = " when the result passed and
+// " != " when it failed, then size_text(required); r.ok alone picks the sign, and the numbers are
+// never compared here. For every other rule it is number_text(measured), " ", the comparison (">="
+// when a lower limit passed, "<" when it failed, "<=" and ">" the same way for an upper limit), " ",
+// number_text(required). An empty entities list puts nothing between the column and the ':'.
 inline std::string result_line(const CheckResult& r) {
   std::string out = r.ok ? "ok   " : "FAIL ";
   for (std::size_t i = 0; i < r.entities.size(); ++i) {
@@ -85,16 +121,22 @@ inline std::string result_line(const CheckResult& r) {
   out += ": ";
   out += r.rule;
   out += ' ';
-  out += number_text(r.measured);
-  out += ' ';
-  const bool upper = is_upper_limit(r.rule);
-  if (upper) {
-    out += r.ok ? "<=" : ">";
+  if (is_listed_size(r.rule)) {
+    out += size_text(r.measured);
+    out += r.ok ? " = " : " != ";
+    out += size_text(r.required);
   } else {
-    out += r.ok ? ">=" : "<";
+    out += number_text(r.measured);
+    out += ' ';
+    const bool upper = is_upper_limit(r.rule);
+    if (upper) {
+      out += r.ok ? "<=" : ">";
+    } else {
+      out += r.ok ? ">=" : "<";
+    }
+    out += ' ';
+    out += number_text(r.required);
   }
-  out += ' ';
-  out += number_text(r.required);
   if (!r.note.empty()) {
     out += " (";
     out += r.note;
