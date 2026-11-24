@@ -102,8 +102,9 @@ CAD_TEST(crosses_edge) {
   const ops::RecessBuild h = ops::add_recess(b, kTop, hole(10.0, 10.0), 10.0);
   CAD_REQUIRE(h.error == ops::RecessError::none);
   CAD_CHECK(is(ops::check_recess(b, kTop, hole(10.0, 10.0, 1.0), 5.0, kTol), E::crosses_edge, h.topo.top_edges[0].index));
-  CAD_CHECK(is(ops::check_recess(b, h.topo.floor, hole(10.0, 10.0, 1.0), 5.0, kTol), E::crosses_edge,
-               h.topo.bottom_edges[0].index));
+  // In the hole's floor: inside the floor's rim (T-262 judges a disc by its circle), but the
+  // hole's own wall stands on that rim, so the recess is still refused.
+  CAD_CHECK(ops::check_recess(b, h.topo.floor, hole(10.0, 10.0, 1.0), 5.0, kTol).error == E::too_close);
 }
 
 CAD_TEST(outside_face) {
