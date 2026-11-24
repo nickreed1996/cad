@@ -243,3 +243,4 @@ T-241,2026-11-23,S,1,pass,none,3290,passed first round
 T-242,2026-11-23,S,1,pass,none,3797,passed first round
 T-243,2026-11-23,S,1,pass,none,3778,passed first round; supervisor raised two existing tests' expected counts
 T-245,2026-11-23,S,1,pass,none,3020,passed first round
+T-244,2026-11-23,S,1,pass,none,3924,passed first round; supervisor moved four existing tests from extrude to revolve
