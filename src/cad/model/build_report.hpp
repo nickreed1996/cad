@@ -36,6 +36,7 @@
 #include "cad/model/error_names.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/ops/error_names.hpp"
+#include "cad/ops/extrude.hpp"
 #include "cad/ops/face_mill.hpp"
 #include "cad/ops/pocket.hpp"
 #include "cad/ops/recess_op.hpp"
@@ -66,7 +67,8 @@ inline std::string_view stmt_arg_text(const cad::lang::SyntaxTree& tree, cad::la
 //   pattern: error_name(r.pattern);       hole_type: error_name(r.hole);
 //   names: error_name(r.carry);           recess: the RecessOpError name of r.op_error;
 //   op: by the op's kind, the text of argument 0 of `op`: "face_mill" the FaceMillError name of
-//       r.op_error, "pocket" the PocketError name of r.op_error, any other kind empty;
+//       r.op_error, "pocket" the PocketError name of r.op_error, "extrude" the ExtrudeError name of
+//       r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -91,6 +93,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(cad::ops::error_name(static_cast<cad::ops::FaceMillError>(r.op_error)));
       if (kind == "pocket")
         return std::string(cad::ops::error_name(static_cast<cad::ops::PocketError>(r.op_error)));
+      if (kind == "extrude")
+        return std::string(cad::ops::error_name(static_cast<cad::ops::ExtrudeError>(r.op_error)));
       return {};
     }
     case cad::model::RunError::count:
@@ -106,7 +110,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 //   units:       "units: " + error_name(r.units)
 //   params:      "param: " + error_name(r.params)
 //   process:     "process: " + error_name(r.process)
-//   no_process:  "no process: the part needs `process mill_3axis { stock block(x, y, z) }`"
+//   no_process:  "no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an
+//                `op extrude` as its first op"
 //   setups:      "setup: " + error_name(r.setups)
 //   ops:         "op: " + error_name(r.ops)
 //   unsupported: "op " + the op's kind + " cannot be built yet"
@@ -128,7 +133,8 @@ inline std::string build_message(const cad::lang::SyntaxTree& tree,
     case cad::model::BuildError::process:
       return "process: " + std::string(cad::model::error_name(r.process));
     case cad::model::BuildError::no_process:
-      return "no process: the part needs `process mill_3axis { stock block(x, y, z) }`";
+      return "no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an "
+             "`op extrude` as its first op";
     case cad::model::BuildError::setups:
       return "setup: " + std::string(cad::model::error_name(r.setups));
     case cad::model::BuildError::ops:

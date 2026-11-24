@@ -22,6 +22,7 @@
 
 #include "cad/geom/ring2.hpp"
 #include "cad/ops/boolean.hpp"
+#include "cad/ops/extrude.hpp"
 #include "cad/ops/face_mill.hpp"
 #include "cad/ops/pocket.hpp"
 #include "cad/ops/prism.hpp"
@@ -74,6 +75,15 @@ inline std::string_view error_name(PocketError e) noexcept {
   constexpr std::string_view k[] = {"none",   "bad_tolerance", "bad_depth", "bad_access",
                                     "bad_profile", "no_vertices", "too_deep", "tool",
                                     "boolean", "no_cut"};
+  const std::size_t i = static_cast<std::size_t>(e);
+  return i < std::size(k) ? k[i] : "unknown";
+}
+
+// The spelling of e's enumerator exactly as declared ("none" for none); "unknown" for a value past the
+// last enumerator.
+inline std::string_view error_name(ExtrudeError e) noexcept {
+  constexpr std::string_view k[] = {"none",         "bad_tolerance", "bad_axis", "bad_offset",
+                                    "bad_height",   "ring",          "prism",    "onto_body"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
