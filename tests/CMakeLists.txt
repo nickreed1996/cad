@@ -998,3 +998,6 @@ cad_add_test(geom_arc_extent SOURCES unit/geom/arc_extent_test.cpp
 cad_add_test(ops_recess_arc_box SOURCES unit/ops/recess_arc_box_test.cpp
              REQUIRES src/cad/ops/recess_check.hpp src/cad/geom/arc_extent.hpp src/cad/ops/ring_prism.hpp
                       src/cad/model/run_extrude.hpp agent-notes/T-259.md)
+cad_add_test(ops_extrude_slot SOURCES unit/ops/extrude_slot_test.cpp
+             REQUIRES src/cad/ops/extrude_slot.hpp src/cad/ops/ring_prism.hpp src/cad/geom/slot_ring.hpp
+                      agent-notes/T-260.md)
