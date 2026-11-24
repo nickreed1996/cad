@@ -973,3 +973,5 @@ cad_add_test(cli_check_no_process SOURCES unit/cli/check_no_process_test.cpp
 cad_add_test(ops_ring_prism SOURCES unit/ops/ring_prism_test.cpp
              REQUIRES src/cad/ops/ring_prism.hpp src/cad/geom/rounded_polygon_ring.hpp src/cad/mesh/curved_mesh.hpp
                       agent-notes/T-249.md)
+cad_add_test(check_rules_drill SOURCES unit/check/rules_drill_test.cpp
+             REQUIRES src/cad/check/rules.hpp src/cad/check/drill_sizes.hpp agent-notes/T-250.md)

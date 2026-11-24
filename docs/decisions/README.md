@@ -22,6 +22,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-014](D-014-rename-and-edit-merge.md) | A recorded rename and an edit of the same op merge; a real conflict is flagged | Accepted |
 | [D-015](D-015-extrude.md) | `extrude`: a part with no process starts empty and its first op makes the body | Accepted |
 | [D-016](D-016-checks-without-a-process.md) | A part with no process gets no manufacturing checks; `cad check` says so | Accepted |
+| [D-017](D-017-project-drill-table.md) | The project drill table is `drill <diameter>` statements; with any, it replaces the built-in table | Accepted |
 
 ## Template
 ```
