@@ -75,8 +75,9 @@ is done.
   (T-230); instance k is the k-th point written. Left of §4.4: `along_curve` (needs sketches or
   curves first).
 - Standard drill sizes (SPEC §5.4 bullet 6): the built-in table `standard_drill` (T-234; metric
-  0.1 steps 1 to 13 and 0.5 steps to 25, inch 1/64 steps to 1/2). Next: `cad check` reports a
-  drilled hole not in it. A project table is a later decision.
+  0.1 steps 1 to 13 and 0.5 steps to 25, inch 1/64 steps to 1/2), and `cad check` gives every
+  drilled hole a `drill_size` result against it (T-243). Next: the report prints it as an equality
+  (T-245). A project table is a later decision.
 - Rounded polygon corners: the ring (T-235; convex corners only, reflex ones stay sharp) and the
   op `rounded_polygon_pocket` (T-236), its roles (T-238: `wall[e]` by the file's edge, `corner[p]`
   by the file's point), and `corner_radius` on a polygon pocket (T-240). Checked 2026-11-23: an
@@ -88,7 +89,7 @@ is done.
   its roles, the statement table, the reader and runner (model/run_extrude.hpp), the build starting
   empty, `cad check` with no process; then profiles with arcs (a prism with cylinder sides), then
   extrude onto a body (union) with the "no process assigned" warning.
-  Done: the prism of a polygon on a plane, `extrude_polygon` (T-237), its roles (T-239), and the reader of `plane` and `offset` (T-241).
+  Done: the prism of a polygon on a plane, `extrude_polygon` (T-237), its roles (T-239), the reader of `plane` and `offset` (T-241), and the runner `run_extrude` (T-242). Next: the build starting empty (T-244).
 - Still to decide (the supervisor's): `revolve`, `contour`, `edge_break`, `fillet`, `chamfer` —
   each gets a decision before its first task. `contour` needs no new geometry idea (a recess
   whose ring is the outside); the edge ops need edge references (§3.3).
