@@ -77,7 +77,7 @@ is done.
 - Standard drill sizes (SPEC §5.4 bullet 6): the built-in table `standard_drill` (T-234; metric
   0.1 steps 1 to 13 and 0.5 steps to 25, inch 1/64 steps to 1/2), and `cad check` gives every
   drilled hole a `drill_size` result against it (T-243). The report prints it as an equality with
-  six decimals (T-245). The project table is decided (D-017): `drill <diameter>` statements in a rule file or process block, read into the rule set (T-250). The hole check uses the table when one is given (T-252; checked 2026-11-24 with `cad check --rules`). Next: `drill` accepted in a part's process block and named in rule error lines.
+  six decimals (T-245). The project table is decided (D-017): `drill <diameter>` statements in a rule file or process block, read into the rule set (T-250). The hole check uses the table when one is given (T-252; checked 2026-11-24 with `cad check --rules`). A part's process block takes `drill` and a malformed one is named in the error line (T-254). Drill sizes of SPEC §5.4 bullet 6 are done; a project thread table is a later decision.
 - Rounded polygon corners: the ring (T-235; convex corners only, reflex ones stay sharp) and the
   op `rounded_polygon_pocket` (T-236), its roles (T-238: `wall[e]` by the file's edge, `corner[p]`
   by the file's point), and `corner_radius` on a polygon pocket (T-240). Checked 2026-11-23: an
