@@ -62,6 +62,7 @@ enum class ExtrudeError : std::uint8_t {
   bad_height,     // height is not finite and > 0
   ring,           // polygon_ring refused the points: see ExtrudeResult::ring
   prism,          // make_prism refused the solid: see ExtrudeResult::prism
+  onto_body,      // set by the op runner: the part already has a body (a union is a later task)
 };
 
 // The faces of an extruded body, by index: the end (at offset + height, facing +axis), the start (in
