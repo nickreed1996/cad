@@ -979,3 +979,6 @@ cad_add_test(ops_extrude_ring_roles SOURCES unit/ops/extrude_ring_roles_test.cpp
              REQUIRES src/cad/ops/extrude_roles.hpp src/cad/ops/ring_prism.hpp agent-notes/T-251.md)
 cad_add_test(check_hole_drill_table SOURCES unit/check/hole_drill_table_test.cpp
              REQUIRES src/cad/check/holes.hpp src/cad/check/drill_sizes.hpp agent-notes/T-252.md)
+cad_add_test(ops_extrude_rect SOURCES unit/ops/extrude_rect_test.cpp
+             REQUIRES src/cad/ops/extrude_rect.hpp src/cad/ops/ring_prism.hpp src/cad/ops/extrude_roles.hpp
+                      agent-notes/T-253.md)
