@@ -272,3 +272,4 @@ T-269,2026-11-24,M,1,pass,none,4415,passed first round
 T-272,2026-11-24,S,1,pass,none,3720,passed first round
 T-273,2026-11-24,S,1,pass,none,5278,passed first round
 T-270,2026-11-24,S,1,pass,none,3216,passed first round; supervisor updated one existing test
+T-274,2026-11-24,S,1,pass,none,2836,passed first round; ran alone
