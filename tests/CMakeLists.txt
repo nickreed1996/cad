@@ -1037,3 +1037,5 @@ cad_add_test(model_run_contour SOURCES unit/model/run_contour_test.cpp
              REQUIRES src/cad/model/run_contour.hpp src/cad/model/profile_solid.hpp agent-notes/T-275.md)
 cad_add_test(model_build_report_contour SOURCES unit/model/build_report_contour_test.cpp
              REQUIRES src/cad/model/build_report.hpp agent-notes/T-277.md)
+cad_add_test(model_build_contour SOURCES unit/model/build_contour_test.cpp
+             REQUIRES src/cad/model/build.hpp src/cad/model/run_contour.hpp agent-notes/T-276.md)
