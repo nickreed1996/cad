@@ -297,3 +297,4 @@ T-296,2026-11-25,S,1,pass,none,4206,passed first round; new 116-line header
 T-294,2026-11-25,M,1,pass,none,5774,passed first round; ran cold (template reused 0); supervisor updated two older tests as planned
 T-297,2026-11-25,S,1,pass,none,5549,passed first round; ran cold (template reused 0); supervisor updated the cone disc test as planned
 T-299,2026-11-25,S,1,pass,none,5404,passed first round; the run hit its 5400 s limit after the notes were written
+T-298,2026-11-25,S,1,pass,none,4740,passed first round; supervisor updated two older tests as planned
