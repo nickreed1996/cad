@@ -1067,3 +1067,7 @@ cad_add_test(ops_turned_solid SOURCES unit/ops/turned_solid_test.cpp
              REQUIRES src/cad/ops/turned_solid.hpp agent-notes/T-289.md)
 cad_add_test(check_hole_reamed SOURCES unit/check/hole_reamed_test.cpp
              REQUIRES agent-notes/T-290.md)
+cad_add_test(model_profile_turn SOURCES unit/model/profile_turn_test.cpp
+             REQUIRES src/cad/model/profile_turn.hpp src/cad/ops/turned_solid.hpp agent-notes/T-291.md)
+cad_add_test(ops_turned_roles SOURCES unit/ops/turned_roles_test.cpp
+             REQUIRES src/cad/ops/turned_roles.hpp src/cad/ops/turned_solid.hpp agent-notes/T-292.md)
