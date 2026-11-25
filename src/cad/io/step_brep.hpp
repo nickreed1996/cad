@@ -7,8 +7,8 @@
 // holds it and the shell before the solid, so every reference names an instance already in the file and
 // the file reads top to bottom (cad/io/step_file.hpp).
 //
-// One surface, one instance. A plane or cylinder several faces use is written once. A surface no live
-// face names is not written at all.
+// One surface, one instance. A plane, cylinder or cone several faces use is written once. A surface no
+// live face names is not written at all.
 //
 // Face names. ADVANCED_FACE's name attribute holds the generative name of the face (SPEC §11.3): a CAM
 // or inspection tool that shows face names shows cable_slot.floor.
@@ -61,8 +61,9 @@ struct StepBrep {
 // not checked here. In: file, appended to; body, read only, so it can be shared between threads;
 // names[f] the name of face f, with names.size() == body.faces.size(); part_name the
 // MANIFOLD_SOLID_BREP name. Then in this order: each plane some live face names, through step_plane, in
-// index order, then each cylinder some live face names, through step_cylinder, in index order; each live
-// face in index order — its loops in chain order from first_loop, each loop's coedges in chain order as
+// index order, then each cylinder some live face names, through step_cylinder, in index order, then each
+// cone some live face names, through step_cone, in index order; each live face in index order — its
+// loops in chain order from first_loop, each loop's coedges in chain order as
 // ORIENTED_EDGE('',*,*,#edge,.T.) with .F. for a reversed coedge, then the EDGE_LOOP holding their refs,
 // then FACE_OUTER_BOUND for the face's first loop and FACE_BOUND for every later one, all orientation
 // .T., then ADVANCED_FACE with the face name, its bound refs in order, its surface and same_sense .F.
@@ -73,6 +74,7 @@ inline int step_brep_faces(StepFile& file, const topo::Body& body, const StepBre
                            std::span<const std::string> names, std::string_view part_name) {
   std::vector<char> plane_used(body.planes.size(), 0);
   std::vector<char> cylinder_used(body.cylinders.size(), 0);
+  std::vector<char> cone_used(body.cones.size(), 0);
   for (const topo::Face& face : body.faces) {
     if (!face.alive)
       continue;
@@ -80,9 +82,12 @@ inline int step_brep_faces(StepFile& file, const topo::Body& body, const StepBre
       plane_used[face.surface.index] = 1;
     else if (face.surface.kind == topo::SurfaceKind::cylinder)
       cylinder_used[face.surface.index] = 1;
+    else if (face.surface.kind == topo::SurfaceKind::cone)
+      cone_used[face.surface.index] = 1;
   }
   std::vector<int> plane_id(body.planes.size(), 0);
   std::vector<int> cylinder_id(body.cylinders.size(), 0);
+  std::vector<int> cone_id(body.cones.size(), 0);
   for (std::size_t i = 0; i < body.planes.size(); ++i) {
     if (plane_used[i])
       plane_id[i] = step_plane(file, body.planes[i]);
@@ -90,6 +95,10 @@ inline int step_brep_faces(StepFile& file, const topo::Body& body, const StepBre
   for (std::size_t i = 0; i < body.cylinders.size(); ++i) {
     if (cylinder_used[i])
       cylinder_id[i] = step_cylinder(file, body.cylinders[i]);
+  }
+  for (std::size_t i = 0; i < body.cones.size(); ++i) {
+    if (cone_used[i])
+      cone_id[i] = step_cone(file, body.cones[i]);
   }
 
   std::vector<std::string> face_refs;
@@ -125,7 +134,9 @@ inline int step_brep_faces(StepFile& file, const topo::Body& body, const StepBre
     }
     const int surface = face.surface.kind == topo::SurfaceKind::plane
                             ? plane_id[face.surface.index]
-                            : cylinder_id[face.surface.index];
+                            : (face.surface.kind == topo::SurfaceKind::cylinder
+                                   ? cylinder_id[face.surface.index]
+                                   : cone_id[face.surface.index]);
     const int face_id = step_add(file, "ADVANCED_FACE(" + step_string(names[f]) + "," +
                                            step_list(bound_refs) + "," + step_ref(surface) +
                                            (face.reversed ? ",.F.)" : ",.T.)"));

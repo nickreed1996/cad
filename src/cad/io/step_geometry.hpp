@@ -1,6 +1,6 @@
 // step_geometry.hpp — the STEP instances of the kernel's geometry: one function per kernel geometry
-// type, writing CARTESIAN_POINT, DIRECTION, AXIS2_PLACEMENT_3D, PLANE, CYLINDRICAL_SURFACE, LINE and
-// CIRCLE (docs/algorithms/step.md, "The entity subset").
+// type, writing CARTESIAN_POINT, DIRECTION, AXIS2_PLACEMENT_3D, PLANE, CYLINDRICAL_SURFACE,
+// CONICAL_SURFACE, LINE and CIRCLE (docs/algorithms/step.md, "The entity subset").
 //
 // Bottom-up order. Each function adds the instances it refers to before the entity that refers to
 // them, so every step_ref names an instance already in the file and the file reads top to bottom. The
@@ -15,6 +15,10 @@
 // The line. STEP's line is point + t * vector, so the LINE gets the kernel line's origin and a VECTOR
 // whose direction is the kernel line's dir and whose magnitude is written 1.; t then stays the kernel's
 // line parameter and no scale factor enters.
+//
+// The cone. STEP's CONICAL_SURFACE holds the radius at the placement's origin and the semi angle
+// between the axis and a generator — the same two numbers the kernel's Cone holds — and the plane angle
+// unit this writer declares is the radian, so both are written unchanged.
 //
 // No deduplication. Each call writes its own instances even when the same point or frame is given
 // twice; the B-rep task writes each geometry record once.
@@ -32,6 +36,7 @@
 #include <string>
 
 #include "cad/geom/circle.hpp"
+#include "cad/geom/cone.hpp"
 #include "cad/geom/cylinder.hpp"
 #include "cad/geom/line.hpp"
 #include "cad/geom/plane.hpp"
@@ -72,6 +77,12 @@ inline int step_plane(StepFile& file, const geom::Plane& plane);
 // cylinder.frame.normal, the kernel's axis direction. In: cylinder, written as given — the radius is
 // not checked. Out: the number of the CYLINDRICAL_SURFACE, the last instance added.
 inline int step_cylinder(StepFile& file, const geom::Cylinder& cylinder);
+
+// The cone as CONICAL_SURFACE('',#a,r,s), where #a is the placement of cone.frame, r is
+// step_real(cone.radius) and s is step_real(cone.half_angle): five instances, the placement's four
+// first. Written as given — nothing is checked. Out: the number of the CONICAL_SURFACE, the last
+// instance added.
+inline int step_cone(StepFile& file, const geom::Cone& cone);
 
 // The line as LINE('',#o,#v), where #o is the CARTESIAN_POINT of line.origin and #v is the
 // VECTOR('',#d,1.) whose DIRECTION #d is line.dir, added in that order — four instances. The magnitude
@@ -115,6 +126,12 @@ inline int step_cylinder(StepFile& file, const geom::Cylinder& cylinder) {
   const int a = step_placement(file, cylinder.frame);
   return step_add(file,
                   "CYLINDRICAL_SURFACE(''," + step_ref(a) + "," + step_real(cylinder.radius) + ")");
+}
+
+inline int step_cone(StepFile& file, const geom::Cone& cone) {
+  const int a = step_placement(file, cone.frame);
+  return step_add(file, "CONICAL_SURFACE(''," + step_ref(a) + "," + step_real(cone.radius) + "," +
+                            step_real(cone.half_angle) + ")");
 }
 
 inline int step_line(StepFile& file, const geom::Line& line) {
