@@ -148,7 +148,10 @@ inline std::string_view error_name(HoleError e) noexcept {
                                     "unknown_type",
                                     "unknown_thread",
                                     "diameter",
-                                    "extra_diameter"};
+                                    "extra_diameter",
+                                    "counterbore",
+                                    "counterbore_small",
+                                    "extra_counterbore"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
