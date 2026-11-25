@@ -1,5 +1,5 @@
-// run_revolve.hpp — the runner of `op revolve` (D-021). It reads a stair profile and builds the
-// stepped shaft made by revolving it about an axis. The profile is a polygon of (r, z) points: r
+// run_revolve.hpp — the runner of `op revolve` (D-021). It reads a turned profile and builds the
+// solid made by revolving it about an axis. The profile is a polygon of (r, z) points: r
 // the radius, z the position along the axis. The axis runs through the part's origin and z is the
 // part coordinate along it — axis X maps z to the part's x, axis Y to y, axis Z to z — so a profile
 // that starts at z = -15 makes a shaft that starts there.
@@ -10,17 +10,28 @@
 //   }
 //
 // builds radius 10 from z = 0 to 20 and radius 6 from 20 to 50, with the faces shaft.side[1],
-// shaft.start, shaft.shoulder[1], shaft.side[2], shaft.end, in the order shaft_roles gives them.
+// shaft.start, shaft.shoulder[1], shaft.side[2], shaft.end, in the order turned_roles gives them.
+//
+// The edges of the profile do not have to be steps (D-022, D-023): an edge that changes both r and
+// z is a taper between the shoulders it joins, or a chamfer where two walls meet with no shoulder.
+//
+//   op revolve "shaft" {
+//     profile polygon((0, -1), (9, -1), (10, 0), (10, 20), (9, 21), (0, 21))
+//   }
+//
+// builds radius 10 from z = 0 to 20 with a chamfer at each end, with the faces shaft.side[1],
+// shaft.start, shaft.side[2], shaft.side[3], shaft.end.
 //
 // The axis defaults to Z when the op does not give one. Its name is compared exactly, as an
-// extrude's plane name is, so that one spelling means one axis. A profile that is no stair is
+// extrude's plane name is, so that one spelling means one axis. A profile that cannot be turned is
 // reported at the profile statement with the rule it broke: the point list is what has to be
 // fixed, not the op.
 //
-// Not built yet: tapers, hollow profiles, an axis off the origin, a partial turn.
+// Not built yet: hollow profiles, an axis off the origin, a partial turn, a wall that reaches the
+// axis (a point), an undercut.
 //
 // The checks run in this order, and the first failure returns with `state` exactly as it was: a
-// body the part already has, a name with a range, the axis, the profile, the stair rule, the
+// body the part already has, a name with a range, the axis, the profile, the turn rule, the
 // solid, then the names.
 //
 // Cost O(points). Reads the context, writes only `state`.
@@ -41,29 +52,34 @@
 #include "cad/model/op_list.hpp"
 #include "cad/model/profile.hpp"
 #include "cad/model/profile_polygon.hpp"
-#include "cad/model/profile_stair.hpp"
+#include "cad/model/profile_turn.hpp"
 #include "cad/model/run_ops.hpp"
-#include "cad/ops/shaft_roles.hpp"
-#include "cad/ops/shaft_solid.hpp"
+#include "cad/ops/turned_roles.hpp"
+#include "cad/ops/turned_solid.hpp"
 
 namespace cad::model {
 
-// Why the revolve op itself refused (RunResult::op_error under RunError::op). The values are
-// fixed, 0 to 10; too_few .. bad_radius have the values of the same names in StairError.
+// Why the revolve op itself refused (RunError::op under RunResult::op_error). The values are
+// fixed, 0 to 11, because the report prints them from a table. They are not TurnError's values:
+// what turn_sections reports is mapped to these by name, never by number.
 enum class RevolveError : std::uint8_t {
   none,
   onto_body,  // the part already has a body: a revolve starts a part (a union is a later task)
+  // too_few .. bad_radius and no_corner are the rules of turn_sections that have this name.
+  // taper and not_stair are never returned — a slanted edge is built as a taper or a chamfer and
+  // a point that is no corner comes back as no_corner — but they stay so that the value of every
+  // other enumerator does not move.
   too_few, bad_point, off_axis, no_length, taper, not_stair, backwards, bad_radius,
-  // the profile is no stair: stair_steps' error of the same name
-  solid,  // make_shaft_solid failed (not expected after stair_steps), or stair_steps reported
-          // bad_tolerance
+  solid,  // make_turned_solid failed (not expected after turn_sections), or turn_sections
+          // reported bad_tolerance
+  no_corner,  // a point on the line through its two neighbours
 };
 
 // Runs `op revolve` on an empty part. Reads the op's axis (X, Y or Z, Z when the op gives none)
-// and its polygon profile of (r, z) points, and writes the stepped shaft those steps make when
-// revolved about the axis through the part's origin into `state`: the solid in state.body and, in
-// state.names, op.name + "." + role for every role of shaft_roles, in face order. ctx.tol is the
-// comparison tolerance passed to the stair rule and the solid builder. Returns RunError::none on
+// and its polygon profile of (r, z) points, and writes the solid its profile makes when revolved
+// about the axis through the part's origin into `state`: the solid in state.body and, in
+// state.names, op.name + "." + role for every role of turned_roles, in face order. ctx.tol is the
+// comparison tolerance passed to turn_sections and to make_turned_solid. Returns RunError::none on
 // success; the first failed check returns with `state` exactly as it was — see the order in the
 // file header. Cost O(points). Reads the context, writes only `state`.
 inline RunResult run_revolve(PartState& state, const OpContext& ctx, const OpRecord& op) {
@@ -122,12 +138,42 @@ inline RunResult run_revolve(PartState& state, const OpContext& ctx, const OpRec
     return out;
   }
 
-  const StairResult st = stair_steps(poly.points, ctx.tol);
-  if (st.error != StairError::none) {
+  const TurnProfile st = turn_sections(poly.points, ctx.tol);
+  if (st.error != TurnError::none) {
+    RevolveError re = RevolveError::solid;
+    switch (st.error) {
+    case TurnError::too_few:
+      re = RevolveError::too_few;
+      break;
+    case TurnError::bad_point:
+      re = RevolveError::bad_point;
+      break;
+    case TurnError::off_axis:
+      re = RevolveError::off_axis;
+      break;
+    case TurnError::no_length:
+      re = RevolveError::no_length;
+      break;
+    case TurnError::no_corner:
+      re = RevolveError::no_corner;
+      break;
+    case TurnError::backwards:
+      re = RevolveError::backwards;
+      break;
+    case TurnError::bad_radius:
+      re = RevolveError::bad_radius;
+      break;
+    case TurnError::bad_tolerance:
+      re = RevolveError::solid;
+      break;
+    case TurnError::none:
+      // unreachable: the guard above rules it out. It is listed so the switch names every
+      // enumerator; the value it gives is never reported.
+      re = RevolveError::solid;
+      break;
+    }
     out.error = RunError::op;
-    out.op_error = (st.error == StairError::bad_tolerance)
-                       ? static_cast<std::uint8_t>(RevolveError::solid)
-                       : static_cast<std::uint8_t>(st.error);
+    out.op_error = static_cast<std::uint8_t>(re);
     out.stmt = poly.stmt;
     return out;
   }
@@ -140,15 +186,16 @@ inline RunResult run_revolve(PartState& state, const OpContext& ctx, const OpRec
     base = cad::geom::Plane{
         {0.0, st.z0, 0.0}, {0.0, 0.0, 1.0}, {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0}};
 
-  cad::ops::ShaftSolidBuild sb = cad::ops::make_shaft_solid(base, 0.0, 0.0, st.steps, ctx.tol);
-  if (sb.error != cad::ops::ShaftSolidError::none) {
+  cad::ops::TurnedSolidBuild sb =
+      cad::ops::make_turned_solid(base, 0.0, 0.0, st.sections, ctx.tol);
+  if (sb.error != cad::ops::TurnedSolidError::none) {
     out.error = RunError::op;
     out.op_error = static_cast<std::uint8_t>(RevolveError::solid);
     out.stmt = op.stmt;
     return out;
   }
 
-  const std::vector<std::string> roles = cad::ops::shaft_roles(st.steps.size());
+  const std::vector<std::string> roles = cad::ops::turned_roles(sb.faces);
   std::vector<std::string> names;
   names.reserve(roles.size());
   for (const std::string& role : roles)
