@@ -1,6 +1,7 @@
 // curved_mesh.hpp — the triangle mesh of a body whose faces are planes (with lines and arcs in their
-// loops) or the cylinder walls a recess makes (T-131, T-137, T-138): the step between the B-rep and
-// STL export for a body that is not a polyhedron (SPEC §13 M5, the §0 bracket).
+// loops), the cylinder walls a recess or a round solid makes or the cone walls a taper or a chamfer
+// makes (T-131, T-137, T-138, T-287, D-022): the step between the B-rep and STL export for a body
+// that is not a polyhedron (SPEC §13 M5, the §0 bracket).
 //
 // What this is for. Display, STL/3MF export, and a mesh volume that checks a build — the same solid
 // measured through the mesh's triangles, including the curved walls a polyhedron never had.
@@ -23,13 +24,22 @@
 // TriIndex maps back through the ring to a point index. With straight edges only the ring is the
 // vertices again, so the triangles are the ones mesh_polyhedron gave.
 //
-// The cylinder strip and its precondition. A cylinder face is meshed when it is the wall add_recess
-// makes: one loop of exactly 4 coedges that alternate not-line, line, not-line, line — the two arcs at
-// two heights and the two vertical lines between them — and with A and C the two arcs' point lists,
-// A.size() == C.size(). That equality holds because the two arcs of one wall are the same arc at two
-// heights, sampled at the same angles and so at the same count, and the two chains run opposite ways
-// around the loop; the strip therefore pairs a_i with c_(n-i). The two line coedges supply the two
-// points that close each arc chain at its far end.
+// The cylinder and cone strip and its precondition. A cylinder face is meshed when it is the wall
+// add_recess makes. A cone face is meshed when it is a frustum wall: the cone between two circles of
+// different radius at two heights, the side a taper or a chamfer on a turned part leaves. Both need
+// one loop of exactly 4 coedges that alternate not-line, line, not-line, line — the two arcs at two
+// heights and the two straight lines between them, for a cone wall one seam generator used twice —
+// and with A and C the two arcs' point lists, A.size() == C.size(). That equality holds because the
+// two circles of one wall are sampled at the same angles — a full turn is cut into per_turn points
+// whatever its radius — and so at the same count, and the two chains run opposite ways around the
+// loop; the strip therefore pairs a_i with c_(n-i). The two line coedges supply the two points that
+// close each arc chain at its far end.
+//
+// Why the same strip is right for a cone wall. Past the loop shape the strip reads only the two arcs'
+// sample points, and those of a cone wall of that shape say what a strip needs: a_i and c_(n-i) are at
+// the same angle of the two circles, so they are the two ends of one straight generator of the cone,
+// and every quad between two neighbouring generators has its four corners on the cone and is flat
+// enough to split either way.
 //
 // Why the strip triangles keep the loop's orientation. Each of the two triangles of step i takes one
 // of the loop's own boundary edges in the direction the loop runs — {A[i], A[i + 1], ...} uses the arc
@@ -40,12 +50,13 @@
 // A[i + 1] to C[n - 1 - i] of the first is C[n - 1 - i] to A[i + 1] of the second at step i + 1, so
 // only the loop's boundary edges are left over, and the boundary of the strip is the wall's four edges.
 //
-// What is refused, and why. A face that is not a plane and not a cylinder face of that shape — a
-// cone, sphere or torus face, a cylinder wall with another loop or another edge pattern, the two arcs
-// sampled at different counts — is reported as unsupported_face, as is a planar face whose loops
-// bridge_holes joins into nothing or whose bridged ring ear_clip cannot triangulate. Those surfaces
-// wait for a general tessellator; a refused body is better than a mesh with a wrong wall in it. The
-// first face that fails stops the call, with an empty mesh and tri_face and that face reported.
+// What is refused, and why. A face that is not a plane and not a cylinder or cone face of that shape
+// — a sphere or torus face, a cylinder or cone wall with another loop or another edge pattern, the
+// two arcs sampled at different counts — is reported as unsupported_face, as is a planar face whose
+// loops bridge_holes joins into nothing or whose bridged ring ear_clip cannot triangulate. Those
+// surfaces wait for a general tessellator; a refused body is better than a mesh with a wrong wall in
+// it. The first face that fails stops the call, with an empty mesh and tri_face and that face
+// reported.
 //
 // The chord error is sample_edges': a circle of radius r whose full turn is cut into n parts lies
 // within r (1 - cos(pi / n)) of the chords joining consecutive sample points; per_turn is that n, and
@@ -90,7 +101,7 @@ namespace cad::mesh {
 // Why mesh_body failed. none on success.
 enum class CurvedMeshError : std::uint8_t {
   none,
-  unsupported_face,  // not a plane, and not a cylinder face of the shape below
+  unsupported_face,  // not a plane, and not a cylinder or cone face of the shape below
   bridge_failed,     // bridge_holes failed on a planar face's loops
   ear_clip_failed,   // ear_clip failed on a planar face's bridged ring
 };
@@ -134,8 +145,8 @@ inline void coedge_points(const cad::topo::Body& b, cad::topo::CoedgeId c,
 
 }  // namespace detail
 
-// The triangle mesh of a body whose faces are planar (lines and arcs in their loops) or the cylinder
-// walls a recess makes.
+// The triangle mesh of a body whose faces are planar (lines and arcs in their loops), the cylinder
+// walls a recess or a round solid makes or the cone walls a taper or a chamfer makes.
 // In: b, a body with no topological or geometric defect (see the file header), in its length unit;
 // per_turn, how many segments a full turn of a curve is cut into, as sample_edges takes it. Reads b only.
 // Out: on success error == none and face is FaceId{} (invalid): mesh.points is every live vertex in
@@ -143,8 +154,9 @@ inline void coedge_points(const cad::topo::Body& b, cad::topo::CoedgeId c,
 // triangles of every live face in face index order, tri_face the face each of them was cut from. For a
 // body of planar faces and straight edges only, the points and triangles are exactly mesh_polyhedron's.
 // On the first face that cannot be meshed, error says why, face is that face and mesh and tri_face are
-// empty: unsupported_face for a face that is not a plane and not a cylinder wall of the shape the file
-// header gives, bridge_failed and ear_clip_failed for a planar face whose loops those steps fail on.
+// empty: unsupported_face for a face that is not a plane and not a cylinder or cone wall of the shape
+// the file header gives, bridge_failed and ear_clip_failed for a planar face whose loops those steps
+// fail on.
 // Cost: O(points + triangles), plus ear_clip's and bridge_holes' on the planar faces.
 inline CurvedMesh mesh_body(const cad::topo::Body& b, std::uint32_t per_turn) {
   CurvedMesh out;
@@ -232,7 +244,8 @@ inline CurvedMesh mesh_body(const cad::topo::Body& b, std::uint32_t per_turn) {
       }
       continue;
     }
-    if (f.surface.kind != cad::topo::SurfaceKind::cylinder) {
+    if (f.surface.kind != cad::topo::SurfaceKind::cylinder &&
+        f.surface.kind != cad::topo::SurfaceKind::cone) {
       return CurvedMesh{CurvedMeshError::unsupported_face, TriMesh{}, fh, {}};
     }
     std::size_t loop_count = 0;
