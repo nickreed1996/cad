@@ -1041,3 +1041,5 @@ cad_add_test(model_build_contour SOURCES unit/model/build_contour_test.cpp
              REQUIRES src/cad/model/build.hpp src/cad/model/run_contour.hpp agent-notes/T-276.md)
 cad_add_test(geom_filleted_polygon_ring SOURCES unit/geom/filleted_polygon_ring_test.cpp
              REQUIRES src/cad/geom/filleted_polygon_ring.hpp agent-notes/T-278.md)
+cad_add_test(ops_ring_prism_cw SOURCES unit/ops/ring_prism_cw_test.cpp
+             REQUIRES src/cad/ops/ring_prism.hpp src/cad/geom/filleted_polygon_ring.hpp agent-notes/T-279.md)
