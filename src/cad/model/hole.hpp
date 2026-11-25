@@ -1,6 +1,7 @@
 // hole.hpp — reads one hole op's `type` statement and returns the drill diameter the op cuts: the
 // diameter a `type drilled` hole is bored to, the tap drill a `type tapped "M5x0.8"` hole is cut
-// with, or the finished diameter a `type reamed` hole is reamed to. SPEC §0 (the op form) and SPEC
+// with, the finished diameter a `type reamed` hole is reamed to, or — for a `type counterbored` hole —
+// that drill diameter plus the counterbore's diameter and depth. SPEC §0 (the op form) and SPEC
 // §4.1 (holes); the thread table is D-004's fixed data.
 //
 //     op hole "mount[1..4]" {
@@ -9,7 +10,7 @@
 //       depth 10
 //     }
 //
-// The three kinds. A drilled hole's size is the op's own `diameter <length>` statement, read by
+// The four kinds. A drilled hole's size is the op's own `diameter <length>` statement, read by
 // op_length so it may be a number, an expression or a parameter, in the file's unit or in millimetres.
 // A reamed hole is a drilled hole finished to size with a reamer: its `diameter` is that finished
 // diameter, so the kind is an attribute of the hole the way a thread is, and its statement is read by
@@ -18,6 +19,17 @@
 // the two could disagree. That is extra_diameter rather than one of them winning: the file has to say
 // which hole it wants. The thread itself is an attribute of the hole, not geometry — this reads only
 // the drill diameter.
+//
+// A counterbored hole is a drilled hole with a wider, flat-bottomed step at its mouth — the counterbore
+// — so a socket-head screw's head sits in the material rather than on top of it. Its `diameter` is the
+// drill the hole goes through with, and the counterbore adds two more lengths of its own,
+// `counterbore_diameter` and `counterbore_depth`: the diameter of the step and how deep it is, both
+// measured from the same face the hole starts at. The two are plain statements read by op_length like
+// the drill's `diameter`, because a counterbore size is a stock size the op picks the same way it picks
+// a diameter — a number, an expression or a parameter — and there is no table to look one up in.
+// A `counterbore_diameter` or `counterbore_depth` statement beside any other kind is
+// extra_counterbore rather than a statement quietly ignored: a length the reader never uses is a length
+// the author thought was doing something, so the file would keep saying one thing and getting another.
 //
 // The table. One row per thread, in the order below (coarse sizes first, each size's fine pitches
 // after it): `name` "M<major>x<pitch>", `coarse_name` the shorthand "M<major>" when the row's pitch is
@@ -37,19 +49,22 @@
 //
 // The order of checks is the order in read_hole_type below: the `type` statement itself (present, one
 // of them, well formed), then its argument (a known kind), then what that kind needs (a diameter for
-// drilled or reamed, none and a known thread for tapped). The first failure ends the call and is the
-// only one reported, with the statement — and for a bad argument, the expression — to blame.
+// drilled or reamed, none and a known thread for tapped, a diameter and the two counterbore lengths
+// for counterbored), then — once the kind's own checks passed — that no counterbore statement sits
+// beside a kind that does not use one. The first failure ends the call and is the only one reported,
+// with the statement — and for a bad argument, the expression — to blame.
 //
-// Cost: O(statements in the op block) for the two find_arg calls, plus one evaluation for a drilled or
-// reamed hole; find_thread is O(21) string comparisons. Reads its inputs only and allocates nothing,
-// and the table is constant, so all three functions are safe to call concurrently on shared read-only
-// trees.
-// No tolerance: nothing here compares two doubles, and a length is checked where it is read, in
-// op_length.
+// Cost: O(statements in the op block) for each find_arg call — the `type` statement, one per length
+// read by op_length, and one or two for the counterbore check — plus one evaluation per length read;
+// find_thread is O(21) string comparisons. Reads its inputs only and allocates nothing, and the table
+// is constant, so these functions are safe to call concurrently on shared read-only trees.
+// No tolerance parameter: the only comparison of two doubles here is counterbore_diameter > diameter
+// for counterbore_small, and a length is checked where it is read, in op_length.
 //
 // Open problems: a reamed hole carries no fit (such as H7) and there is no reamer table, so its
-// finished diameter is not checked against any table; the later hole kinds of SPEC §4.1 (counterbored,
-// countersunk) have no reader; inch threads (UNF/UNC, the "1/4-20" form) are not in the table.
+// finished diameter is not checked against any table; nothing checks a counterbore against a screw
+// size, so the step is taken as the op states it; countersunk (SPEC §4.1) has no reader; inch threads
+// (UNF/UNC, the "1/4-20" form) are not in the table.
 #pragma once
 
 #include <array>
@@ -112,9 +127,10 @@ inline const ThreadSpec* find_thread(std::string_view text) noexcept {
   return nullptr;
 }
 
-// How the hole is made: drilled to a diameter the op gives, tapped to a thread, or reamed to a
-// finished diameter the op gives.
-enum class HoleKind : std::uint8_t { drilled, tapped, reamed };
+// How the hole is made: drilled to a diameter the op gives, tapped to a thread, reamed to a
+// finished diameter the op gives, or counterbored — a drilled hole with a wider, flat-bottomed step
+// at its mouth, the counterbore.
+enum class HoleKind : std::uint8_t { drilled, tapped, reamed, counterbored };
 
 // Why read_hole_type failed. none on success.
 enum class HoleError : std::uint8_t {
@@ -127,12 +143,20 @@ enum class HoleError : std::uint8_t {
   unknown_thread, // tapped with a string find_thread does not know (expr = the string)
   diameter,       // drilled or reamed: op_length(..., "diameter", ...) failed (diameter = its result)
   extra_diameter, // tapped with a `diameter` statement (stmt = the one find_arg reports)
+  counterbore,    // counterbored: op_length for `counterbore_diameter` or `counterbore_depth` failed
+                  // (stmt, expr and diameter = that op_length's result)
+  counterbore_small, // counterbored: counterbore_diameter is not > diameter (stmt = the
+                     // counterbore_diameter statement, expr 0)
+  extra_counterbore, // drilled, reamed or tapped with a `counterbore_diameter` or `counterbore_depth`
+                     // statement (stmt = the one find_arg reports)
 };
 
 // On success error == none, kind, drill_diameter in mm, thread (tapped only, else nullptr), stmt the
-// type statement, expr 0, diameter op_length's result (drilled or reamed, else default). On failure
-// kind drilled, drill_diameter 0.0, thread nullptr, stmt and expr as HoleError says (expr 0 where it
-// names none) and diameter op_length's result for error == diameter (default otherwise).
+// type statement, expr 0, diameter op_length's result (drilled, reamed or counterbored, else default),
+// counterbore_diameter and counterbore_depth in mm (counterbored only, else 0). On failure kind
+// drilled, drill_diameter 0.0, thread nullptr, both counterbore fields 0.0, stmt and expr as
+// HoleError says (expr 0 where it names none) and diameter op_length's result for error == diameter
+// or counterbore (default otherwise).
 struct HoleSpec {
   HoleError error = HoleError::none;
   HoleKind kind = HoleKind::drilled;
@@ -141,7 +165,22 @@ struct HoleSpec {
   cad::lang::StmtId stmt = 0;
   cad::lang::ExprId expr = 0;
   LengthArg diameter{};
+  double counterbore_diameter = 0.0;  // mm; counterbored only, else 0
+  double counterbore_depth = 0.0;     // mm; counterbored only, else 0
 };
+
+namespace detail {
+
+// The op block's `counterbore_diameter` statement if it has one, else its `counterbore_depth`
+// statement if it has one; the one find_arg reports for that keyword (a doubled statement is named at
+// its second). An error of missing means the block has neither.
+inline ArgStmt find_counterbore_arg(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op) {
+  const ArgStmt diameter = find_arg(tree, op, "counterbore_diameter");
+  if (diameter.error != ArgError::missing) return diameter;
+  return find_arg(tree, op, "counterbore_depth");
+}
+
+}  // namespace detail
 
 // The hole op's `type` statement: which kind of hole it is and what diameter the op cuts, in
 // millimetres. tree and op as for op_length (op and every id reachable from it index the tree's
@@ -153,14 +192,23 @@ struct HoleSpec {
 //      empty, or s.args[0] is not a Name.
 //   3. Name "drilled" or "reamed": bad_type unless s.args.size() == 1. d = op_length(tree, op,
 //      "diameter", params, file_factor); if d.error != none: diameter, with stmt d.stmt, expr d.expr
-//      and diameter = d. Else kind drilled or reamed to match the name, drill_diameter d.mm, stmt
-//      a.stmt, diameter d.
+//      and diameter = d. Then the counterbore check (step 5). Else kind drilled or reamed to match the
+//      name, drill_diameter d.mm, stmt a.stmt, diameter d.
 //   4. Name "tapped": bad_type unless s.args.size() == 2 and s.args[1] is a String. t =
 //      find_thread(its text); unknown_thread (stmt a.stmt, expr s.args[1]) if nullptr. Then
 //      x = find_arg(tree, op, "diameter"); extra_diameter (stmt x.stmt) unless x.error == missing.
-//      Else kind tapped, thread t, drill_diameter t->tap_drill, stmt a.stmt.
-//   5. Any other name: unknown_type (stmt a.stmt, expr s.args[0]).
-// Cost: O(statements in the op block) plus one evaluation. Reads its inputs only.
+//      Then the counterbore check (step 5). Else kind tapped, thread t, drill_diameter t->tap_drill,
+//      stmt a.stmt.
+//   5. The counterbore check, for a kind that has no counterbore: cb = detail::find_counterbore_arg;
+//      extra_counterbore (stmt cb.stmt) unless cb.error == missing.
+//   6. Name "counterbored": bad_type unless s.args.size() == 1. d = op_length(tree, op, "diameter",
+//      params, file_factor); if d.error != none: diameter as in step 3. cd = op_length(tree, op,
+//      "counterbore_diameter", ...), then cz = op_length(tree, op, "counterbore_depth", ...); a failed
+//      one gives counterbore with its stmt, its expr and diameter = it. Then counterbore_small
+//      (stmt cd.stmt, expr 0) unless cd.mm > d.mm. Else kind counterbored, drill_diameter d.mm,
+//      stmt a.stmt, diameter d, counterbore_diameter cd.mm, counterbore_depth cz.mm, thread nullptr.
+//   7. Any other name: unknown_type (stmt a.stmt, expr s.args[0]).
+// Cost: O(statements in the op block) plus one evaluation per length read. Reads its inputs only.
 inline HoleSpec read_hole_type(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
                                std::span<const Param> params, double file_factor) {
   HoleSpec out;
@@ -197,6 +245,12 @@ inline HoleSpec read_hole_type(const cad::lang::SyntaxTree& tree, cad::lang::Stm
       out.diameter = d;
       return out;
     }
+    const ArgStmt cb = detail::find_counterbore_arg(tree, op);
+    if (cb.error != ArgError::missing) {
+      out.error = HoleError::extra_counterbore;
+      out.stmt = cb.stmt;
+      return out;
+    }
     out.kind = (type_name == "reamed") ? HoleKind::reamed : HoleKind::drilled;
     out.drill_diameter = d.mm;
     out.stmt = a.stmt;
@@ -222,10 +276,59 @@ inline HoleSpec read_hole_type(const cad::lang::SyntaxTree& tree, cad::lang::Stm
       out.stmt = x.stmt;
       return out;
     }
+    const ArgStmt cb = detail::find_counterbore_arg(tree, op);
+    if (cb.error != ArgError::missing) {
+      out.error = HoleError::extra_counterbore;
+      out.stmt = cb.stmt;
+      return out;
+    }
     out.kind = HoleKind::tapped;
     out.thread = t;
     out.drill_diameter = t->tap_drill;
     out.stmt = a.stmt;
+    return out;
+  }
+  if (type_name == "counterbored") {
+    if (s.args.size() != 1) {
+      out.error = HoleError::bad_type;
+      out.stmt = a.stmt;
+      return out;
+    }
+    const LengthArg d = op_length(tree, op, "diameter", params, file_factor);
+    if (d.error != ArgError::none) {
+      out.error = HoleError::diameter;
+      out.stmt = d.stmt;
+      out.expr = d.expr;
+      out.diameter = d;
+      return out;
+    }
+    const LengthArg cd = op_length(tree, op, "counterbore_diameter", params, file_factor);
+    if (cd.error != ArgError::none) {
+      out.error = HoleError::counterbore;
+      out.stmt = cd.stmt;
+      out.expr = cd.expr;
+      out.diameter = cd;
+      return out;
+    }
+    const LengthArg cz = op_length(tree, op, "counterbore_depth", params, file_factor);
+    if (cz.error != ArgError::none) {
+      out.error = HoleError::counterbore;
+      out.stmt = cz.stmt;
+      out.expr = cz.expr;
+      out.diameter = cz;
+      return out;
+    }
+    if (!(cd.mm > d.mm)) {
+      out.error = HoleError::counterbore_small;
+      out.stmt = cd.stmt;
+      return out;
+    }
+    out.kind = HoleKind::counterbored;
+    out.drill_diameter = d.mm;
+    out.stmt = a.stmt;
+    out.diameter = d;
+    out.counterbore_diameter = cd.mm;
+    out.counterbore_depth = cz.mm;
     return out;
   }
   out.error = HoleError::unknown_type;
