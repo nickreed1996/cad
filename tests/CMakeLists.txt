@@ -1089,3 +1089,5 @@ cad_add_test(ops_stepped_hole SOURCES unit/ops/stepped_hole_test.cpp
              REQUIRES src/cad/ops/stepped_hole.hpp agent-notes/T-300.md)
 cad_add_test(model_hole_statements SOURCES unit/model/hole_statements_test.cpp
              REQUIRES agent-notes/T-301.md)
+cad_add_test(model_run_hole_counterbored SOURCES unit/model/run_hole_counterbored_test.cpp
+             REQUIRES src/cad/ops/stepped_hole.hpp agent-notes/T-302.md)
