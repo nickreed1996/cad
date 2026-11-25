@@ -49,14 +49,21 @@
 // vertex. Step 6 compares the recess box with the box of every other face, and the box of the boss's
 // own wall is the whole boss. For a disc: step 4 judges the rim by its circle instead — the recess
 // meets the rim unless every corner of the padded box lies strictly inside the circle; step 5 passes
-// the first loop without the polygon test; step 6 skips the face across the rim when that face is an
-// unreversed cylinder, or an unreversed cone that widens away from the disc (detail::rim_wall), and
-// skips every other face that clears_axis reports as clear of the recess's axis. Every other edge,
-// loop and face is judged as before.
+// the first loop without the polygon test; step 6 skips the face across the rim when that face is a
+// cylinder, reversed or not, or an unreversed cone that widens away from the disc
+// (detail::rim_wall), and skips every other face that clears_axis reports as clear of the recess's
+// axis. Every other edge, loop and face is judged as before.
 // Why the disc tests stay conservative: it is the corners of the padded BOX that must be inside the
 // circle, so a round hole near the rim can be refused though the hole itself would fit. Why skipping
-// the wall is safe: an unreversed cylinder's material is inside it, so it is the outside of a boss,
-// and a recess inside the rim circle stays inside it at any depth. A cone wall (D-022) is skipped the
+// the wall is safe: a disc's plane normal points out of the body, so the body is below the disc. An
+// unreversed cylinder across the rim has its material inside it: it is the outside of a boss and goes
+// down from the rim, around the recess. A reversed cylinder has its material outside it: it is the
+// wall of a hole and rises from the rim, away from the body under the floor — it cannot go down from
+// the rim, because then the space under the disc would be material on both sides of it. Either way a
+// recess whose padded box lies strictly inside the rim circle never meets the wall: the boss wall
+// surrounds it at any depth, and the hole wall is above the floor while the recess goes below it. The
+// wall's box does meet the recess's — they share the floor's level, padded by tol — which is why the
+// wall is skipped rather than tested. A cone wall (D-022) is skipped the
 // same way only at the cone's narrow end: there the body gets wider going in, so as with a cylinder a
 // recess inside the rim circle stays inside the wall at any depth. At the wide end the body gets
 // narrower going in and a recess near the rim would come out through the wall, so rim_wall does not
@@ -70,8 +77,10 @@
 // base plane's origin.
 // What still stops a recess on a disc: a disc is never clear of the axis, so the disc at the far end
 // of the boss still stops a recess that would go through it; a wall or shoulder that comes within
-// reach of the axis; a reversed cylinder or cone, the wall of a hole standing on the floor, which
-// clears_axis never calls clear; every face that is not coaxial with the recess.
+// reach of the axis; a reversed cone across the rim, which rim_wall does not report; a recess whose
+// padded box reaches the rim circle; every face that is not coaxial with the recess. The floor of a
+// round hole takes a recess: the face across its rim is a reversed cylinder, which rim_wall reports
+// and step 6 skips — a stepped hole, the shape of a counterbore.
 // The axis test lifts the wide-end limit above: at the wide end of a cone-walled boss the wall is
 // clear once the padded box stays inside the cone's narrow radius, and such a recess is accepted; a
 // recess whose padded box reaches that radius still stops at the wall.
@@ -253,17 +262,21 @@ inline cad::topo::EdgeId rim_edge(const cad::topo::Body& b, cad::topo::FaceId f)
   return rim;
 }
 
-// The wall of the round boss that the disc f caps: the face across the rim from f that step 6 may
-// skip, an unreversed cylinder or an unreversed cone that widens away from the disc. In order: no
-// wall when the rim is invalid, its coedge has no partner, or the face across it is invalid, is f
-// itself, or is reversed; the face when its surface is a cylinder; no wall when its surface is not a
+// The wall across the rim from the disc f: the face that step 6 may skip, a cylinder (reversed or
+// not) or an unreversed cone that widens away from the disc. In order: no wall when the rim is
+// invalid, its coedge has no partner, or the face across it is invalid or is f itself; the face when
+// its surface is a cylinder, reversed or not; no wall when the face is reversed, its surface is not a
 // cone or is out of range in b.cones, or f is reversed or its surface is not a plane or is out of
 // range in b.planes; the face when the dot product below is < 0; no wall otherwise.
-// Why "not reversed": an unreversed cylinder's outward normal points away from its axis, so its
-// material is inside it and it is the outside of a boss. A recess whose padded box lies inside the
-// rim circle is inside that wall at any depth, so the wall cannot refuse it. A reversed cylinder
-// across a rim is the wall of a hole standing on its floor: its material is outside it, and it must
-// keep stopping a recess, so it is not reported here.
+// Why a cylinder whether or not it is reversed: a disc's plane normal points out of the body, so the
+// body is below the disc. An unreversed cylinder has its material inside it: it is the outside of a
+// boss and goes down from the rim, around the recess. A reversed cylinder has its material outside
+// it: it is the wall of a hole and rises from the rim, away from the body under the floor — it cannot
+// go down from the rim, because then the space under the disc would be material on both sides of it.
+// Either way a recess whose padded box lies strictly inside the rim circle never meets the wall: the
+// boss wall surrounds it at any depth, and the hole wall is above the floor while the recess goes
+// below it. The wall's box does meet the recess's — they share the floor's level, padded by tol —
+// which is why the wall is skipped rather than tested.
 // Why a cone only at its narrow end: the dot product is between the cone's frame.normal, which
 // points from the narrow end of the frustum to the wide end (D-022), and the disc's plane normal,
 // which points out of the body. They are opposite exactly when the wide end is inside the body seen
@@ -283,12 +296,15 @@ inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
     return t::FaceId{};
   }
   const t::FaceId w = t::at(b, t::at(b, pr).loop).face;
-  if (!w.valid() || w == f || t::at(b, w).reversed) {
+  if (!w.valid() || w == f) {
     return t::FaceId{};
   }
   const t::SurfaceRef ws = t::at(b, w).surface;
   if (ws.kind == t::SurfaceKind::cylinder) {
     return w;
+  }
+  if (t::at(b, w).reversed) {
+    return t::FaceId{};
   }
   const t::SurfaceRef fs = t::at(b, f).surface;
   if (ws.kind != t::SurfaceKind::cone || !(ws.index < b.cones.size()) || t::at(b, f).reversed ||
