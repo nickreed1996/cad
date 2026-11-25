@@ -27,6 +27,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-019](D-019-contour-through-a-block.md) | `op contour`, first version: a through cut around a block, built as the profile's solid | Accepted |
 | [D-020](D-020-outline-corners.md) | On an outline `corner_radius` rounds every corner; a ring arc with t1 < t0 runs clockwise | Accepted |
 | [D-021](D-021-revolve-stepped-shaft.md) | `op revolve`, first version: a stair profile about an axis, a stepped shaft of cylinders and flat shoulders | Accepted |
+| [D-022](D-022-cone-faces.md) | Cone faces enter as frustum walls (a cylinder wall's topology), one reader at a time: mesher, STEP, shaft, checks | Accepted |
 
 ## Template
 ```

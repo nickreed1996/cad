@@ -1059,3 +1059,5 @@ cad_add_test(model_build_report_revolve SOURCES unit/model/build_report_revolve_
              REQUIRES src/cad/model/build_report.hpp agent-notes/T-285.md)
 cad_add_test(model_build_revolve SOURCES unit/model/build_revolve_test.cpp
              REQUIRES src/cad/model/build.hpp src/cad/model/run_revolve.hpp agent-notes/T-286.md)
+cad_add_test(mesh_cone SOURCES unit/mesh/mesh_cone_test.cpp
+             REQUIRES src/cad/mesh/curved_mesh.hpp agent-notes/T-287.md)
