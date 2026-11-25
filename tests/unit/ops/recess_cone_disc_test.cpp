@@ -124,7 +124,10 @@ CAD_TEST(the_wide_end_does_not) {
   // skipped — and its box, like any face's, refuses whatever is under it.
   const t::Body b = frustum(g::Plane{}, 20.0, 10.0, 30.0);
   CAD_CHECK(!wall_of(b, kStart).valid());
-  CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 3.0), 5.0, kTol), E::too_close, kWall.index));
+  // T-297: a hole that stays inside the cone's NARROW radius (10) is clear of the wall all the same
+  // — 3 * sqrt(2) = 4.243 from the axis here — and one that does not is still refused.
+  CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 3.0), 5.0, kTol), E::none));
+  CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 7.5), 5.0, kTol), E::too_close, kWall.index));
   CAD_CHECK(is(ops::check_recess(b, kStart, hole(15.0, 0.0, 2.0), 25.0, kTol), E::too_close, kWall.index));
   // The rim itself is judged first, as on any disc.
   CAD_CHECK(ops::check_recess(b, kStart, hole(19.0, 0.0, 3.0), 5.0, kTol).error == E::crosses_edge);
@@ -138,7 +141,8 @@ CAD_TEST(the_other_way_up) {
   CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 3.0), 5.0, kTol), E::none));
   CAD_CHECK(is(ops::check_recess(b, kStart, hole(-4.0, 3.0, 2.0), 25.0, kTol), E::none));
   CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 3.0), 30.0, kTol), E::too_close, kEnd.index));
-  CAD_CHECK(is(ops::check_recess(b, kEnd, hole(0.0, 0.0, 3.0), 5.0, kTol), E::too_close, kWall.index));
+  CAD_CHECK(is(ops::check_recess(b, kEnd, hole(0.0, 0.0, 3.0), 5.0, kTol), E::none));
+  CAD_CHECK(is(ops::check_recess(b, kEnd, hole(0.0, 0.0, 7.5), 5.0, kTol), E::too_close, kWall.index));
 }
 
 CAD_TEST(another_plane) {
@@ -148,7 +152,8 @@ CAD_TEST(another_plane) {
   CAD_REQUIRE(t::check_topology(b).empty() && t::check_geometry(b).empty());
   CAD_CHECK(wall_of(b, kEnd) == kWall && !wall_of(b, kStart).valid());
   CAD_CHECK(is(ops::check_recess(b, kEnd, hole(0.0, 0.0, 3.0), 5.0, kTol), E::none));
-  CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 3.0), 5.0, kTol), E::too_close, kWall.index));
+  CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 3.0), 5.0, kTol), E::none));
+  CAD_CHECK(is(ops::check_recess(b, kStart, hole(0.0, 0.0, 7.5), 5.0, kTol), E::too_close, kWall.index));
   const t::Body w = frustum(yz, 10.0, 20.0, 30.0);
   CAD_CHECK(wall_of(w, kStart) == kWall && !wall_of(w, kEnd).valid());
 }
