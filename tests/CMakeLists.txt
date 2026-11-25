@@ -1043,3 +1043,6 @@ cad_add_test(geom_filleted_polygon_ring SOURCES unit/geom/filleted_polygon_ring_
              REQUIRES src/cad/geom/filleted_polygon_ring.hpp agent-notes/T-278.md)
 cad_add_test(ops_ring_prism_cw SOURCES unit/ops/ring_prism_cw_test.cpp
              REQUIRES src/cad/ops/ring_prism.hpp src/cad/geom/filleted_polygon_ring.hpp agent-notes/T-279.md)
+cad_add_test(ops_outline_corners SOURCES unit/ops/outline_corners_test.cpp
+             REQUIRES src/cad/ops/extrude_rounded_polygon.hpp src/cad/geom/filleted_polygon_ring.hpp
+                      src/cad/model/run_contour.hpp agent-notes/T-280.md)
