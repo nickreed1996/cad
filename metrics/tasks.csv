@@ -299,3 +299,5 @@ T-297,2026-11-25,S,1,pass,none,5549,passed first round; ran cold (template reuse
 T-299,2026-11-25,S,1,pass,none,5404,passed first round; the run hit its 5400 s limit after the notes were written
 T-298,2026-11-25,S,1,pass,none,4740,passed first round; supervisor updated two older tests as planned
 T-301,2026-11-25,S,1,pass,none,2568,passed first round; supervisor extended the error name list in an older test as planned
+T-303,2026-11-25,M,1,pass,none,5144,passed first round; two Euler calls and the geometry exactly as specified
+T-300,2026-11-25,S,1,pass,none,5174,passed first round
