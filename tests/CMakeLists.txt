@@ -1055,3 +1055,5 @@ cad_add_test(model_profile_stair SOURCES unit/model/profile_stair_test.cpp
 cad_add_test(model_run_revolve SOURCES unit/model/run_revolve_test.cpp
              REQUIRES src/cad/model/run_revolve.hpp src/cad/model/profile_stair.hpp src/cad/ops/shaft_roles.hpp
                       agent-notes/T-284.md)
+cad_add_test(model_build_report_revolve SOURCES unit/model/build_report_revolve_test.cpp
+             REQUIRES src/cad/model/build_report.hpp agent-notes/T-285.md)
