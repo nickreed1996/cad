@@ -1083,3 +1083,5 @@ cad_add_test(ops_recess_axis SOURCES unit/ops/recess_axis_test.cpp
              REQUIRES src/cad/ops/axis_clear.hpp agent-notes/T-297.md)
 cad_add_test(ops_recess_floor SOURCES unit/ops/recess_floor_test.cpp
              REQUIRES agent-notes/T-298.md)
+cad_add_test(model_hole_counterbored SOURCES unit/model/hole_counterbored_test.cpp
+             REQUIRES agent-notes/T-299.md)
