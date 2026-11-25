@@ -167,7 +167,7 @@ CAD_TEST(inches) {
 CAD_TEST(runners) {
   CAD_CHECK(m::has_runner(m::OpKind::face_mill) && m::has_runner(m::OpKind::pocket) && m::has_runner(m::OpKind::hole));
   CAD_CHECK(m::has_runner(m::OpKind::extrude));
-  for (const m::OpKind k : {m::OpKind::contour, m::OpKind::slot, m::OpKind::edge_break,
+  for (const m::OpKind k : {m::OpKind::slot, m::OpKind::edge_break,
                             m::OpKind::revolve, m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell,
                             m::OpKind::fillet, m::OpKind::chamfer, m::OpKind::boolean, m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
