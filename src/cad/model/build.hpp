@@ -4,17 +4,18 @@
 //
 // The steps, in order, the first failure ending the call: unknown_part_statement, file_units,
 // collect_params, read_process, collect_setups, collect_ops, the check that a part with no process has
-// an extrude first, the check that every op kind has a runner, the check that no op holds a statement
-// its kind does not take, make_stock (only when the part has a process), then each op in file order
-// through run_op. Each collector checks one part of the file and reports its own error with the
+// an extrude or a revolve first, the check that every op kind has a runner, the check that no op holds a
+// statement its kind does not take, make_stock (only when the part has a process), then each op in file
+// order through run_op. Each collector checks one part of the file and reports its own error with the
 // statement it is in, so BuildResult names the statement a person has to fix; a failing op adds that
 // runner's RunResult.
 //
-// A part with no process statement is allowed (D-015): it starts with no body, and an extrude is the
-// op that makes one, so the first op must be an extrude. Any other first op has no body to work on and
-// the part is refused with no_process. The check needs the op list, so it sits after collect_setups and
-// collect_ops: those errors name a statement and are the more useful report, and until the ops have been
-// collected nothing says whether the part opens with an extrude.
+// A part with no process statement is allowed (D-015): it starts with no body, and an extrude or a
+// revolve is the op that makes one, so the first op must be an extrude or a revolve. Any other first op
+// has no body to work on and the part is refused with no_process. The check needs the op list, so it
+// sits after collect_setups and collect_ops: those errors name a statement and are the more useful
+// report, and until the ops have been collected nothing says whether the part opens with an extrude or
+// a revolve.
 //
 // An op kind with no runner is refused before the stock is made, and so is an op that holds a statement
 // its kind does not take: a file that cannot be built fully is refused before any work, rather than
@@ -65,6 +66,7 @@
 #include "cad/model/run_hole.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/model/run_pocket.hpp"
+#include "cad/model/run_revolve.hpp"
 #include "cad/model/setups.hpp"
 #include "cad/model/units.hpp"
 #include "cad/ops/stock.hpp"
@@ -77,7 +79,8 @@ enum class BuildError : std::uint8_t {
   units,        // file_units failed (units = its error, stmt = its stmt)
   params,       // collect_params failed (params = its error, stmt = its stmt, expr = its eval.at)
   process,      // read_process failed (process = its error, stmt and expr = its stmt and expr)
-  no_process,   // the part has no process statement and its first op is not an extrude (stmt = part)
+  no_process,   // the part has no process statement and its first op is not an extrude or a revolve
+                // (stmt = part)
   setups,       // collect_setups failed (setups = its error, stmt = its stmt)
   ops,          // collect_ops failed (ops = its error, stmt = its stmt)
   unsupported,  // an op kind with no runner yet (op = its index, stmt = its statement)
@@ -108,16 +111,16 @@ struct BuildResult {
   RunResult run{};
 };
 
-// True for the op kinds with a runner: face_mill, pocket, hole, extrude and contour. False for every
-// other kind.
+// True for the op kinds with a runner: face_mill, pocket, hole, extrude, contour and revolve. False for
+// every other kind.
 inline bool has_runner(OpKind k) noexcept {
   return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole ||
-         k == OpKind::extrude || k == OpKind::contour;
+         k == OpKind::extrude || k == OpKind::contour || k == OpKind::revolve;
 }
 
-// The runner for op.kind: run_face_mill, run_pocket, run_hole, run_extrude or run_contour, with the
-// same arguments, returning its result. Precondition: has_runner(op.kind) (anything else is given to
-// run_hole).
+// The runner for op.kind: run_face_mill, run_pocket, run_hole, run_extrude, run_contour or
+// run_revolve, with the same arguments, returning its result. Precondition: has_runner(op.kind)
+// (anything else is given to run_hole).
 inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& op) {
   switch (op.kind) {
     case OpKind::face_mill:
@@ -128,6 +131,8 @@ inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& 
       return run_extrude(state, ctx, op);
     case OpKind::contour:
       return run_contour(state, ctx, op);
+    case OpKind::revolve:
+      return run_revolve(state, ctx, op);
     default:
       return run_hole(state, ctx, op);
   }
@@ -187,10 +192,11 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
     out.stmt = os.stmt;
     return out;
   }
-  // 5b. a part with no process starts with no body, so its first op must be the extrude that makes
-  // it. Decided here because only the op list says whether it does: a setups or ops error is the
-  // more specific report and comes first.
-  if (!pr.present && (os.ops.empty() || os.ops[0].kind != OpKind::extrude)) {
+  // 5b. a part with no process starts with no body, so its first op must be the extrude or revolve
+  // that makes it. Decided here because only the op list says whether it does: a setups or ops error
+  // is the more specific report and comes first.
+  if (!pr.present &&
+      (os.ops.empty() || (os.ops[0].kind != OpKind::extrude && os.ops[0].kind != OpKind::revolve))) {
     out.error = BuildError::no_process;
     out.stmt = part;
     return out;
