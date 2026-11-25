@@ -53,14 +53,15 @@
 // statement, a `type tapped "M5x0.8"` hole takes the thread's tap drill — 4.2 for M5x0.8. The thread
 // is an attribute of the hole, not geometry: the cut is the tap-drill cylinder (hole.hpp).
 //
-// Each instance is its own round_hole (T-133). A hole's profile is one circle strictly inside the
-// access face, which is the one case a recess is built for (docs/algorithms/recess.md, "Ops on
-// top"), and the instances do not overlap, so one op's placement never sees another's. The points come
+// Each drilled, tapped or reamed instance is its own round_hole (T-133). A hole's profile is one
+// circle strictly inside the access face, which is the one case a recess is built for
+// (docs/algorithms/recess.md, "Ops on top"), and the instances do not overlap, so one op's
+// placement never sees another's. The points come
 // from read_grid, read_circular or read_points and are cut in that reader's index order (SPEC §3.4.1:
 // a grid row-major, a circular pattern counter-clockwise from the start angle, a points pattern in the
 // order the points are written), one round_hole per point, so the faces the op appends — and with them
 // the names — come out in the same order in every build
-// (D-004). The new faces of instance k are
+// (D-004). The new faces of such an instance k are
 // named <op>[first + k].bore and .floor, from recess_roles with hole true and recess_names
 // (run_pocket.hpp): after the op above the part has mount[1].bore, mount[1].floor, mount[2].bore, ...
 // mount[4].floor (SPEC §3.4, docs/algorithms/naming.md).
@@ -68,6 +69,27 @@
 // Two points of a `points` pattern in the same place do overlap: the second hole cannot be cut — there
 // is no face left to cut into — and the op ends with RunError::recess reported with that instance's
 // number.
+//
+// A `type counterbored` hole (D-025) is cut by counterbored_hole (T-300) instead: the counterbore of
+// counterbore_diameter and counterbore_depth into the access face first, then the hole of diameter into
+// the middle of the counterbore's floor. Both depths are measured from the access face, so the hole's
+// own cut is depth - counterbore_depth deep and depth must be greater than counterbore_depth. Its four
+// faces are the counterbore's wall, the seat the screw head rests on, the hole's wall and the hole's
+// floor, named counterbore, seat, bore and floor in that order, so the op
+//
+//   op hole "clamp" {
+//     setup top
+//     type counterbored
+//     diameter 5.5
+//     depth 15
+//     counterbore_diameter 9.5
+//     counterbore_depth 5.5
+//     pattern grid(origin: (50, 30), pitch: (1, 1), count: (1, 1))
+//   }
+//
+// gives clamp.counterbore, clamp.seat, clamp.bore and clamp.floor. A failure of either cut is reported
+// like a plain hole's — RecessOpError under RunError::recess against the op statement with the failing
+// instance number — and the state unchanged.
 //
 // The floor is flat. The drill point of SPEC §0's mount holes is a cone that would add a `tip` face,
 // and that is a later task (docs/algorithms/recess.md, "Ops on top").
@@ -96,8 +118,9 @@
 // The op's own failure is RecessOpError under RunError::recess, reported against the op statement with
 // the failing instance index (op.first + k) in RunResult::instance, 0 for an op with no range.
 //
-// Cost: one recess op per instance that is not skipped, each copying the body, plus one
-// recess_roles pass over the result's faces and one copy of the names per instance.
+// Cost: one recess op per instance that is not skipped — two for a counterbored hole — each copying
+// the body, plus one pass over the result's faces for the roles and one copy of the names per
+// instance.
 //
 // Thread safety: reads the OpContext and the OpRecord and writes only the PartState it is given, and
 // the naming helpers read their inputs only, so two builds of different parts may run in parallel.
@@ -124,6 +147,7 @@
 #include "cad/ops/face_mill.hpp"
 #include "cad/ops/recess_op.hpp"
 #include "cad/ops/roles.hpp"
+#include "cad/ops/stepped_hole.hpp"
 
 namespace cad::model {
 
@@ -240,12 +264,35 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
   std::uint8_t axis = 0;
   bool positive = false;
   (void)cad::ops::detail::access_axis(access, axis, positive);
-  // 7. one recess per instance, on a copy of the state. A skipped instance is not cut at all: no
-  // recess and no names, and it keeps its number, so the others keep their places and numbers.
+  // 7. one recess per instance, on a copy of the state: counterbored_hole with the counterbore, seat,
+  // bore and floor roles for a `type counterbored` hole, round_hole with recess_roles for every other
+  // kind. A skipped instance is not cut at all: no recess and no names, and it keeps its number, so
+  // the others keep their places and numbers.
   PartState work = state;
   for (std::uint32_t k = 0; k < n; ++k) {
     if (std::find(sk.skip.begin(), sk.skip.end(), base + k) != sk.skip.end())
       continue;
+    if (h.kind == HoleKind::counterbored) {
+      const cad::ops::SteppedHoleResult cb =
+          cad::ops::counterbored_hole(work.body, access, points[k], h.drill_diameter / 2.0, d.mm,
+                                      h.counterbore_diameter / 2.0, h.counterbore_depth, ctx.tol);
+      if (cb.error != cad::ops::RecessOpError::none) {
+        out.error = RunError::recess;
+        out.op_error = static_cast<std::uint8_t>(cb.error);
+        out.stmt = op.stmt;
+        out.instance = op.pattern ? (op.first + k) : 0U;
+        return out;
+      }
+      std::vector<std::string> roles(cb.body.faces.size());
+      roles[cb.counterbore.walls[0].index] = "counterbore";
+      roles[cb.counterbore.floor.index] = "seat";
+      roles[cb.hole.walls[0].index] = "bore";
+      roles[cb.hole.floor.index] = "floor";
+      std::vector<std::string> names = recess_names(work.names, instance_name(op, k), roles);
+      work.body = std::move(cb.body);
+      work.names = std::move(names);
+      continue;
+    }
     const cad::ops::RecessOpResult r = cad::ops::round_hole(work.body, access, points[k],
                                                             h.drill_diameter / 2.0, d.mm, ctx.tol);
     if (r.error != cad::ops::RecessOpError::none) {
