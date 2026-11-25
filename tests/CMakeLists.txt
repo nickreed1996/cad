@@ -1075,3 +1075,5 @@ cad_add_test(model_build_report_revolve_corner SOURCES unit/model/build_report_r
              REQUIRES agent-notes/T-293.md)
 cad_add_test(model_run_revolve_turn SOURCES unit/model/run_revolve_turn_test.cpp
              REQUIRES src/cad/model/profile_turn.hpp src/cad/ops/turned_roles.hpp agent-notes/T-294.md)
+cad_add_test(ops_recess_cone_disc SOURCES unit/ops/recess_cone_disc_test.cpp
+             REQUIRES agent-notes/T-295.md)
