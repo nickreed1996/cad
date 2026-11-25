@@ -1048,3 +1048,7 @@ cad_add_test(ops_outline_corners SOURCES unit/ops/outline_corners_test.cpp
                       src/cad/model/run_contour.hpp agent-notes/T-280.md)
 cad_add_test(ops_shaft_solid SOURCES unit/ops/shaft_solid_test.cpp
              REQUIRES src/cad/ops/shaft_solid.hpp agent-notes/T-281.md)
+cad_add_test(ops_shaft_roles SOURCES unit/ops/shaft_roles_test.cpp
+             REQUIRES src/cad/ops/shaft_roles.hpp agent-notes/T-282.md)
+cad_add_test(model_profile_stair SOURCES unit/model/profile_stair_test.cpp
+             REQUIRES src/cad/model/profile_stair.hpp src/cad/ops/shaft_solid.hpp agent-notes/T-283.md)
