@@ -302,3 +302,4 @@ T-301,2026-11-25,S,1,pass,none,2568,passed first round; supervisor extended the 
 T-303,2026-11-25,M,1,pass,none,5144,passed first round; two Euler calls and the geometry exactly as specified
 T-300,2026-11-25,S,1,pass,none,5174,passed first round
 T-306,2026-11-25,S,1,pass,none,4391,passed first round
+T-304,2026-11-25,M,2,pass,timeout,8934,round 1 timed out at 6600 s with code and comments done; round 2 wrote the notes; supervisor updated one existing test as planned
