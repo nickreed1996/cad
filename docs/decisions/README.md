@@ -26,6 +26,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-018](D-018-project-tap-table.md) | The project tap table is `tap "<thread>"` statements; with any, a tapped hole must use a listed thread | Accepted |
 | [D-019](D-019-contour-through-a-block.md) | `op contour`, first version: a through cut around a block, built as the profile's solid | Accepted |
 | [D-020](D-020-outline-corners.md) | On an outline `corner_radius` rounds every corner; a ring arc with t1 < t0 runs clockwise | Accepted |
+| [D-021](D-021-revolve-stepped-shaft.md) | `op revolve`, first version: a stair profile about an axis, a stepped shaft of cylinders and flat shoulders | Accepted |
 
 ## Template
 ```

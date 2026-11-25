@@ -1046,3 +1046,5 @@ cad_add_test(ops_ring_prism_cw SOURCES unit/ops/ring_prism_cw_test.cpp
 cad_add_test(ops_outline_corners SOURCES unit/ops/outline_corners_test.cpp
              REQUIRES src/cad/ops/extrude_rounded_polygon.hpp src/cad/geom/filleted_polygon_ring.hpp
                       src/cad/model/run_contour.hpp agent-notes/T-280.md)
+cad_add_test(ops_shaft_solid SOURCES unit/ops/shaft_solid_test.cpp
+             REQUIRES src/cad/ops/shaft_solid.hpp agent-notes/T-281.md)
