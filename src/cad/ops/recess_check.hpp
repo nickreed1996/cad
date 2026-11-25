@@ -50,11 +50,17 @@
 // own wall is the whole boss. For a disc: step 4 judges the rim by its circle instead — the recess
 // meets the rim unless every corner of the padded box lies strictly inside the circle; step 5 passes
 // the first loop without the polygon test; step 6 skips the face across the rim when that face is an
-// unreversed cylinder (detail::rim_wall). Every other edge, loop and face is judged as before.
+// unreversed cylinder, or an unreversed cone that widens away from the disc (detail::rim_wall). Every
+// other edge, loop and face is judged as before.
 // Why the disc tests stay conservative: it is the corners of the padded BOX that must be inside the
 // circle, so a round hole near the rim can be refused though the hole itself would fit. Why skipping
 // the wall is safe: an unreversed cylinder's material is inside it, so it is the outside of a boss,
-// and a recess inside the rim circle stays inside it at any depth. A reversed cylinder across a rim is
+// and a recess inside the rim circle stays inside it at any depth. A cone wall (D-022) is skipped the
+// same way only at the cone's narrow end: there the body gets wider going in, so as with a cylinder a
+// recess inside the rim circle stays inside the wall at any depth. At the wide end the body gets
+// narrower going in and a recess near the rim would come out through the wall, so there the wall is
+// not skipped and keeps refusing with too_close. That is conservative — a hole near the axis would
+// fit — and waits for a test against the cone itself. A reversed cylinder across a rim is
 // the wall of a hole standing on its floor and is not skipped; the boss's start face is not skipped
 // either, so a recess that would go through the boss still stops.
 //
@@ -85,6 +91,7 @@
 #include "cad/geom/arc_extent.hpp"
 #include "cad/geom/bounds.hpp"
 #include "cad/geom/circle.hpp"
+#include "cad/geom/cone.hpp"
 #include "cad/geom/plane.hpp"
 #include "cad/geom/ring2.hpp"
 #include "cad/math/box3.hpp"
@@ -233,14 +240,24 @@ inline cad::topo::EdgeId rim_edge(const cad::topo::Body& b, cad::topo::FaceId f)
   return rim;
 }
 
-// The wall of the round boss that the disc f caps: the face across the rim from f, when that face is
-// a cylinder that is not reversed. Invalid for an invalid rim, a rim coedge with no partner, a
-// neighbouring face that is f itself, a surface that is not a cylinder, or a reversed one.
+// The wall of the round boss that the disc f caps: the face across the rim from f that step 6 may
+// skip, an unreversed cylinder or an unreversed cone that widens away from the disc. In order: no
+// wall when the rim is invalid, its coedge has no partner, or the face across it is invalid, is f
+// itself, or is reversed; the face when its surface is a cylinder; no wall when its surface is not a
+// cone or is out of range in b.cones, or f is reversed or its surface is not a plane or is out of
+// range in b.planes; the face when the dot product below is < 0; no wall otherwise.
 // Why "not reversed": an unreversed cylinder's outward normal points away from its axis, so its
 // material is inside it and it is the outside of a boss. A recess whose padded box lies inside the
 // rim circle is inside that wall at any depth, so the wall cannot refuse it. A reversed cylinder
 // across a rim is the wall of a hole standing on its floor: its material is outside it, and it must
 // keep stopping a recess, so it is not reported here.
+// Why a cone only at its narrow end: the dot product is between the cone's frame.normal, which
+// points from the narrow end of the frustum to the wide end (D-022), and the disc's plane normal,
+// which points out of the body. They are opposite exactly when the wide end is inside the body seen
+// from the disc — the disc is the narrow end — and there the body gets wider going in, so a recess
+// inside the rim circle stays inside the wall at any depth. At the wide end the body gets narrower
+// going in and a recess near the rim would come out through the wall, so no wall is reported and it
+// keeps refusing.
 inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
                                   cad::topo::EdgeId rim) {
   namespace t = cad::topo;
@@ -253,8 +270,21 @@ inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
     return t::FaceId{};
   }
   const t::FaceId w = t::at(b, t::at(b, pr).loop).face;
-  if (!w.valid() || w == f || t::at(b, w).surface.kind != t::SurfaceKind::cylinder ||
-      t::at(b, w).reversed) {
+  if (!w.valid() || w == f || t::at(b, w).reversed) {
+    return t::FaceId{};
+  }
+  const t::SurfaceRef ws = t::at(b, w).surface;
+  if (ws.kind == t::SurfaceKind::cylinder) {
+    return w;
+  }
+  const t::SurfaceRef fs = t::at(b, f).surface;
+  if (ws.kind != t::SurfaceKind::cone || !(ws.index < b.cones.size()) || t::at(b, f).reversed ||
+      fs.kind != t::SurfaceKind::plane || !(fs.index < b.planes.size())) {
+    return t::FaceId{};
+  }
+  const double axis_dot = cad::math::dot(b.cones[ws.index].frame.normal,
+                                         b.planes[fs.index].normal);
+  if (!(axis_dot < 0.0)) {
     return t::FaceId{};
   }
   return w;
