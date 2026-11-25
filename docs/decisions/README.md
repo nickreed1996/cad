@@ -32,6 +32,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-024](D-024-reamed-holes.md) | `type reamed` takes a `diameter`, cuts like a drilled hole, keeps the depth ratio and gets no drill-size check | Accepted |
 | [D-025](D-025-counterbored-holes.md) | `type counterbored` adds `counterbore_diameter` and `counterbore_depth`; cut as a recess in a recess; faces `counterbore` and `seat` | Accepted |
 | [D-026](D-026-countersunk-holes.md) | `type countersunk` adds `countersink_diameter` and `countersink_angle` (included, default 90deg); the hole's wall is split and its upper part becomes a cone; face `countersink` | Accepted |
+| [D-027](D-027-edge-references-and-edge-break.md) | An edge is the expression `face & face` (lowest precedence, never a number); `op edge_break` starts with a 45 degree chamfer on a full-circle edge between a plane and a coaxial cylinder | Accepted |
 
 ## Template
 ```

@@ -1103,3 +1103,5 @@ cad_add_test(check_reach_cone SOURCES unit/check/reach_cone_test.cpp
              REQUIRES agent-notes/T-308.md)
 cad_add_test(model_run_hole_countersunk SOURCES unit/model/run_hole_countersunk_test.cpp
              REQUIRES src/cad/ops/countersunk_hole.hpp agent-notes/T-307.md)
+cad_add_test(lang_edge_ref SOURCES unit/lang/edge_ref_test.cpp
+             REQUIRES agent-notes/T-309.md)
