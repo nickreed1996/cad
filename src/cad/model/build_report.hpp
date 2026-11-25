@@ -175,7 +175,7 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 //   params:      "param: " + error_name(r.params)
 //   process:     "process: " + error_name(r.process)
 //   no_process:  "no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an
-//                `op extrude` as its first op"
+//                `op extrude` or `op revolve` as its first op"
 //   setups:      "setup: " + error_name(r.setups)
 //   ops:         "op: " + error_name(r.ops)
 //   unsupported: "op " + the op's kind + " cannot be built yet"
@@ -198,7 +198,7 @@ inline std::string build_message(const cad::lang::SyntaxTree& tree,
       return "process: " + std::string(cad::model::error_name(r.process));
     case cad::model::BuildError::no_process:
       return "no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an "
-             "`op extrude` as its first op";
+             "`op extrude` or `op revolve` as its first op";
     case cad::model::BuildError::setups:
       return "setup: " + std::string(cad::model::error_name(r.setups));
     case cad::model::BuildError::ops:

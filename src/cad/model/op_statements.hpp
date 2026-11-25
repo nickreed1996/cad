@@ -18,10 +18,12 @@
 //   hole:      setup, type, diameter, depth, pattern, skip, was
 //   extrude:   plane, offset, profile, height, corner_radius, was
 //   contour:   setup, profile, corner_radius, was
+//   revolve:   axis, profile, was
 //   any other kind: any keyword
 // `was "old_name"` is the rename record `cad mv` writes into an op (docs/algorithms/rename.md); no
 // runner reads it — the naming commands do — but it belongs in every op, so every kind takes it.
 // A contour takes no `depth`: this version of the op cuts through the whole part (D-019).
+// A revolve takes no `angle`: this version of the op turns a full circle (D-021).
 // A kind with no runner is not limited: the build refuses the whole op, so nothing about its
 // statements is known and nothing is called unknown.
 //
@@ -81,6 +83,13 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
     case OpKind::contour: {
       static constexpr std::string_view kContour[] = {"setup", "profile", "corner_radius", "was"};
       for (std::string_view known : kContour) {
+        if (known == keyword) return true;
+      }
+      return false;
+    }
+    case OpKind::revolve: {
+      static constexpr std::string_view kRevolve[] = {"axis", "profile", "was"};
+      for (std::string_view known : kRevolve) {
         if (known == keyword) return true;
       }
       return false;
