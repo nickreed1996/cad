@@ -1063,3 +1063,5 @@ cad_add_test(mesh_cone SOURCES unit/mesh/mesh_cone_test.cpp
              REQUIRES src/cad/mesh/curved_mesh.hpp agent-notes/T-287.md)
 cad_add_test(io_step_cone SOURCES unit/io/step_cone_test.cpp
              REQUIRES src/cad/io/step_brep.hpp src/cad/io/step_geometry.hpp agent-notes/T-288.md)
+cad_add_test(ops_turned_solid SOURCES unit/ops/turned_solid_test.cpp
+             REQUIRES src/cad/ops/turned_solid.hpp agent-notes/T-289.md)

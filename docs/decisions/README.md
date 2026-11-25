@@ -28,6 +28,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-020](D-020-outline-corners.md) | On an outline `corner_radius` rounds every corner; a ring arc with t1 < t0 runs clockwise | Accepted |
 | [D-021](D-021-revolve-stepped-shaft.md) | `op revolve`, first version: a stair profile about an axis, a stepped shaft of cylinders and flat shoulders | Accepted |
 | [D-022](D-022-cone-faces.md) | Cone faces enter as frustum walls (a cylinder wall's topology), one reader at a time: mesher, STEP, shaft, checks | Accepted |
+| [D-023](D-023-turned-profile.md) | A revolve profile is a chain of cylinder and cone sections, with a shoulder only where two do not meet; walls stay `side[k]` | Accepted |
 
 ## Template
 ```
