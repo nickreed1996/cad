@@ -82,6 +82,44 @@ inline std::string_view contour_error_name(std::uint8_t e) noexcept {
   }
 }
 
+// The name of a revolve op's error value: 0 "none"; 1 "onto_body" — the part already has a body, and a
+// revolve starts a part; 2 "too_few" — fewer than four profile points; 3 "bad_point" — a profile
+// coordinate is not finite; 4 "off_axis" — the profile does not start and end on the axis;
+// 5 "no_length" — its two ends are at the same position along the axis; 6 "taper" — a slanted edge
+// (a cone, not built yet); 7 "not_stair" — two radial or two axial edges in a row; 8 "backwards" — an
+// edge that goes back along the axis (an undercut); 9 "bad_radius" — a step on the axis or beyond it;
+// 10 "solid" — the shaft could not be built from the steps. "unknown" for any other value.
+// It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
+// value is an enumerator of.
+inline std::string_view revolve_error_name(std::uint8_t e) noexcept {
+  switch (e) {
+    case 0:
+      return "none";
+    case 1:
+      return "onto_body";
+    case 2:
+      return "too_few";
+    case 3:
+      return "bad_point";
+    case 4:
+      return "off_axis";
+    case 5:
+      return "no_length";
+    case 6:
+      return "taper";
+    case 7:
+      return "not_stair";
+    case 8:
+      return "backwards";
+    case 9:
+      return "bad_radius";
+    case 10:
+      return "solid";
+    default:
+      return "unknown";
+  }
+}
+
 // The detail word of a runner's failure r for the op statement `op` — what comes after the stage word in
 // an op message, empty when the failure has none:
 //   setup, argument: error_name(r.arg);   profile: error_name(r.profile);
@@ -89,7 +127,8 @@ inline std::string_view contour_error_name(std::uint8_t e) noexcept {
 //   names: error_name(r.carry);           recess: the RecessOpError name of r.op_error;
 //   op: by the op's kind, the text of argument 0 of `op`: "face_mill" the FaceMillError name of
 //       r.op_error, "pocket" the PocketError name of r.op_error, "extrude" the ExtrudeError name of
-//       r.op_error, "contour" the contour_error_name of r.op_error, any other kind empty;
+//       r.op_error, "contour" the contour_error_name of r.op_error, "revolve" the revolve_error_name of
+//       r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -118,6 +157,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(cad::ops::error_name(static_cast<cad::ops::ExtrudeError>(r.op_error)));
       if (kind == "contour")
         return std::string(contour_error_name(r.op_error));
+      if (kind == "revolve")
+        return std::string(revolve_error_name(r.op_error));
       return {};
     }
     case cad::model::RunError::count:
