@@ -27,10 +27,10 @@ namespace m = cad::model;
 namespace {
 
 // Line 3: `op contour "outline" {`, line 4 its setup, line 5 its corner_radius; line 7:
-// `op extrude "body" {`; line 9: `op pocket "slot" {`; line 11: `op revolve "r" {`.
+// `op extrude "body" {`; line 9: `op pocket "slot" {`; line 11: `op sweep "r" {`.
 const char* const kSrc =
     "part \"p\" {\n  units mm\n  op contour \"outline\" {\n    setup top\n    corner_radius 0\n  }\n"
-    "  op extrude \"body\" {\n  }\n  op pocket \"slot\" {\n  }\n  op revolve \"r\" {\n  }\n}\n";
+    "  op extrude \"body\" {\n  }\n  op pocket \"slot\" {\n  }\n  op sweep \"r\" {\n  }\n}\n";
 
 struct Parsed {
   l::SyntaxTree tree;

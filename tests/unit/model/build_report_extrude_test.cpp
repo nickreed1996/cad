@@ -32,10 +32,10 @@ namespace o = cad::ops;
 namespace {
 
 // Line 3: `op extrude "body" {`, line 4 its height; line 6: `op pocket "slot" {`; line 8:
-// `op revolve "r" {`.
+// `op sweep "r" {`.
 const char* const kSrc =
     "part \"p\" {\n  units mm\n  op extrude \"body\" {\n    height 20\n  }\n"
-    "  op pocket \"slot\" {\n  }\n  op revolve \"r\" {\n  }\n}\n";
+    "  op pocket \"slot\" {\n  }\n  op sweep \"r\" {\n  }\n}\n";
 
 struct Parsed {
   l::SyntaxTree tree;
