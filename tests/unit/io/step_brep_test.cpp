@@ -207,7 +207,7 @@ CAD_TEST(step_brep_whole) {
 
 CAD_TEST(step_brep_refused) {
   topo::Body b = hand_body();
-  b.faces[2].surface.kind = topo::SurfaceKind::cone;
+  b.faces[2].surface.kind = topo::SurfaceKind::sphere;
   const std::vector<std::string> names = {"top", "dead", "o'ring.wall"};
   io::StepFile f;
   io::step_add(f, "DUMMY()");

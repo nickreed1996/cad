@@ -4,7 +4,7 @@
 //
 // A hand-built body: only the records these functions read are filled in.
 // - step_brep_check: a plane/cylinder/line/circle body passes; the first live face on another
-//   surface (cone, sphere, torus, none) is refused by index, a dead one is ignored; then the first
+//   surface (sphere, torus, none) is refused by index, a dead one is ignored; then the first
 //   live edge on another curve (ellipse, none); then a body without exactly one live shell, with the
 //   number of live shells; faces are checked before edges, edges before shells;
 // - step_brep_edges: vertices in index order (point then VERTEX_POINT), dead ones skipped; each line
@@ -86,7 +86,7 @@ CAD_TEST(check_passes) {
 CAD_TEST(check_surfaces) {
   topo::Body b = sample_body();
   b.faces.push_back(face(topo::SurfaceKind::sphere, false));  // dead: ignored
-  b.faces.push_back(face(topo::SurfaceKind::cone));
+  b.faces.push_back(face(topo::SurfaceKind::sphere));
   b.faces.push_back(face(topo::SurfaceKind::torus));
   b.edges.push_back(edge(topo::CurveKind::ellipse, 0, 0, 0));  // faces are checked first
   io::StepBrepCheck c = io::step_brep_check(b);
