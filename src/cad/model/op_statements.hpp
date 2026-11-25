@@ -15,7 +15,9 @@
 // Keywords per kind (compared exactly, case-sensitively):
 //   face_mill: setup, depth, was
 //   pocket:    setup, profile, depth, corner_radius, was
-//   hole:      setup, type, diameter, depth, pattern, skip, was
+//   hole:      setup, type, diameter, depth, counterbore_diameter, counterbore_depth, pattern,
+//              skip, was
+//              (counterbore_diameter and counterbore_depth belong to `type counterbored`, D-025)
 //   extrude:   plane, offset, profile, height, corner_radius, was
 //   contour:   setup, profile, corner_radius, was
 //   revolve:   axis, profile, was
@@ -65,8 +67,15 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
       return false;
     }
     case OpKind::hole: {
-      static constexpr std::string_view kHole[] = {"setup", "type", "diameter", "depth", "pattern",
-                                                   "skip", "was"};
+      static constexpr std::string_view kHole[] = {"setup",
+                                                   "type",
+                                                   "diameter",
+                                                   "depth",
+                                                   "counterbore_diameter",
+                                                   "counterbore_depth",
+                                                   "pattern",
+                                                   "skip",
+                                                   "was"};
       for (std::string_view known : kHole) {
         if (known == keyword) return true;
       }
