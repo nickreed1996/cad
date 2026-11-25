@@ -50,19 +50,31 @@
 // own wall is the whole boss. For a disc: step 4 judges the rim by its circle instead — the recess
 // meets the rim unless every corner of the padded box lies strictly inside the circle; step 5 passes
 // the first loop without the polygon test; step 6 skips the face across the rim when that face is an
-// unreversed cylinder, or an unreversed cone that widens away from the disc (detail::rim_wall). Every
-// other edge, loop and face is judged as before.
+// unreversed cylinder, or an unreversed cone that widens away from the disc (detail::rim_wall), and
+// skips every other face that clears_axis reports as clear of the recess's axis. Every other edge,
+// loop and face is judged as before.
 // Why the disc tests stay conservative: it is the corners of the padded BOX that must be inside the
 // circle, so a round hole near the rim can be refused though the hole itself would fit. Why skipping
 // the wall is safe: an unreversed cylinder's material is inside it, so it is the outside of a boss,
 // and a recess inside the rim circle stays inside it at any depth. A cone wall (D-022) is skipped the
 // same way only at the cone's narrow end: there the body gets wider going in, so as with a cylinder a
 // recess inside the rim circle stays inside the wall at any depth. At the wide end the body gets
-// narrower going in and a recess near the rim would come out through the wall, so there the wall is
-// not skipped and keeps refusing with too_close. That is conservative — a hole near the axis would
-// fit — and waits for a test against the cone itself. A reversed cylinder across a rim is
-// the wall of a hole standing on its floor and is not skipped; the boss's start face is not skipped
-// either, so a recess that would go through the boss still stops.
+// narrower going in and a recess near the rim would come out through the wall, so rim_wall does not
+// skip the wall there.
+// Why skipping a face that clears the axis is safe: the recess goes straight down along P.normal and
+// lies inside the cylinder of radius reach about the line through the rim's centre along P.normal.
+// reach is the distance of the farthest corner of the padded BOX from the rim's centre, so a round
+// hole is treated as its bounding square. A face clears_axis accepts has no point within reach of
+// that axis, at any depth, so the recess cannot touch it and its box says nothing useful. The distance
+// is from the rim's centre, not the plane's origin: a turned solid's axis need not pass through its
+// base plane's origin.
+// What still stops a recess on a disc: a disc is never clear of the axis, so the disc at the far end
+// of the boss still stops a recess that would go through it; a wall or shoulder that comes within
+// reach of the axis; a reversed cylinder or cone, the wall of a hole standing on the floor, which
+// clears_axis never calls clear; every face that is not coaxial with the recess.
+// The axis test lifts the wide-end limit above: at the wide end of a cone-walled boss the wall is
+// clear once the padded box stays inside the cone's narrow radius, and such a recess is accepted; a
+// recess whose padded box reaches that radius still stops at the wall.
 //
 // Why the first failure, in a fixed order, with an index
 // The steps run in the order given below and the first failure ends the call, so a bad input always
@@ -100,6 +112,7 @@
 #include "cad/math/point_in_polygon.hpp"
 #include "cad/math/vec2.hpp"
 #include "cad/math/vec3.hpp"
+#include "cad/ops/axis_clear.hpp"
 #include "cad/topo/body.hpp"
 #include "cad/topo/geometry.hpp"
 
@@ -314,9 +327,13 @@ inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
 //      detail::loop_polygon: the first loop must give inside, every other loop outside; otherwise
 //      outside_face with that loop's index. A valid rim passes the first loop without the test.
 //   6. Condition 3. box = the empty Box3 expanded by point_at(P, u, v) + P.normal * tol and
-//      + P.normal * (-(depth + tol)) for u in {rp.lo.x, rp.hi.x} and v in {rp.lo.y, rp.hi.y}. For
-//      each face index g = 0, 1, ... in order, skipping the face itself, dead faces and (when it is
-//      valid) wall: too_close with index g if cad::math::overlaps(detail::face_box(b, g), box).
+//      + P.normal * (-(depth + tol)) for u in {rp.lo.x, rp.hi.x} and v in {rp.lo.y, rp.hi.y}. When
+//      rim is valid: axis_c = the origin of the frame of the rim's circle and reach = the largest of
+//      cad::math::length(point_at(P, u, v) - axis_c) over the same four corners; when rim is not
+//      valid, reach is 0.0 and no face is skipped by the axis test. For each face index g = 0, 1, ...
+//      in order, skipping the face itself, dead faces, (when it is valid) wall, and (when rim is
+//      valid) every g for which clears_axis(b, g, axis_c, P.normal, reach, tol): too_close with index
+//      g if cad::math::overlaps(detail::face_box(b, g), box).
 //   7. none.
 // Reads b only, so concurrent calls on a shared body are safe.
 inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId face,
@@ -441,6 +458,22 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
       vol = cad::math::expanded(vol, g::point_at(P, u, v) + down);
     }
   }
+  // The rim's axis and the reach of the padded box along it: the largest distance of a corner of rp
+  // from the rim's centre. The recess goes straight down along P.normal, so it stays inside the
+  // cylinder of this radius about that axis.
+  cad::math::Point3 axis_c{};
+  double reach = 0.0;
+  if (rim.valid()) {
+    axis_c = b.circles[t::at(b, rim).curve.index].frame.origin;
+    for (const double u : us) {
+      for (const double v : vs) {
+        const double d = cad::math::length(g::point_at(P, u, v) - axis_c);
+        if (reach < d) {
+          reach = d;
+        }
+      }
+    }
+  }
   for (std::size_t gi = 0; gi < b.faces.size(); ++gi) {
     if (gi == static_cast<std::size_t>(face.index)) {
       continue;
@@ -450,6 +483,9 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
       continue;
     }
     if (wall.valid() && other == wall) {
+      continue;
+    }
+    if (rim.valid() && clears_axis(b, other, axis_c, P.normal, reach, tol)) {
       continue;
     }
     if (cad::math::overlaps(detail::face_box(b, other), vol)) {
