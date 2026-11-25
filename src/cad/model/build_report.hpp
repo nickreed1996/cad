@@ -88,7 +88,10 @@ inline std::string_view contour_error_name(std::uint8_t e) noexcept {
 // 5 "no_length" — its two ends are at the same position along the axis; 6 "taper" — a slanted edge
 // (a cone, not built yet); 7 "not_stair" — two radial or two axial edges in a row; 8 "backwards" — an
 // edge that goes back along the axis (an undercut); 9 "bad_radius" — a step on the axis or beyond it;
-// 10 "solid" — the shaft could not be built from the steps. "unknown" for any other value.
+// 10 "solid" — the shaft could not be built from the steps; 11 "no_corner" — a profile point on the line
+// through its two neighbours: a point written twice, two radial or two axial edges in a row, or one cone
+// written as two (D-023). Every point of a profile must be a corner. "unknown" for any other value.
+// The values are fixed: a name added later takes the next value and no older value changes.
 // It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
 // value is an enumerator of.
 inline std::string_view revolve_error_name(std::uint8_t e) noexcept {
@@ -115,6 +118,8 @@ inline std::string_view revolve_error_name(std::uint8_t e) noexcept {
       return "bad_radius";
     case 10:
       return "solid";
+    case 11:
+      return "no_corner";
     default:
       return "unknown";
   }
