@@ -1095,3 +1095,5 @@ cad_add_test(ops_countersink SOURCES unit/ops/countersink_test.cpp
              REQUIRES src/cad/ops/countersink.hpp agent-notes/T-303.md)
 cad_add_test(model_hole_countersunk SOURCES unit/model/hole_countersunk_test.cpp
              REQUIRES agent-notes/T-304.md)
+cad_add_test(ops_countersunk_hole SOURCES unit/ops/countersunk_hole_test.cpp
+             REQUIRES src/cad/ops/countersunk_hole.hpp agent-notes/T-306.md)
