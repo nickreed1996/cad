@@ -1,7 +1,7 @@
-// holes.hpp — hole_results(): the depth-to-diameter limits for drilled and tapped holes and the
-// standard-drill-size check for drilled ones (SPEC §5.4, docs/algorithms/checks.md check 5). A drill
-// wanders and cannot clear chips past about ten diameters, so a drilled hole's depth / diameter is
-// checked against max_drill_depth_ratio; a tap is far more fragile — past about three times the
+// holes.hpp — hole_results(): the depth-to-diameter limits for drilled, tapped and reamed holes and
+// the standard-drill-size check for drilled ones (SPEC §5.4, docs/algorithms/checks.md check 5). A
+// drill wanders and cannot clear chips past about ten diameters, so a drilled hole's depth / diameter
+// is checked against max_drill_depth_ratio; a tap is far more fragile — past about three times the
 // thread's size it breaks in the hole — so a tapped hole's depth is checked against
 // max_tap_depth_ratio. Both thresholds come from the RuleSet.
 //
@@ -51,11 +51,18 @@
 // are independent: rules.drills says nothing about which taps exist, and a tapped hole gets no drill_size
 // result.
 //
+// Why a reamed op gets the depth rule and not the size rule: a reamed hole is drilled first and then
+// finished with a reamer, so the drill still has to reach the depth the op asks for and
+// drill_depth_ratio applies to it with the diameter the op gives. Its drill_size check would be wrong:
+// the diameter in the op is the finished size the reamer leaves, not a drill's, so no drill table —
+// built-in or the project's — has a size it should match, and a reamed 6.02 would be reported for not
+// being a 6.00 drill (D-024).
+//
 // Cost: O(ops) for the walk. Per hole op: read_hole_type (O(statements in its block), one evaluation
-// for a drilled hole, find_thread's scan of the 21-row table for a tapped one), one op_length
-// evaluation for the depth, and one name string per instance. Thread safety: reads tree, ops, params
-// and rules and allocates only what it returns, so it is safe to call concurrently on shared read-only
-// inputs with one RuleSet each.
+// for a drilled or reamed hole, find_thread's scan of the 21-row table for a tapped one), one
+// op_length evaluation for the depth, and one name string per instance. Thread safety: reads tree, ops,
+// params and rules and allocates only what it returns, so it is safe to call concurrently on shared
+// read-only inputs with one RuleSet each.
 //
 // Nothing here compares two doubles for equality: each ratio rule is `!(ratio > limit)`, so a ratio
 // exactly at the limit passes and a limit is only ever compared with `>`, the built-in-table size rule
@@ -103,7 +110,9 @@ namespace cad::check {
 // project's table applies instead and standard_drill is not called, so a standard size the project does
 // not list fails: required the nearest listed size, ok when the diameter is within kDrillTol of it, and
 // note "project table" or "not in project table". A tapped op gets no drill_size result: its drill is
-// the thread table's tap drill, which the thread fixes.
+// the thread table's tap drill, which the thread fixes. A reamed op gets drill_depth_ratio and then no
+// drill_size result: its diameter is the finished size the reamer leaves, so it is not a size any drill
+// table lists (D-024).
 //
 // A tapped op gets a second result of its own when rules.taps is not empty, tap_depth_ratio immediately
 // followed by "tap_size", naming the same bores: measured and required both the thread's major diameter —
@@ -136,13 +145,16 @@ inline std::vector<CheckResult> hole_results(const cad::lang::SyntaxTree& tree,
     for (std::uint32_t k = 0; k < n; ++k) {
       r.entities.push_back(cad::model::instance_name(op, k) + ".bore");
     }
-    if (h.kind == cad::model::HoleKind::drilled) {
+    if (h.kind != cad::model::HoleKind::tapped) {
       const double ratio = d.mm / h.drill_diameter;
       r.rule = "drill_depth_ratio";
       r.measured = ratio;
       r.required = rules.max_drill_depth_ratio;
       r.ok = !(ratio > rules.max_drill_depth_ratio);
       r.note = "max_drill_depth_ratio";
+      // A reamed op stops here. Its finished diameter is the reamer's, so a drill-size table has no
+      // say on it (D-024).
+      if (h.kind == cad::model::HoleKind::reamed) continue;
       // The size check goes right after the ratio. The entities are copied out of `r` before the
       // push_back, which may move the vector's storage and leave `r` dangling.
       CheckResult size_res;

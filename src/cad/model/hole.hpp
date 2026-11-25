@@ -1,7 +1,7 @@
 // hole.hpp — reads one hole op's `type` statement and returns the drill diameter the op cuts: the
-// diameter a `type drilled` hole is bored to, or the tap drill a `type tapped "M5x0.8"` hole is cut
-// with. SPEC §0 (the op form) and SPEC §4.1 (holes are drilled or tapped in the MVP); the thread table
-// is D-004's fixed data.
+// diameter a `type drilled` hole is bored to, the tap drill a `type tapped "M5x0.8"` hole is cut
+// with, or the finished diameter a `type reamed` hole is reamed to. SPEC §0 (the op form) and SPEC
+// §4.1 (holes); the thread table is D-004's fixed data.
 //
 //     op hole "mount[1..4]" {
 //       setup top
@@ -9,12 +9,15 @@
 //       depth 10
 //     }
 //
-// The two kinds. A drilled hole's size is the op's own `diameter <length>` statement, read by
+// The three kinds. A drilled hole's size is the op's own `diameter <length>` statement, read by
 // op_length so it may be a number, an expression or a parameter, in the file's unit or in millimetres.
-// A tapped hole's size is its thread: the thread fixes the tap drill, so a `diameter` statement
-// beside `type tapped` would be a second source for one number, and the two could disagree. That is
-// extra_diameter rather than one of them winning: the file has to say which hole it wants. The thread
-// itself is an attribute of the hole, not geometry — this reads only the drill diameter.
+// A reamed hole is a drilled hole finished to size with a reamer: its `diameter` is that finished
+// diameter, so the kind is an attribute of the hole the way a thread is, and its statement is read by
+// the same steps as a drilled one (D-024). A tapped hole's size is its thread: the thread fixes the tap
+// drill, so a `diameter` statement beside `type tapped` would be a second source for one number, and
+// the two could disagree. That is extra_diameter rather than one of them winning: the file has to say
+// which hole it wants. The thread itself is an attribute of the hole, not geometry — this reads only
+// the drill diameter.
 //
 // The table. One row per thread, in the order below (coarse sizes first, each size's fine pitches
 // after it): `name` "M<major>x<pitch>", `coarse_name` the shorthand "M<major>" when the row's pitch is
@@ -34,17 +37,19 @@
 //
 // The order of checks is the order in read_hole_type below: the `type` statement itself (present, one
 // of them, well formed), then its argument (a known kind), then what that kind needs (a diameter for
-// drilled, none and a known thread for tapped). The first failure ends the call and is the only one
-// reported, with the statement — and for a bad argument, the expression — to blame.
+// drilled or reamed, none and a known thread for tapped). The first failure ends the call and is the
+// only one reported, with the statement — and for a bad argument, the expression — to blame.
 //
-// Cost: O(statements in the op block) for the two find_arg calls, plus one evaluation for a drilled
-// hole; find_thread is O(21) string comparisons. Reads its inputs only and allocates nothing, and the
-// table is constant, so all three functions are safe to call concurrently on shared read-only trees.
+// Cost: O(statements in the op block) for the two find_arg calls, plus one evaluation for a drilled or
+// reamed hole; find_thread is O(21) string comparisons. Reads its inputs only and allocates nothing,
+// and the table is constant, so all three functions are safe to call concurrently on shared read-only
+// trees.
 // No tolerance: nothing here compares two doubles, and a length is checked where it is read, in
 // op_length.
 //
-// Open problems: the later hole kinds of SPEC §4.1 (reamed, counterbored, countersunk) have no rows
-// and no reader, and inch threads (UNF/UNC, the "1/4-20" form) are not in the table.
+// Open problems: a reamed hole carries no fit (such as H7) and there is no reamer table, so its
+// finished diameter is not checked against any table; the later hole kinds of SPEC §4.1 (counterbored,
+// countersunk) have no reader; inch threads (UNF/UNC, the "1/4-20" form) are not in the table.
 #pragma once
 
 #include <array>
@@ -107,25 +112,27 @@ inline const ThreadSpec* find_thread(std::string_view text) noexcept {
   return nullptr;
 }
 
-// How the hole is made: drilled to a diameter the op gives, or tapped to a thread.
-enum class HoleKind : std::uint8_t { drilled, tapped };
+// How the hole is made: drilled to a diameter the op gives, tapped to a thread, or reamed to a
+// finished diameter the op gives.
+enum class HoleKind : std::uint8_t { drilled, tapped, reamed };
 
 // Why read_hole_type failed. none on success.
 enum class HoleError : std::uint8_t {
   none,
   missing_type,   // no `type` statement among the op block's direct children (stmt = the op)
   duplicate_type, // a second one (stmt = the second)
-  bad_type,       // not `type drilled` or `type tapped <String>` (stmt = the type statement)
-  unknown_type,   // the first argument is a Name other than drilled or tapped (expr = it)
+  bad_type,       // not `type drilled`, `type reamed` or `type tapped <String>` (stmt = the type
+                  // statement)
+  unknown_type,   // the first argument is a Name other than drilled, tapped or reamed (expr = it)
   unknown_thread, // tapped with a string find_thread does not know (expr = the string)
-  diameter,       // drilled: op_length(..., "diameter", ...) failed (diameter = its result)
+  diameter,       // drilled or reamed: op_length(..., "diameter", ...) failed (diameter = its result)
   extra_diameter, // tapped with a `diameter` statement (stmt = the one find_arg reports)
 };
 
 // On success error == none, kind, drill_diameter in mm, thread (tapped only, else nullptr), stmt the
-// type statement, expr 0, diameter op_length's result (drilled only, else default). On failure kind
-// drilled, drill_diameter 0.0, thread nullptr, stmt and expr as HoleError says (expr 0 where it names
-// none) and diameter op_length's result for error == diameter (default otherwise).
+// type statement, expr 0, diameter op_length's result (drilled or reamed, else default). On failure
+// kind drilled, drill_diameter 0.0, thread nullptr, stmt and expr as HoleError says (expr 0 where it
+// names none) and diameter op_length's result for error == diameter (default otherwise).
 struct HoleSpec {
   HoleError error = HoleError::none;
   HoleKind kind = HoleKind::drilled;
@@ -144,9 +151,10 @@ struct HoleSpec {
 //   1. a = find_arg(tree, op, "type"): missing_type or duplicate_type with stmt a.stmt.
 //   2. s = tree.statements[a.stmt]; bad_type (stmt a.stmt) if s.has_value, s.has_block, s.args is
 //      empty, or s.args[0] is not a Name.
-//   3. Name "drilled": bad_type unless s.args.size() == 1. d = op_length(tree, op, "diameter",
-//      params, file_factor); if d.error != none: diameter, with stmt d.stmt, expr d.expr and
-//      diameter = d. Else kind drilled, drill_diameter d.mm, stmt a.stmt, diameter d.
+//   3. Name "drilled" or "reamed": bad_type unless s.args.size() == 1. d = op_length(tree, op,
+//      "diameter", params, file_factor); if d.error != none: diameter, with stmt d.stmt, expr d.expr
+//      and diameter = d. Else kind drilled or reamed to match the name, drill_diameter d.mm, stmt
+//      a.stmt, diameter d.
 //   4. Name "tapped": bad_type unless s.args.size() == 2 and s.args[1] is a String. t =
 //      find_thread(its text); unknown_thread (stmt a.stmt, expr s.args[1]) if nullptr. Then
 //      x = find_arg(tree, op, "diameter"); extra_diameter (stmt x.stmt) unless x.error == missing.
@@ -175,7 +183,7 @@ inline HoleSpec read_hole_type(const cad::lang::SyntaxTree& tree, cad::lang::Stm
     return out;
   }
   const std::string_view type_name = tree.exprs[s.args[0]].text;
-  if (type_name == "drilled") {
+  if (type_name == "drilled" || type_name == "reamed") {
     if (s.args.size() != 1) {
       out.error = HoleError::bad_type;
       out.stmt = a.stmt;
@@ -189,7 +197,7 @@ inline HoleSpec read_hole_type(const cad::lang::SyntaxTree& tree, cad::lang::Stm
       out.diameter = d;
       return out;
     }
-    out.kind = HoleKind::drilled;
+    out.kind = (type_name == "reamed") ? HoleKind::reamed : HoleKind::drilled;
     out.drill_diameter = d.mm;
     out.stmt = a.stmt;
     out.diameter = d;
