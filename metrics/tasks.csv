@@ -293,3 +293,4 @@ T-293,2026-11-25,S,1,pass,none,2773,passed first round; supervisor updated one e
 T-295,2026-11-25,S,1,pass,none,4911,passed first round; one function widened with a sign test
 T-291,2026-11-25,S,1,pass,none,4014,passed first round; new 157-line header followed the task's steps
 T-292,2026-11-25,S,1,pass,none,4175,passed first round; small new header
+T-296,2026-11-25,S,1,pass,none,4206,passed first round; new 116-line header
