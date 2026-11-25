@@ -1085,3 +1085,5 @@ cad_add_test(ops_recess_floor SOURCES unit/ops/recess_floor_test.cpp
              REQUIRES agent-notes/T-298.md)
 cad_add_test(model_hole_counterbored SOURCES unit/model/hole_counterbored_test.cpp
              REQUIRES agent-notes/T-299.md)
+cad_add_test(ops_stepped_hole SOURCES unit/ops/stepped_hole_test.cpp
+             REQUIRES src/cad/ops/stepped_hole.hpp agent-notes/T-300.md)
