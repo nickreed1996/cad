@@ -145,12 +145,11 @@ CAD_TEST(a_bored_spacer) {
     CAD_CHECK(is(ops::check_recess(b, kStart, hole(su, sv, 3.0), 7.9, kTol), E::none));
     CAD_CHECK(is(ops::check_recess(b, kStart, hole(su, sv, 3.0), 8.5, kTol), E::too_close, bore.topo.walls[0].index));
   }
-  // The bore's floor is a disc as well, but its rim leads to the bore's wall, which is reversed
-  // (the material is outside it): that wall is not skipped, so a recess in the floor is refused
-  // as it was before this task.
+  // The bore's floor is a disc as well, and its rim leads to the bore's own wall, which rises from
+  // it: since T-298 that wall is skipped too, so a recess in the floor passes (a stepped hole).
   CAD_CHECK(ops::detail::rim_edge(b, bore.topo.floor).valid());
-  CAD_CHECK(!ops::detail::rim_wall(b, bore.topo.floor, ops::detail::rim_edge(b, bore.topo.floor)).valid());
-  CAD_CHECK(ops::check_recess(b, bore.topo.floor, hole(50.0, 30.0, 2.0), 3.0, kTol).error == E::too_close);
+  CAD_CHECK(ops::detail::rim_wall(b, bore.topo.floor, ops::detail::rim_edge(b, bore.topo.floor)) == bore.topo.walls[0]);
+  CAD_CHECK(ops::check_recess(b, bore.topo.floor, hole(50.0, 30.0, 2.0), 3.0, kTol).error == E::none);
 }
 
 CAD_TEST(a_pocket_in_the_disc) {
