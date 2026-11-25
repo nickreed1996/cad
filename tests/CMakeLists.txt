@@ -1057,3 +1057,5 @@ cad_add_test(model_run_revolve SOURCES unit/model/run_revolve_test.cpp
                       agent-notes/T-284.md)
 cad_add_test(model_build_report_revolve SOURCES unit/model/build_report_revolve_test.cpp
              REQUIRES src/cad/model/build_report.hpp agent-notes/T-285.md)
+cad_add_test(model_build_revolve SOURCES unit/model/build_revolve_test.cpp
+             REQUIRES src/cad/model/build.hpp src/cad/model/run_revolve.hpp agent-notes/T-286.md)
