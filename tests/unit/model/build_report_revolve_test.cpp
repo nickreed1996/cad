@@ -80,7 +80,7 @@ const char* const kNames[] = {"none",  "onto_body", "too_few",   "bad_point",  "
 
 CAD_TEST(revolve_error_names) {
   for (std::uint8_t e = 0; e < 11; ++e) CAD_CHECK(m::detail::revolve_error_name(e) == kNames[e]);
-  CAD_CHECK(m::detail::revolve_error_name(11) == "unknown" && m::detail::revolve_error_name(255) == "unknown");
+  CAD_CHECK(m::detail::revolve_error_name(12) == "unknown" && m::detail::revolve_error_name(255) == "unknown");
 }
 
 CAD_TEST(the_detail_of_a_failed_revolve) {
