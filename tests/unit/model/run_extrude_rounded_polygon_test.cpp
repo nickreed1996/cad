@@ -71,11 +71,12 @@ bool box_is(const cad::topo::Body& b, double x0, double y0, double z0, double x1
   return true;
 }
 
-// Built: 13 faces (2 ends, 6 sides, 5 corners of radius r), a valid solid, one name per face.
+// Built: 14 faces (2 ends, 6 sides, 6 corners of radius r — the reflex one too, D-020), a valid solid,
+// one name per face.
 bool rounded(const Built& b, double r) {
   if (!b.parsed || b.r.error != m::BuildError::none) return false;
   const cad::topo::Body& body = b.r.state.body;
-  if (body.faces.size() != 13u || b.r.state.names.size() != 13u || body.cylinders.size() != 5u) return false;
+  if (body.faces.size() != 14u || b.r.state.names.size() != 14u || body.cylinders.size() != 6u) return false;
   for (const cad::geom::Cylinder& c : body.cylinders)
     if (std::fabs(c.radius - r) > 1e-9) return false;
   return cad::topo::check_topology(body).empty() && cad::topo::check_geometry(body).empty();
@@ -99,15 +100,14 @@ CAD_TEST(a_rounded_ell) {
   const Built b = build(std::string(kEll) + "    height 5\n    corner_radius 4\n");
   CAD_REQUIRE(rounded(b, 4.0));
   CAD_CHECK(b.r.state.names == Names({"wing.end", "wing.start", "wing.corner[1]", "wing.side[1]", "wing.corner[2]",
-                                      "wing.side[2]", "wing.corner[3]", "wing.side[3]", "wing.side[4]", "wing.corner[5]",
+                                      "wing.side[2]", "wing.corner[3]", "wing.side[3]", "wing.corner[4]", "wing.side[4]", "wing.corner[5]",
                                       "wing.side[5]", "wing.corner[6]", "wing.side[6]"}));
   CAD_CHECK(box_is(b.r.state.body, 0.0, 0.0, 0.0, 60.0, 50.0, 5.0));
-  // The same outline with its points the other way round: other numbers (its reflex corner is its
-  // point 3), the same solid.
+  // The same outline with its points the other way round: other numbers, the same solid.
   const Built c = build(std::string(kEllBack) + "    height 5\n    corner_radius 4\n");
   CAD_REQUIRE(rounded(c, 4.0));
   CAD_CHECK(sorted(c.r.state.names) ==
-            sorted(Names({"wing.end", "wing.start", "wing.corner[1]", "wing.corner[2]", "wing.corner[4]", "wing.corner[5]",
+            sorted(Names({"wing.end", "wing.start", "wing.corner[1]", "wing.corner[2]", "wing.corner[3]", "wing.corner[4]", "wing.corner[5]",
                           "wing.corner[6]", "wing.side[1]", "wing.side[2]", "wing.side[3]", "wing.side[4]", "wing.side[5]",
                           "wing.side[6]"})));
   CAD_CHECK(box_is(c.r.state.body, 0.0, 0.0, 0.0, 60.0, 50.0, 5.0));
@@ -119,7 +119,7 @@ CAD_TEST(on_another_plane) {
   CAD_REQUIRE(rounded(b, 4.0));
   CAD_CHECK(box_is(b.r.state.body, 0.0, 7.0, 0.0, 60.0, 12.0, 50.0));
   CAD_CHECK(sorted(b.r.state.names) ==
-            sorted(Names({"wing.end", "wing.start", "wing.corner[1]", "wing.corner[2]", "wing.corner[3]", "wing.corner[5]",
+            sorted(Names({"wing.end", "wing.start", "wing.corner[1]", "wing.corner[2]", "wing.corner[3]", "wing.corner[4]", "wing.corner[5]",
                           "wing.corner[6]", "wing.side[1]", "wing.side[2]", "wing.side[3]", "wing.side[4]", "wing.side[5]",
                           "wing.side[6]"})));
   CAD_CHECK(b.r.state.names[0] == "wing.end" && b.r.state.names[1] == "wing.start");

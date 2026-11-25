@@ -144,7 +144,7 @@ CAD_TEST(the_roles) {
   CAD_REQUIRE(poly.size() == 8u);
   CAD_CHECK(poly[0] == "end" && poly[1] == "start" && poly[2] == "side[1]" && poly[7] == "side[6]");
   CAD_CHECK(m::profile_solid(rect(3.0), 2, 0.0, 5.0, kTol).roles.size() == 10u);
-  CAD_CHECK(m::profile_solid(polygon(2.0), 2, 0.0, 5.0, kTol).roles.size() == 13u);   // 6 sides, 5 convex corners
+  CAD_CHECK(m::profile_solid(polygon(2.0), 2, 0.0, 5.0, kTol).roles.size() == 14u);   // 6 sides, 6 corners
 }
 
 CAD_TEST(only_the_kinds_own_fields_count) {

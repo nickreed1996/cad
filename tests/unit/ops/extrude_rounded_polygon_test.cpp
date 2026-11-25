@@ -96,14 +96,15 @@ bool sound(const o::ExtrudeRoundedPolygonResult& r, const Points& pts, double ra
   if (r.error != o::ExtrudeError::none || r.ring != cad::geom::RingError::none || r.prism != o::RingPrismError::none)
     return false;
   const t::Body& b = r.body;
-  // 6 sides + 5 rounded corners + 2 ends.
-  if (b.faces.size() != 13u || r.roles.size() != 13u || b.cylinders.size() != 5u) return false;
+  // 6 sides + 6 rounded corners (D-020: the reflex one too) + 2 ends.
+  if (b.faces.size() != 14u || r.roles.size() != 14u || b.cylinders.size() != 6u) return false;
   if (!t::check_topology(b).empty() || !t::check_geometry(b).empty()) return false;
   if (r.roles[0] != "end" || r.roles[1] != "start") return false;
-  // The same box as the sharp extrude, and the volume of the L less five corner slivers.
+  // The same box as the sharp extrude, and the volume of the L less five corner slivers plus the
+  // one the reflex corner's rounding fills in.
   const o::ExtrudeResult sharp = o::extrude_polygon(pts, axis, offset, h, kTol);
   if (sharp.error != o::ExtrudeError::none || !same(box_of(b), box_of(sharp.body))) return false;
-  const double exact = (1800.0 - 5.0 * radius * radius * (1.0 - kPi / 4.0)) * h;
+  const double exact = (1800.0 - 4.0 * radius * radius * (1.0 - kPi / 4.0)) * h;
   const double v = volume(b);
   if (!(v > 0.0) || std::fabs(v - exact) > 1e-4 * exact) return false;
   // The sides, in face order, are named as extrude_polygon names them.
@@ -137,7 +138,7 @@ bool sound(const o::ExtrudeRoundedPolygonResult& r, const Points& pts, double ra
     const Vec3 across = d - c.frame.normal * cad::math::dot(d, c.frame.normal);
     if (std::fabs(cad::math::length(across) - radius * std::sqrt(2.0)) > 1e-9) return false;
   }
-  return corners == 5u;
+  return corners == 6u;
 }
 
 }  // namespace
@@ -145,23 +146,25 @@ bool sound(const o::ExtrudeRoundedPolygonResult& r, const Points& pts, double ra
 CAD_TEST(the_ell_on_xy) {
   const o::ExtrudeRoundedPolygonResult r = o::extrude_rounded_polygon(kEll, 4.0, 2, 2.5, 5.0, kTol);
   CAD_REQUIRE(sound(r, kEll, 4.0, 2, 2.5, 5.0));
-  // Each rounded corner, then the side that leaves it; point 4 is reflex and has no corner face.
+  // Each rounded corner, then the side that leaves it; point 4 is reflex and is rounded like the rest.
   CAD_CHECK(r.roles == Names({"end", "start", "corner[1]", "side[1]", "corner[2]", "side[2]", "corner[3]", "side[3]",
-                              "side[4]", "corner[5]", "side[5]", "corner[6]", "side[6]"}));
+                              "corner[4]", "side[4]", "corner[5]", "side[5]", "corner[6]", "side[6]"}));
+  // The reflex corner's face is the one reversed cylinder.
+  for (std::size_t f = 0; f < r.body.faces.size(); ++f) CAD_CHECK(r.body.faces[f].reversed == (r.roles[f] == "corner[4]"));
   // The same shape with its points listed the other way round: the faces come in another order, and
   // every one keeps the number of the file's edge or point it belongs to.
   const Points back = reversed(kEll);   // its reflex corner is its point 3
   const o::ExtrudeRoundedPolygonResult q = o::extrude_rounded_polygon(back, 4.0, 2, 2.5, 5.0, kTol);
   CAD_REQUIRE(sound(q, back, 4.0, 2, 2.5, 5.0));
   CAD_CHECK(q.roles == Names({"end", "start", "corner[1]", "side[6]", "corner[6]", "side[5]", "corner[5]", "side[4]",
-                              "corner[4]", "side[3]", "side[2]", "corner[2]", "side[1]"}));
+                              "corner[4]", "side[3]", "corner[3]", "side[2]", "corner[2]", "side[1]"}));
 }
 
 CAD_TEST(the_other_planes) {
   {  // YZ, moved along X
     const o::ExtrudeRoundedPolygonResult r = o::extrude_rounded_polygon(kEll, 4.0, 0, -3.0, 5.0, kTol);
     CAD_REQUIRE(sound(r, kEll, 4.0, 0, -3.0, 5.0));
-    CAD_CHECK(r.roles[2] == "corner[1]" && r.roles[3] == "side[1]" && r.roles[8] == "side[4]");
+    CAD_CHECK(r.roles[2] == "corner[1]" && r.roles[3] == "side[1]" && r.roles[8] == "corner[4]" && r.roles[9] == "side[4]");
     const o::ExtrudeRoundedPolygonResult q = o::extrude_rounded_polygon(reversed(kEll), 4.0, 0, -3.0, 5.0, kTol);
     CAD_CHECK(sound(q, reversed(kEll), 4.0, 0, -3.0, 5.0));
   }
@@ -169,7 +172,7 @@ CAD_TEST(the_other_planes) {
     const o::ExtrudeRoundedPolygonResult r = o::extrude_rounded_polygon(kEll, 4.0, 1, 7.0, 5.0, kTol);
     CAD_REQUIRE(sound(r, kEll, 4.0, 1, 7.0, 5.0));
     CAD_CHECK(r.roles == Names({"end", "start", "corner[1]", "side[6]", "corner[6]", "side[5]", "corner[5]", "side[4]",
-                                "side[3]", "corner[3]", "side[2]", "corner[2]", "side[1]"}));
+                                "corner[4]", "side[3]", "corner[3]", "side[2]", "corner[2]", "side[1]"}));
     const o::ExtrudeRoundedPolygonResult q = o::extrude_rounded_polygon(reversed(kEll), 4.0, 1, 7.0, 5.0, kTol);
     CAD_CHECK(sound(q, reversed(kEll), 4.0, 1, 7.0, 5.0));
     // The end is at offset + height and faces +Y.
