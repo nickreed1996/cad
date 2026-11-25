@@ -130,11 +130,11 @@ CAD_TEST(what_stops_the_build) {
     CAD_CHECK(b.r.error == m::BuildError::statement && b.tree.statements[b.r.stmt].keyword == "angle" &&
               b.tree.statements[b.r.stmt].line == 5u);
   }
-  {  // a profile that is no stair: named, at the profile statement
-    const Built b = build("  op revolve \"shaft\" {\n    profile polygon((0, 0), (10, 0), (8, 20), (0, 20))\n  }\n");
+  {  // a profile the op refuses: named, at the profile statement
+    const Built b = build("  op revolve \"shaft\" {\n    profile polygon((0, 0), (10, 0), (10, 8), (10, 20), (0, 20))\n  }\n");
     CAD_REQUIRE(b.parsed);
-    CAD_CHECK(b.r.error == m::BuildError::op && b.r.run.op_error == static_cast<std::uint8_t>(m::RevolveError::taper));
-    CAD_CHECK(b.tree.statements[b.r.run.stmt].keyword == "profile" && m::build_message(b.tree, b.r) == "op \"shaft\": op: taper");
+    CAD_CHECK(b.r.error == m::BuildError::op && b.r.run.op_error == static_cast<std::uint8_t>(m::RevolveError::no_corner));
+    CAD_CHECK(b.tree.statements[b.r.run.stmt].keyword == "profile" && m::build_message(b.tree, b.r) == "op \"shaft\": op: no_corner");
   }
   {  // a bad axis
     const Built b = build("  op revolve \"shaft\" {\n    axis W\n    profile polygon((0, 0), (10, 0), (10, 20), (0, 20))\n  }\n");

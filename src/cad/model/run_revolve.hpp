@@ -59,7 +59,7 @@
 
 namespace cad::model {
 
-// Why the revolve op itself refused (RunError::op under RunResult::op_error). The values are
+// Why the revolve op itself refused (RunResult::op_error under RunError::op). The values are
 // fixed, 0 to 11, because the report prints them from a table. They are not TurnError's values:
 // what turn_sections reports is mapped to these by name, never by number.
 enum class RevolveError : std::uint8_t {

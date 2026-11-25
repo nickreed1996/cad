@@ -215,8 +215,8 @@ CAD_TEST(profiles_that_are_no_stair) {
   CAD_CHECK(no("(1, 0), (10, 0), (10, 20), (0, 20)", R::off_axis));
   CAD_CHECK(no("(0, 0), (10, 0), (10, 20), (3, 20)", R::off_axis));
   CAD_CHECK(no("(0, 0), (10, 0), (10, 20), (5, 20), (5, 0.0000005), (0, 0.0000005)", R::no_length));
-  CAD_CHECK(no("(0, 0), (10, 0), (8, 20), (0, 20)", R::taper));
-  CAD_CHECK(no("(0, 0), (10, 0), (10, 8), (10, 20), (0, 20)", R::not_stair));
+  CAD_CHECK(no("(0, 0), (10, 0), (10, 20), (6, 12), (6, 40), (0, 40)", R::backwards));
+  CAD_CHECK(no("(0, 0), (10, 0), (10, 8), (10, 20), (0, 20)", R::no_corner));
   CAD_CHECK(no("(0, 0), (10, 0), (10, 20), (6, 20), (6, 12), (3, 12), (3, 50), (0, 50)", R::backwards));
   CAD_CHECK(no("(0, 0), (10, 0), (10, 20), (-4, 20), (-4, 30), (0, 30)", R::bad_radius));
   // The values are fixed: the report prints them from a table.
