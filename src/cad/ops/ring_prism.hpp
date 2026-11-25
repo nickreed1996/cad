@@ -1,6 +1,6 @@
 // The solid over a cad::geom::Ring: make_ring_prism builds the prism whose profile is a ring whose
-// edges are lines and anticlockwise arcs — two plane ends, a plane side over every line edge and a
-// cylinder side over every arc edge.
+// edges are lines and arcs running either way — two plane ends, a plane side over every line edge
+// and a cylinder side over every arc edge.
 //
 // This is the body the extrude op will make for a `corner_radius` profile and for round profiles
 // (D-015); wiring it into the op is a later task. For straight-sided profiles make_prism is the one
@@ -21,10 +21,21 @@
 // A side is a Plane over a line edge and a Cylinder over an arc edge; the bottom and top edge over
 // an arc ring edge carries a Circle, every other edge a Line.
 //
-// No face is reversed and no circle frame is flipped, because prism_topology runs every bottom and
-// top edge WITH the ring — its v0 is the ring edge's start point — and a ring's arcs are
-// anticlockwise in the ring's own coordinates, which is the base plane's positive side. So the
-// circle frames and the cylinder's axis already point the way the faces need them to.
+// For an anticlockwise arc no face is reversed and no circle frame is flipped, because
+// prism_topology runs every bottom and top edge WITH the ring — its v0 is the ring edge's start
+// point — and such an arc is anticlockwise in the ring's own coordinates, which is the base plane's
+// positive side. So the circle frames and the cylinder's axis already point the way the faces need
+// them to.
+//
+// A clockwise arc is the one exception: t1 < t0, so the ring runs from t0 DOWN to t1 about its
+// center. That is the shape filleted_polygon_ring gives a rounded inside corner (D-020). Its side
+// is the same Cylinder with the face marked reversed: a cylinder's normal points away from its axis,
+// and over an inside corner the material is on that side, so the face's outward direction is toward
+// the axis. Its bottom edge k and top edge 2m + k carry a Circle whose frame is flipped — x_dir
+// kept, y_dir and normal negated — over the angle range -t0 to -t1. In the flipped frame the point
+// at angle s is the base frame's point at angle -s, so the ring's run from t0 down to t1 becomes a
+// run from -t0 up to -t1: the curve at -t0 is still the arc's start point, and the edge's parameter
+// increases along the edge.
 //
 // The caller must guarantee what is not checked here: that `ring` is closed (edge k ends where
 // edge k + 1 starts), simple and anticlockwise. Rings come from a ring constructor, which
@@ -69,7 +80,7 @@ struct RingPrismBuild {
   cad::topo::Body body;
 };
 
-// The solid over `ring`, a closed profile of lines and anticlockwise arcs.
+// The solid over `ring`, a closed profile of lines and arcs running either way.
 //
 // Inputs: `ring`, in the coordinates of `base` (ring x along base.x_dir, ring y along base.y_dir);
 // `base`, the plane the profile lies in; `height`, the distance in mm the solid grows from the base
@@ -79,7 +90,7 @@ struct RingPrismBuild {
 // Returns the error and, on success, the Body: 2m vertices, 3m edges, m + 2 faces with m =
 // ring.edges.size(), as tabulated at the top of this file. Checks in this order: tol, height, then
 // the ring (m < 3, or an edge with a non-finite start point, or an arc with a non-finite center,
-// radius, t0 or t1, or a radius that is not > 0, or a t1 that is not > t0). A line edge's center,
+// radius, t0 or t1, or a radius that is not > 0, or a t1 equal to t0). A line edge's center,
 // radius, t0 and t1 are never read. Not noexcept: the body's vectors may allocate.
 inline RingPrismBuild make_ring_prism(const cad::geom::Ring& ring, const cad::geom::Plane& base,
                                       double height, double tol) {
@@ -104,7 +115,7 @@ inline RingPrismBuild make_ring_prism(const cad::geom::Ring& ring, const cad::ge
     }
     if (e.arc && (!std::isfinite(e.center.x) || !std::isfinite(e.center.y) ||
                   !std::isfinite(e.radius) || !std::isfinite(e.t0) || !std::isfinite(e.t1) ||
-                  !(e.radius > 0.0) || !(e.t1 > e.t0))) {
+                  !(e.radius > 0.0) || !(e.t1 > e.t0 || e.t1 < e.t0))) {
       out.error = RingPrismError::bad_ring;
       return out;
     }
@@ -145,6 +156,7 @@ inline RingPrismBuild make_ring_prism(const cad::geom::Ring& ring, const cad::ge
           b, cad::geom::Cylinder{cad::geom::Plane{cad::geom::point_at(base, e.center.x, e.center.y),
                                                   base.x_dir, base.y_dir, base.normal},
                                  e.radius});
+      b.faces[2 + k].reversed = e.t1 < e.t0;
     }
   }
 
@@ -166,13 +178,12 @@ inline RingPrismBuild make_ring_prism(const cad::geom::Ring& ring, const cad::ge
       be.t0 = 0.0;
       be.t1 = cad::math::length(z - a);
     } else {
-      be.curve = cad::topo::add_curve(b, cad::geom::Circle{
-                                             cad::geom::Plane{cad::geom::point_at(base, e.center.x,
-                                                                                  e.center.y),
-                                                              base.x_dir, base.y_dir, base.normal},
-                                             e.radius});
-      be.t0 = e.t0;
-      be.t1 = e.t1;
+      const bool cw = e.t1 < e.t0;
+      const cad::geom::Plane frame{cad::geom::point_at(base, e.center.x, e.center.y), base.x_dir,
+                                   cw ? -base.y_dir : base.y_dir, cw ? -base.normal : base.normal};
+      be.curve = cad::topo::add_curve(b, cad::geom::Circle{frame, e.radius});
+      be.t0 = cw ? -e.t0 : e.t0;
+      be.t1 = cw ? -e.t1 : e.t1;
     }
   }
   for (std::size_t k = 0; k < m; ++k) {
@@ -203,13 +214,13 @@ inline RingPrismBuild make_ring_prism(const cad::geom::Ring& ring, const cad::ge
       be.t0 = 0.0;
       be.t1 = cad::math::length(z - a);
     } else {
-      be.curve = cad::topo::add_curve(
-          b, cad::geom::Circle{cad::geom::Plane{
-                       cad::geom::point_at(base, e.center.x, e.center.y) + up, base.x_dir,
-                       base.y_dir, base.normal},
-                   e.radius});
-      be.t0 = e.t0;
-      be.t1 = e.t1;
+      const bool cw = e.t1 < e.t0;
+      const cad::geom::Plane frame{cad::geom::point_at(base, e.center.x, e.center.y) + up,
+                                   base.x_dir, cw ? -base.y_dir : base.y_dir,
+                                   cw ? -base.normal : base.normal};
+      be.curve = cad::topo::add_curve(b, cad::geom::Circle{frame, e.radius});
+      be.t0 = cw ? -e.t0 : e.t0;
+      be.t1 = cw ? -e.t1 : e.t1;
     }
   }
 
