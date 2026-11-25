@@ -6,7 +6,7 @@
 //   kind with a runner does; the hole's other keywords are as they were;
 // - unknown_statement and the build no longer stop at them, and still stop at a near miss;
 // - error_name(HoleError): values 8, 9 and 10 are counterbore, counterbore_small and
-//   extra_counterbore; the first eight are unchanged; 11 on is "unknown".
+//   extra_counterbore; the first eight are unchanged; 15 on is "unknown" (11 to 14 are T-305's).
 #include "cad/model/op_statements.hpp"
 #include "cad_test.hpp"
 
@@ -113,7 +113,7 @@ CAD_TEST(the_hole_error_names) {
   const std::string_view want[] = {"none", "missing_type", "duplicate_type", "bad_type", "unknown_type", "unknown_thread",
                                    "diameter", "extra_diameter", "counterbore", "counterbore_small", "extra_counterbore"};
   for (std::uint8_t i = 0; i < 11u; ++i) CAD_CHECK(m::error_name(static_cast<E>(i)) == want[i]);
-  for (const int i : {11, 12, 100, 255}) CAD_CHECK(m::error_name(static_cast<E>(i)) == "unknown");
+  for (const int i : {15, 16, 100, 255}) CAD_CHECK(m::error_name(static_cast<E>(i)) == "unknown");
   // The other tables are untouched.
   CAD_CHECK(m::error_name(m::RunError::hole_type) == "hole_type" && m::error_name(m::ArgError::not_positive) == "not_positive");
 }

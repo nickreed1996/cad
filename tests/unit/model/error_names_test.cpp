@@ -69,7 +69,7 @@ CAD_TEST(profile_error) {
 // PatternError: checked in pattern_skip_test.cpp (T-224), with the list that ends in all_skipped.
 
 CAD_TEST(hole_error) {
-  CAD_CHECK(spelled<m::HoleError>({"none", "missing_type", "duplicate_type", "bad_type", "unknown_type", "unknown_thread", "diameter", "extra_diameter", "counterbore", "counterbore_small", "extra_counterbore"}));
+  CAD_CHECK(spelled<m::HoleError>({"none", "missing_type", "duplicate_type", "bad_type", "unknown_type", "unknown_thread", "diameter", "extra_diameter", "counterbore", "counterbore_small", "extra_counterbore", "countersink", "countersink_small", "countersink_angle", "extra_countersink"}));
 }
 
 CAD_TEST(run_error) {
