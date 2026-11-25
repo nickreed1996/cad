@@ -24,9 +24,10 @@ what are its faces called, and how is the cone built in the kernel?
    the diameter of the cone at the face — the number a drawing gives and a gauge measures.
    `countersink_angle` is the cone's included angle (between opposite sides), as drawings and
    cutters name it: 90deg for metric flat-head screws, 82deg for inch ones. It may be left out
-   and is then 90deg. It must be above 0 and below 180deg.
-2. Refused, like D-025: `countersink_diameter` missing or bad, or a bad `countersink_angle`
-   (`countersink`); a countersink not wider than the hole (`countersink_small`); either statement
+   and is then 90deg. It must be above 0 and below 180deg, and it must carry an angle unit: a
+   plain `90` could mean degrees or radians, and a guess would cut the wrong cone.
+2. Refused, like D-025: `countersink_diameter` missing or bad (`countersink`); a bad
+   `countersink_angle` (`countersink_angle`); a countersink not wider than the hole (`countersink_small`); either statement
    on a hole of another kind (`extra_countersink`).
 3. Geometry: the hole is cut first, as a round recess. Its wall is then split by a circle at the
    depth where the cone reaches the hole's radius, `(countersink_diameter - diameter) / 2 /
