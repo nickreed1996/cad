@@ -60,6 +60,7 @@
 #include "cad/model/params.hpp"
 #include "cad/model/part_statements.hpp"
 #include "cad/model/process.hpp"
+#include "cad/model/run_contour.hpp"
 #include "cad/model/run_extrude.hpp"
 #include "cad/model/run_hole.hpp"
 #include "cad/model/run_ops.hpp"
@@ -107,13 +108,16 @@ struct BuildResult {
   RunResult run{};
 };
 
-// True for the op kinds with a runner: face_mill, pocket, hole and extrude. False for every other kind.
+// True for the op kinds with a runner: face_mill, pocket, hole, extrude and contour. False for every
+// other kind.
 inline bool has_runner(OpKind k) noexcept {
-  return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole || k == OpKind::extrude;
+  return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole ||
+         k == OpKind::extrude || k == OpKind::contour;
 }
 
-// The runner for op.kind: run_face_mill, run_pocket, run_hole or run_extrude, with the same arguments,
-// returning its result. Precondition: has_runner(op.kind) (anything else is given to run_hole).
+// The runner for op.kind: run_face_mill, run_pocket, run_hole, run_extrude or run_contour, with the
+// same arguments, returning its result. Precondition: has_runner(op.kind) (anything else is given to
+// run_hole).
 inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& op) {
   switch (op.kind) {
     case OpKind::face_mill:
@@ -122,6 +126,8 @@ inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& 
       return run_pocket(state, ctx, op);
     case OpKind::extrude:
       return run_extrude(state, ctx, op);
+    case OpKind::contour:
+      return run_contour(state, ctx, op);
     default:
       return run_hole(state, ctx, op);
   }
