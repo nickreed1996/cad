@@ -1052,3 +1052,6 @@ cad_add_test(ops_shaft_roles SOURCES unit/ops/shaft_roles_test.cpp
              REQUIRES src/cad/ops/shaft_roles.hpp agent-notes/T-282.md)
 cad_add_test(model_profile_stair SOURCES unit/model/profile_stair_test.cpp
              REQUIRES src/cad/model/profile_stair.hpp src/cad/ops/shaft_solid.hpp agent-notes/T-283.md)
+cad_add_test(model_run_revolve SOURCES unit/model/run_revolve_test.cpp
+             REQUIRES src/cad/model/run_revolve.hpp src/cad/model/profile_stair.hpp src/cad/ops/shaft_roles.hpp
+                      agent-notes/T-284.md)
