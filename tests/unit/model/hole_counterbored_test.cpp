@@ -179,7 +179,7 @@ CAD_TEST(the_other_kinds_as_before) {
     CAD_CHECK(x.parsed && x.r.error == HoleError::none && x.r.kind == HoleKind::tapped && near(x.r.drill_diameter, 4.2));
     CAD_CHECK(!(x.r.counterbore_diameter > 0.0) && !(x.r.counterbore_depth > 0.0));
   }
-  CAD_CHECK(fails(read("    type countersunk\n    diameter 5\n"), HoleError::unknown_type, 4, "type"));
+  CAD_CHECK(fails(read("    type spotfaced\n    diameter 5\n"), HoleError::unknown_type, 4, "type"));
   CAD_CHECK(fails(read("    type Counterbored\n    diameter 5\n"), HoleError::unknown_type, 4, "type"));
   // The enumerators keep their values; the new ones follow.
   CAD_CHECK(static_cast<int>(HoleKind::reamed) == 2 && static_cast<int>(HoleKind::counterbored) == 3);
