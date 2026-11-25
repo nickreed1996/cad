@@ -2,10 +2,10 @@
 // curves its edges use, and the edges themselves (docs/algorithms/step.md, "The entity subset"). The
 // second half — faces, shell and solid — refers to the instance numbers returned here.
 //
-// What phase 1 refuses. Only plane and cylinder surfaces and line and circle curves are written: no op
-// makes a body with any other yet, and a file another tool misreads is worse than a clear refusal that
-// names the face or the edge at fault. A body must have exactly one live shell: MANIFOLD_SOLID_BREP
-// holds one closed shell, and a body with voids needs BREP_WITH_VOIDS, later.
+// What phase 1 refuses. Only plane, cylinder and cone surfaces and line and circle curves are written:
+// no op makes a body with any other yet, and a file another tool misreads is worse than a clear refusal
+// that names the face or the edge at fault. A body must have exactly one live shell:
+// MANIFOLD_SOLID_BREP holds one closed shell, and a body with voids needs BREP_WITH_VOIDS, later.
 //
 // The order. Vertices, then lines, then circles, then edges. Every VERTEX_POINT refers to a
 // CARTESIAN_POINT added just before it and every EDGE_CURVE names a vertex and a curve already in the
@@ -57,16 +57,17 @@ struct StepBrepIds {
 };
 
 // Whether phase 1 can write body, returning at the first failure: each live face in index order, and
-// one whose surface.kind is neither plane nor cylinder gives {surface, face index}; then each live edge,
-// and one whose curve.kind is neither line nor circle gives {curve, edge index}; then the live shells,
-// and a count other than 1 gives {shells, that count}. Otherwise {none, 0}. Dead records are never
-// looked at. In: body, read only, so it can be shared between threads.
+// one whose surface.kind is neither plane, cylinder nor cone gives {surface, face index}; then each live
+// edge, and one whose curve.kind is neither line nor circle gives {curve, edge index}; then the live
+// shells, and a count other than 1 gives {shells, that count}. Otherwise {none, 0}. Dead records are
+// never looked at. In: body, read only, so it can be shared between threads.
 inline StepBrepCheck step_brep_check(const topo::Body& body) {
   for (std::size_t i = 0; i < body.faces.size(); ++i) {
     if (!body.faces[i].alive)
       continue;
     const topo::SurfaceKind kind = body.faces[i].surface.kind;
-    if (kind != topo::SurfaceKind::plane && kind != topo::SurfaceKind::cylinder)
+    if (kind != topo::SurfaceKind::plane && kind != topo::SurfaceKind::cylinder &&
+        kind != topo::SurfaceKind::cone)
       return {StepBrepError::surface, static_cast<std::uint32_t>(i)};
   }
   for (std::size_t i = 0; i < body.edges.size(); ++i) {
