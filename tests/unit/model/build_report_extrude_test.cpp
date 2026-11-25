@@ -154,8 +154,8 @@ CAD_TEST(nothing_to_start_from) {
   b.error = m::BuildError::no_process;
   b.stmt = p.tree.root;
   CAD_CHECK(m::build_message(p.tree, b) ==
-            "no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an `op extrude` as its first op");
+            "no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an `op extrude` or `op revolve` as its first op");
   CAD_CHECK(m::build_error_line(p.tree, b, "x.part") ==
             "x.part:1:1: error: no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an "
-            "`op extrude` as its first op\n");
+            "`op extrude` or `op revolve` as its first op\n");
 }
