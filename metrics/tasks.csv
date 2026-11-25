@@ -295,3 +295,4 @@ T-291,2026-11-25,S,1,pass,none,4014,passed first round; new 157-line header foll
 T-292,2026-11-25,S,1,pass,none,4175,passed first round; small new header
 T-296,2026-11-25,S,1,pass,none,4206,passed first round; new 116-line header
 T-294,2026-11-25,M,1,pass,none,5774,passed first round; ran cold (template reused 0); supervisor updated two older tests as planned
+T-297,2026-11-25,S,1,pass,none,5549,passed first round; ran cold (template reused 0); supervisor updated the cone disc test as planned
