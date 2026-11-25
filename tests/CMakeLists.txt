@@ -1081,3 +1081,5 @@ cad_add_test(ops_axis_clear SOURCES unit/ops/axis_clear_test.cpp
              REQUIRES src/cad/ops/axis_clear.hpp agent-notes/T-296.md)
 cad_add_test(ops_recess_axis SOURCES unit/ops/recess_axis_test.cpp
              REQUIRES src/cad/ops/axis_clear.hpp agent-notes/T-297.md)
+cad_add_test(ops_recess_floor SOURCES unit/ops/recess_floor_test.cpp
+             REQUIRES agent-notes/T-298.md)
