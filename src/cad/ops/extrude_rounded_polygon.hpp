@@ -1,22 +1,28 @@
-// cad/ops/extrude_rounded_polygon.hpp -- extrudes a polygon profile whose convex corners are
-// rounded off a coordinate plane, and names every face of the solid by the file's points and edges.
+// cad/ops/extrude_rounded_polygon.hpp -- extrudes a polygon profile whose every corner is rounded
+// off a coordinate plane, and names every face of the solid by the file's points and edges.
 //
-// The pieces are rounded_polygon_ring (round the corners of a flat polygon) and make_ring_prism
+// The pieces are filleted_polygon_ring (round every corner of a flat polygon) and make_ring_prism
 // (build the solid over a ring on any plane). This joins them and does the naming.
 //
 //     L = (0,0) (60,0) (60,20) (20,20) (20,50) (0,50)        // point 4 is the reflex corner
 //     extrude_rounded_polygon(L, 4.0, 2, 0.0, 5.0, 1e-6).roles
-//     // end start corner[1] side[1] corner[2] side[2] corner[3] side[3] side[4] corner[5] side[5]
-//     // corner[6] side[6]
+//     // end start corner[1] side[1] corner[2] side[2] corner[3] side[3] corner[4] side[4]
+//     // corner[5] side[5] corner[6] side[6]
 //
 // (u, v) is the profile coordinate, the same as for extrude_polygon: the part point is
 // {offset, u, v} on axis 0 (the YZ plane), {u, offset, v} on axis 1 (XZ) and {u, v, offset} on
 // axis 2 (XY). Only axis 1 swaps them: make_ring_prism needs a right-handed frame whose normal is
 // +axis, and the frame whose normal is +Y runs Z then X, so on XZ the ring's x is v and its y is u.
 //
-// The rounded corners are the convex ones, the outside corners of the solid. A reflex corner stays
-// sharp and gets no face of its own, so its point number never appears in a corner[...] name --
-// point 4 above has corners for points 1, 2, 3, 5 and 6 only.
+// Every corner gets an arc, reflex corners too (D-020). The profile is the outside of the material,
+// so its reflex corners are the inside corners of the solid -- the ones no cutter can leave sharp.
+// A reflex corner's face is a reversed cylinder with the material outside it, its arc running
+// clockwise where a convex corner's runs anticlockwise. Point 4 above is reflex and still gets
+// corner[4], between side[3] and side[4], so every point number names a corner.
+//
+// A pocket's polygon is the other case: there the profile bounds a recess, and its convex corners
+// are the ones a round cutter leaves, so the recess ops keep calling rounded_polygon_ring, which
+// rounds the convex corners only.
 //
 // Faces are numbered by the file's points and edges, not by the ring's order, because the same
 // file read with its points the other way round, or on a plane that turns the winding, must give
@@ -25,10 +31,11 @@
 // side is walked from its far end; the roles loop below turns both back into file numbers.
 //
 // Face order: end, start, then per ring corner its arc and the side leaving it.
-// Cost: rounded_polygon_ring's O(n^2) over the profile points, then make_ring_prism over the ring.
+// Cost: filleted_polygon_ring's O(n^2) over the profile points, then make_ring_prism over the ring.
 // Thread safety: builds and returns new values, reads no shared state.
 //
-// D-015 (corner_radius), D-004 (the checks and the sums run in the fixed order written here).
+// D-015 (corner_radius), D-020 (an outline rounds every corner), D-004 (the checks and the sums run
+// in the fixed order written here).
 
 #pragma once
 
@@ -41,10 +48,10 @@
 #include <utility>
 #include <vector>
 
+#include "cad/geom/filleted_polygon_ring.hpp"
 #include "cad/geom/plane.hpp"
 #include "cad/geom/polygon_ring.hpp"
 #include "cad/geom/ring2.hpp"
-#include "cad/geom/rounded_polygon_ring.hpp"
 #include "cad/math/point2.hpp"
 #include "cad/math/point3.hpp"
 #include "cad/math/vec3.hpp"
@@ -65,15 +72,17 @@ struct ExtrudeRoundedPolygonResult {
   std::vector<std::string> roles;
 };
 
-// Builds the solid of a polygon with rounded convex corners, extruded from a coordinate plane.
+// Builds the solid of a polygon with every corner rounded, extruded from a coordinate plane. A
+// reflex corner gets an arc like any other; see the file header for what its face is.
 // points[i] is the profile point (u, v) in mm, in either winding, mapped to the part as described
 // in the file header; radius is the corner radius in mm; axis is 0 (YZ), 1 (XZ) or 2 (XY); offset
 // is the plane's coordinate in mm; height is the extrusion length in mm; tol is the tolerance in mm
 // used for the ring and the prism. The checks run in this order and the first failure ends the
 // call: tol, axis, offset, height, the ring (ExtrudeError::ring), the prism (ExtrudeError::prism).
 // Returns the solid and one role per face: end, start, then per ring corner its arc corner[p] and
-// the side leaving it side[e], both numbered by the file's points and edges. A corner radius that
-// does not fit the polygon is the ring's bad_radius or too_round.
+// the side leaving it side[e], both numbered by the file's points and edges. Every point gets a
+// corner[p], reflex points included. A corner radius that does not fit the polygon -- counting the
+// rounding at a reflex corner -- is the ring's bad_radius or too_round.
 inline ExtrudeRoundedPolygonResult extrude_rounded_polygon(
     std::span<const std::array<double, 2>> points, double radius, std::uint8_t axis,
     double offset, double height, double tol) {
@@ -120,7 +129,7 @@ inline ExtrudeRoundedPolygonResult extrude_rounded_polygon(
     p[k] = q[idx[k]];
   }
 
-  const cad::geom::RingResult rr = cad::geom::rounded_polygon_ring(p, radius);
+  const cad::geom::RingResult rr = cad::geom::filleted_polygon_ring(p, radius);
   if (rr.error != cad::geom::RingError::none) {
     out.error = ExtrudeError::ring;
     out.ring = rr.error;
