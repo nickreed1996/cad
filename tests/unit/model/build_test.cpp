@@ -168,7 +168,7 @@ CAD_TEST(runners) {
   CAD_CHECK(m::has_runner(m::OpKind::face_mill) && m::has_runner(m::OpKind::pocket) && m::has_runner(m::OpKind::hole));
   CAD_CHECK(m::has_runner(m::OpKind::extrude));
   for (const m::OpKind k : {m::OpKind::slot, m::OpKind::edge_break,
-                            m::OpKind::revolve, m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell,
+                            m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell,
                             m::OpKind::fillet, m::OpKind::chamfer, m::OpKind::boolean, m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
   // run_op dispatches on the kind: a pocket op given to run_op runs the pocket runner.
@@ -256,7 +256,7 @@ CAD_TEST(errors) {
   }
   {  // an op with no runner, in a file whose stock is too thin: the runner check comes first, and no
      // op runs
-    const Parsed p = parse(head("block(100, 60, 0.000001)") + "  op revolve \"e\" {\n  }\n}\n");
+    const Parsed p = parse(head("block(100, 60, 0.000001)") + "  op sweep \"e\" {\n  }\n}\n");
     CAD_REQUIRE(p.ok);
     const m::BuildResult r = build(p);
     CAD_CHECK(r.error == m::BuildError::unsupported && r.op == 1u && line(p, r.stmt) == 9u && r.state.names.empty());

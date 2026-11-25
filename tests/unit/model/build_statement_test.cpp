@@ -131,11 +131,11 @@ CAD_TEST(order_of_the_build_errors) {
                      "}\n") == "p.part:1:1: error: units: missing\n");
   CAD_CHECK(line_for(part(bad + "  op pocket \"slot\" {\n  }\n")) == "p.part:15:3: error: op: duplicate\n");
   // An op kind that cannot be built yet is reported first, even when it comes later in the file.
-  CAD_CHECK(line_for(part(bad + "  op revolve \"e\" {\n    whatever 1\n  }\n")) ==
-            "p.part:15:3: error: op revolve cannot be built yet\n");
+  CAD_CHECK(line_for(part(bad + "  op sweep \"e\" {\n    whatever 1\n  }\n")) ==
+            "p.part:15:3: error: op sweep cannot be built yet\n");
   // ... and its own statements are never called unknown.
-  CAD_CHECK(line_for(part("  op revolve \"e\" {\n    whatever 1\n  }\n")) ==
-            "p.part:9:3: error: op revolve cannot be built yet\n");
+  CAD_CHECK(line_for(part("  op sweep \"e\" {\n    whatever 1\n  }\n")) ==
+            "p.part:9:3: error: op sweep cannot be built yet\n");
   // Before the stock is made: a stock that cannot be made is reported after it.
   CAD_CHECK(line_for(part(bad, "block(100, 60, 0.000001)")) == "p.part:13:5: error: unknown statement in this op: skip\n");
   CAD_CHECK(line_for(part("", "block(100, 60, 0.000001)")) == "p.part:3:3: error: stock: too_thin\n");

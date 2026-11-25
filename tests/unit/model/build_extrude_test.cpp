@@ -127,7 +127,7 @@ CAD_TEST(still_no_process) {
   // No op at all; a first op that is not an extrude; an extrude that is not the first op.
   for (const std::string& rest : {std::string(""), std::string(kTop), std::string(kTop) + kPocket,
                                   std::string(kTop) + kPocket + kPlate,
-                                  std::string(kTop) + "  op revolve \"r\" {\n  }\n" + kPlate}) {
+                                  std::string(kTop) + "  op sweep \"r\" {\n  }\n" + kPlate}) {
     const Built b = build(rest);
     CAD_REQUIRE(b.parsed);
     CAD_CHECK(b.r.error == m::BuildError::no_process && b.r.stmt == b.tree.root);
@@ -191,8 +191,7 @@ CAD_TEST(a_failing_extrude_leaves_nothing) {
 
 CAD_TEST(the_statements_of_an_extrude) {
   CAD_CHECK(m::has_runner(m::OpKind::extrude));
-  for (const m::OpKind k : {m::OpKind::slot, m::OpKind::edge_break, m::OpKind::revolve,
-                            m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell, m::OpKind::fillet,
+  for (const m::OpKind k : {m::OpKind::slot, m::OpKind::edge_break, m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell, m::OpKind::fillet,
                             m::OpKind::chamfer, m::OpKind::boolean, m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
   for (const char* k : {"plane", "offset", "profile", "height", "corner_radius", "was"})
@@ -201,7 +200,7 @@ CAD_TEST(the_statements_of_an_extrude) {
                         "heights", "", "extrude"})
     CAD_CHECK(!m::op_takes(m::OpKind::extrude, k));
   // The other kinds are as they were.
-  CAD_CHECK(m::op_takes(m::OpKind::revolve, "anything") && m::op_takes(m::OpKind::pocket, "corner_radius"));
+  CAD_CHECK(m::op_takes(m::OpKind::sweep, "anything") && m::op_takes(m::OpKind::pocket, "corner_radius"));
   CAD_CHECK(!m::op_takes(m::OpKind::pocket, "plane") && !m::op_takes(m::OpKind::hole, "height"));
   CAD_CHECK(!m::op_takes(m::OpKind::face_mill, "offset"));
 
@@ -225,7 +224,7 @@ CAD_TEST(the_statements_of_an_extrude) {
     CAD_CHECK(b.r.error == m::BuildError::none && b.r.state.names.size() == 6u && b.r.state.names[0] == "body.end");
   }
   {  // a kind with no runner is still refused first, whatever the part starts from
-    const Built b = build(std::string(kPlate) + "  op revolve \"r\" {\n    whatever 1\n  }\n");
+    const Built b = build(std::string(kPlate) + "  op sweep \"r\" {\n    whatever 1\n  }\n");
     CAD_REQUIRE(b.parsed);
     CAD_CHECK(b.r.error == m::BuildError::unsupported && b.r.op == 1u && line(b, b.r.stmt) == 7u);
   }
