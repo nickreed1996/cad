@@ -31,6 +31,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-023](D-023-turned-profile.md) | A revolve profile is a chain of cylinder and cone sections, with a shoulder only where two do not meet; walls stay `side[k]` | Accepted |
 | [D-024](D-024-reamed-holes.md) | `type reamed` takes a `diameter`, cuts like a drilled hole, keeps the depth ratio and gets no drill-size check | Accepted |
 | [D-025](D-025-counterbored-holes.md) | `type counterbored` adds `counterbore_diameter` and `counterbore_depth`; cut as a recess in a recess; faces `counterbore` and `seat` | Accepted |
+| [D-026](D-026-countersunk-holes.md) | `type countersunk` adds `countersink_diameter` and `countersink_angle` (included, default 90deg); the hole's wall is split and its upper part becomes a cone; face `countersink` | Accepted |
 
 ## Template
 ```
