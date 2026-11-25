@@ -285,3 +285,5 @@ T-283,2026-11-24,S,1,pass,none,3947,passed first round
 T-285,2026-11-24,S,1,pass,none,2786,passed first round; template reused 0 so do not compare its time; supervisor updated two existing tests
 T-284,2026-11-25,M,1,pass,none,3746,passed first round
 T-286,2026-11-25,S,1,pass,none,2745,passed first round; ran alone; supervisor updated seven existing tests
+T-287,2026-11-25,S,1,pass,none,5010,passed first round; one condition plus header comments took 5010 s
+T-288,2026-11-25,S,1,pass,none,4650,passed first round; supervisor updated two existing tests
