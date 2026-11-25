@@ -149,7 +149,7 @@ CAD_TEST(errors) {
   CAD_CHECK(fails(src_of("    type tapped M5\n"), 2, HoleError::bad_type, 3));
   CAD_CHECK(fails(src_of("    type tapped \"M5\" \"M6\"\n"), 2, HoleError::bad_type, 3));
   // Unknown kinds and threads (expr = the name or the string).
-  CAD_CHECK(fails(src_of("    type reamed\n"), 2, HoleError::unknown_type, 3, 4, 10));
+  CAD_CHECK(fails(src_of("    type bored\n"), 2, HoleError::unknown_type, 3, 4, 10));
   CAD_CHECK(fails(src_of("    type Drilled\n"), 2, HoleError::unknown_type, 3, 4, 10));
   CAD_CHECK(fails(src_of("    type tapped \"M7\"\n"), 2, HoleError::unknown_thread, 3, 4, 17));
   CAD_CHECK(fails(src_of("    type tapped \"M5x0.75\"\n"), 2, HoleError::unknown_thread, 3, 4, 17));
