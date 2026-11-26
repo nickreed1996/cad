@@ -1,0 +1,86 @@
+# check_cad_bom.cmake — acceptance test for T-329 (ctest cli_cad_bom).
+#
+# Runs `cad bom` in a fresh scratch directory and checks exit statuses, stdout and stderr exactly:
+# - an assembly: its bill of materials (status 0), with and without `--`;
+# - status 1: a file that cannot be read, does not parse, is not an assembly, has a bad use or a
+#   bad instance statement;
+# - status 2: usage errors (the message and the usage).
+#
+# Usage: cmake -DEXE=<path to cad> -DWORK=<scratch dir> [-DLAUNCHER=<cmd|arg|...>] -P check_cad_bom.cmake
+
+if(NOT EXE OR NOT WORK)
+  message(FATAL_ERROR "EXE and WORK must be set")
+endif()
+string(REPLACE "|" ";" launcher "${LAUNCHER}")
+file(REMOVE_RECURSE "${WORK}")
+file(MAKE_DIRECTORY "${WORK}")
+file(WRITE "${WORK}/enclosure.asm"
+     "assembly \"enclosure\" {\n"
+     "  use part bracket from \"parts/bracket.part\" rev \"v1.2\"\n"
+     "  use part lid from \"lid.part\"\n"
+     "\n"
+     "  instance lid \"top\" at(0, 0, 40)\n"
+     "  instance bracket \"left\" at(0, 0, 0)\n"
+     "  instance bracket \"right\" at(200, 0, 0) rotate(Z, 180deg)\n"
+     "}\n")
+file(WRITE "${WORK}/bad.asm" "assembly \"a\" {\n")
+file(WRITE "${WORK}/p.part" "part \"p\" {\n  units mm\n}\n")
+file(WRITE "${WORK}/use.asm" "assembly \"a\" {\n  use part a from \"a.step\"\n}\n")
+file(WRITE "${WORK}/inst.asm" "assembly \"a\" {\n  use part a from \"a.part\"\n  instance b \"i\" at(0, 0, 0)\n}\n")
+file(WRITE "${WORK}/-x.asm" "assembly \"a\" {\n}\n")
+
+set(failures "")
+set(usage "usage: cad fmt [--check] [--] [FILE...]\n       cad build [--names] [-o OUT.stl] [--] FILE\n")
+string(APPEND usage "       cad diff [--faces | --checks | --geometry] [--] OLD NEW\n")
+string(APPEND usage "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE\n")
+string(APPEND usage "       cad check [--all] [--rules FILE] [--] FILE\n")
+string(APPEND usage "       cad export [-o OUT] [--face NAME] [--] FILE\n")
+string(APPEND usage "       cad names [--] FILE\n")
+string(APPEND usage "       cad explain [--] FILE NAME\n")
+string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
+string(APPEND usage "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n")
+string(APPEND usage "       cad bom [--] FILE\n")
+
+# run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
+function(run name want_rc want_out want_err)
+  cmake_parse_arguments(R "" "" "ARGS" ${ARGN})
+  execute_process(COMMAND ${launcher} "${EXE}" ${R_ARGS}
+                  WORKING_DIRECTORY "${WORK}"
+                  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "${want_rc}")
+    list(APPEND failures "${name}: status ${rc}, want ${want_rc} (stderr: ${err})")
+  endif()
+  if(NOT out STREQUAL "${want_out}")
+    list(APPEND failures "${name}: stdout [${out}], want [${want_out}]")
+  endif()
+  if(NOT err STREQUAL "${want_err}")
+    list(APPEND failures "${name}: stderr [${err}], want [${want_err}]")
+  endif()
+  set(failures "${failures}" PARENT_SCOPE)
+endfunction()
+
+set(bill "qty  part     file                rev   instances\n")
+string(APPEND bill "2    bracket  parts/bracket.part  v1.2  left, right\n")
+string(APPEND bill "1    lid      lid.part            -     top\n")
+string(APPEND bill "3 instances of 2 parts\n")
+set(none "qty  part  file  rev  instances\n0 instances of 0 parts\n")
+
+run(enclosure 0 "${bill}" "" ARGS bom enclosure.asm)
+run(enclosure_ddash 0 "${bill}" "" ARGS bom -- enclosure.asm)
+run(dash_file 0 "${none}" "" ARGS bom -- -x.asm)
+
+run(cannot_read 1 "" "cad bom: cannot read 'missing.asm'\n" ARGS bom missing.asm)
+run(does_not_parse 1 "" "bad.asm:2:1: error: expected '}'\n" ARGS bom bad.asm)
+run(not_an_assembly 1 "" "p.part:1:1: error: not an assembly: cad bom lists the parts of `assembly` files\n" ARGS bom p.part)
+run(bad_use 1 "" "use.asm:2:3: error: use: bad_path\n" ARGS bom use.asm)
+run(bad_instance 1 "" "inst.asm:3:3: error: instance: unknown_part\n" ARGS bom inst.asm)
+
+run(no_file 2 "" "cad bom: no input file\n${usage}" ARGS bom)
+run(two_files 2 "" "cad bom: more than one input file\n${usage}" ARGS bom a.asm b.asm)
+run(unknown 2 "" "cad bom: unknown option '--all'\n${usage}" ARGS bom --all enclosure.asm)
+run(dash 2 "" "cad bom: unknown option '-x.asm'\n${usage}" ARGS bom -x.asm)
+
+if(failures)
+  string(REPLACE ";" "\n  " text "${failures}")
+  message(FATAL_ERROR "cad bom:\n  ${text}")
+endif()

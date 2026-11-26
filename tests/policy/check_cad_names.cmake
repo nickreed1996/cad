@@ -62,6 +62,12 @@ if(USAGE_MERGE_PATH)
   string(REPLACE "cad merge [-o OUT] [--]" "cad merge [-o OUT] [-p PATH] [--]" usage "${usage}")
 endif()
 
+# With `cad bom` (T-329) the usage has one more line, the last; tests/CMakeLists.txt passes USAGE_BOM once
+# that task's notes exist.
+if(USAGE_BOM)
+  string(APPEND usage "       cad bom [--] FILE\n")
+endif()
+
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
   cmake_parse_arguments(R "" "" "ARGS" ${ARGN})
