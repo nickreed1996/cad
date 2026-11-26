@@ -331,3 +331,4 @@ T-330,2026-11-26,S,1,pass,none,4099,Shared edge-cut runner with run_chamfer (D-0
 T-329,2026-11-26,S,1,pass,none,3287,cad bom wired into the program; one round
 T-331,2026-11-26,S,1,pass,none,3448,op chamfer wired into the build; one round
 T-332,2026-11-26,S,1,pass,none,4202,Mate statement reader (D-034); one round
+T-333,2026-11-26,S,1,pass,none,4046,Fastener statement reader (D-035); one round
