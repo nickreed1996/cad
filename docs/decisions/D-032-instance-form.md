@@ -22,7 +22,10 @@ arguments `rotate` and `Z - 90deg`: a negative angle silently becomes a subtract
    is a lowercase identifier (the rule of a setup's name), because mates refer to an instance's
    faces as `left.mount[1].bore`; it is unique among the assembly's instances.
 3. `at` is required: an instance with no position would stack silently on the origin.
-4. First version: at most one `rotate`. An orientation that needs two turns is a later decision
+4. The angle must carry a unit (`90deg`, `1.2rad`): a plain number is refused, because
+   `rotate(Z, 90)` would be 90 radians. A whole number of quarter turns gives an exact matrix of
+   0, 1 and -1 (T-326), so a part turned by 90 or 180 degrees keeps clean coordinates.
+5. First version: at most one `rotate`. An orientation that needs two turns is a later decision
    (several `rotate` calls applied in order is the intended extension).
 
 ## Why
@@ -33,4 +36,4 @@ arguments, and no grammar change is needed (D-031).
 The SPEC example's `rotate z 180deg` is refused as a malformed statement, not misread.
 
 ## Enforcement
-`model_asm_instances` (T-325).
+`model_asm_instances` (T-325), `model_asm_place` (T-326).
