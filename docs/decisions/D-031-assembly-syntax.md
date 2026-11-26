@@ -14,8 +14,8 @@ same statement form as a part (`keyword arguments`), with these statements:
 
     assembly "enclosure" {
       use part bracket from "parts/bracket.part" rev "v1.2"
-      instance bracket "left"  at (0, 0, 0)
-      instance bracket "right" at (200, 0, 0) rotate Z 180deg
+      instance bracket "left" at(0, 0, 0)
+      instance bracket "right" at(200, 0, 0) rotate(Z, 180deg)
       mate concentric(left.mount[1].bore, right.mount[1].bore)
       fastener "ISO 4762 M5x12" "screw" into left.mount[1].bore
     }
@@ -30,7 +30,7 @@ same statement form as a part (`keyword arguments`), with these statements:
 3. Ranges (`mount[1..4]`) are not added. A fastener or mate names one feature per statement; a
    pattern of them is a later decision that can reuse `pattern` rather than a new index form.
 4. `instance`, `mate` and `fastener` get their own decisions' detail when their first task is
-   written; the forms above are the intended ones and all parse today.
+   written; the forms above are the intended ones and all parse today. `instance` is D-032.
 
 ## Why
 - The grammar is frozen and versioned (docs/lang/grammar.md); every tool that reads a file (fmt,
