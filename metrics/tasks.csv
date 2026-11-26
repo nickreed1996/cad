@@ -312,3 +312,4 @@ T-310,2026-11-25,M,2,pass,timeout,9793,code and comments complete in round 1; ro
 T-312,2026-11-25,S,1,pass,none,5906,passed first round
 T-311,2026-11-25,S,1,pass,none,5946,passed first round; added documented guards for out-of-range ids
 T-315,2026-11-25,S,1,pass,none,3656,passed first round
+T-316,2026-11-25,S,1,pass,none,5220,op slot runner; first round
