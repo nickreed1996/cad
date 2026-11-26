@@ -1109,3 +1109,5 @@ cad_add_test(ops_rim_chamfer SOURCES unit/ops/rim_chamfer_test.cpp
              REQUIRES src/cad/ops/rim_chamfer.hpp agent-notes/T-310.md)
 cad_add_test(model_edge_ref SOURCES unit/model/edge_ref_test.cpp
              REQUIRES src/cad/model/edge_ref.hpp agent-notes/T-309.md agent-notes/T-311.md)
+cad_add_test(ops_ring_clear SOURCES unit/ops/ring_clear_test.cpp
+             REQUIRES src/cad/ops/ring_clear.hpp agent-notes/T-312.md)
