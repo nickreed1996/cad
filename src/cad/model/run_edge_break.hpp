@@ -88,11 +88,11 @@
 // Cost: one copy of the body, plus resolve_edge's O(names + edges) and ring_clear's or wedge_clear's
 // O(faces + their edges); add_rim_chamfer or add_edge_chamfer adds faces and edges to the copy.
 //
-// Thread safety: reads ctx, op, *ctx.tree and ctx.setups, writes `state` (step 10), so one caller at
+// Thread safety: reads ctx, op, *ctx.tree and ctx.setups, writes `state` (steps 6d and 11), so one caller at
 // a time per PartState; two builds of different parts may run in parallel.
 //
 // No hidden tolerance: every comparison uses ctx.tol, and no two doubles are compared with ==
-// (AGENTS.md rule 4) — step 8 compares the axis and sign access_axis reports, not coordinates.
+// (AGENTS.md rule 4) — steps 6b and 9 compare the axis and sign access_axis reports, not coordinates.
 #pragma once
 
 #include <array>
@@ -139,7 +139,7 @@ enum class EdgeBreakError : std::uint8_t {
   bad_corner,    // 15 a straight edge with an end that is not a plain corner of three straight edges
 };
 
-// Run one edge_break op on `state` (the ten steps of this file's header).
+// Run one edge_break op on `state` (the steps of this file's header).
 // In: state, the part so far, changed only on success; ctx, the tree, parameters, file factor, setups
 // and tolerance (ctx.tol, in millimetres, is the only tolerance used); op, the op record, whose
 // op.name prefixes the new face's name and whose op.stmt is the op's statement.
