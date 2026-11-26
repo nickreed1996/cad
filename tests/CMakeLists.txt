@@ -1157,3 +1157,4 @@ cad_add_test(cli_bom_cmd SOURCES unit/cli/bom_cmd_test.cpp REQUIRES src/cad/cli/
 cad_add_test(model_run_chamfer SOURCES unit/model/run_chamfer_test.cpp REQUIRES agent-notes/T-330.md)
 cad_add_test(model_build_chamfer SOURCES unit/model/build_chamfer_test.cpp REQUIRES agent-notes/T-330.md agent-notes/T-331.md)
 cad_add_test(model_asm_mates SOURCES unit/model/asm_mates_test.cpp REQUIRES src/cad/model/asm_mates.hpp agent-notes/T-332.md)
+cad_add_test(model_asm_fasteners SOURCES unit/model/asm_fasteners_test.cpp REQUIRES src/cad/model/asm_fasteners.hpp agent-notes/T-333.md)

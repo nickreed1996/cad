@@ -40,6 +40,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-032](D-032-instance-form.md) | An instance is `instance <part> "<name>" at(x, y, z) [rotate(<axis>, <angle>)]`: calls, so a negative angle cannot become a subtraction | Accepted |
 | [D-033](D-033-op-chamfer.md) | `op chamfer` is `edge_break`'s cut without a setup: `edge a & b`, `size`; the same refusals minus `wrong_side`; face `<op>.chamfer` | Accepted |
 | [D-034](D-034-mate-form.md) | A mate is `mate <kind>(<instance>.<face>, <instance>.<face>)`, kinds `concentric` and `coincident`; a mate is checked against the written positions — no solver moves anything | Accepted |
+| [D-035](D-035-fastener-form.md) | A purchased part is `fastener "<designation>" "<name>" into <instance>.<face>`, one per statement; the designation is kept as written | Accepted |
 
 ## Template
 ```
