@@ -313,3 +313,4 @@ T-312,2026-11-25,S,1,pass,none,5906,passed first round
 T-311,2026-11-25,S,1,pass,none,5946,passed first round; added documented guards for out-of-range ids
 T-315,2026-11-25,S,1,pass,none,3656,passed first round
 T-316,2026-11-25,S,1,pass,none,5220,op slot runner; first round
+T-313,2026-11-25,S,1,pass,none,5439,op edge_break runner; first round
