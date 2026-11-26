@@ -309,3 +309,4 @@ T-308,2026-11-25,S,1,pass,none,4205,passed first round
 T-307,2026-11-25,S,1,pass,none,4423,passed first round; ran cold (template reused 0)
 T-309,2026-11-25,S,1,pass,none,6437,passed first round; two old tests updated at merge as planned
 T-310,2026-11-25,M,2,pass,timeout,9793,code and comments complete in round 1; round 2 wrote the notes only
+T-312,2026-11-25,S,1,pass,none,5906,passed first round
