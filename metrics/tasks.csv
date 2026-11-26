@@ -306,3 +306,4 @@ T-304,2026-11-25,M,2,pass,timeout,8934,round 1 timed out at 6600 s with code and
 T-302,2026-11-25,S,1,pass,none,6602,passed first round; the run hit its 6600 s limit after the notes were written
 T-305,2026-11-25,S,1,pass,none,4034,passed first round; supervisor extended the error name lists in two older tests as planned
 T-308,2026-11-25,S,1,pass,none,4205,passed first round
+T-307,2026-11-25,S,1,pass,none,4423,passed first round; ran cold (template reused 0)
