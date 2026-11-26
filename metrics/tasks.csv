@@ -316,3 +316,5 @@ T-316,2026-11-25,S,1,pass,none,5220,op slot runner; first round
 T-313,2026-11-25,S,1,pass,none,5439,op edge_break runner; first round
 T-314,2026-11-26,S,1,pass,none,4452,op edge_break in the build; five old tests updated at merge as planned
 T-318,2026-11-26,S,1,pass,none,5217,machine envelope check; first round
+T-317,2026-11-26,S,1,pass,none,5363,op slot in the build; seven old tests updated at merge as planned
+T-319,2026-11-26,S,1,pass,none,5539,envelope statement reader; work and notes done but the run hit the time limit while stopping
