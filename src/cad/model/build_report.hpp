@@ -128,12 +128,14 @@ inline std::string_view revolve_error_name(std::uint8_t e) noexcept {
 // The name of an edge_break op's error value: 0 "none"; 1 "not_edge" — the edge statement's argument is
 // not `a & b`; 2 "unknown_face" — a side is not the name of a face; 3 "same_face" — both sides name the
 // same face; 4 "no_edge" — the two faces do not meet; 5 "many_edges" — they meet in more than one edge;
-// 6 "bad_edge" — the edge is not a full circle (straight edges are not built yet); 7 "bad_size" — the
+// 6 "bad_edge" — the edge is neither a full circle nor a straight edge; 7 "bad_size" — the
 // size is not greater than the tolerance; 8 "not_rim" — the circle is not between a plane face and a
 // coaxial cylinder; 9 "bad_wall" — the cylinder's face has not the shape the cut needs; 10 "concave" —
 // an inside corner; 11 "too_big" — the chamfer would use up the wall or the end face; 12 "wrong_side" —
 // the setup does not look at the plane face; 13 "blocked" — another face is in the material the chamfer
-// removes. "unknown" for any other value.
+// removes; 14 "not_planes" — a straight edge whose two faces are not two plane faces; 15 "bad_corner" —
+// a straight edge with an end that is not a plain corner of three straight edges. "unknown" for any
+// other value.
 // The values are fixed: a name added later takes the next value and no older value changes.
 // It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
 // value is an enumerator of.
@@ -167,6 +169,10 @@ inline std::string_view edge_break_error_name(std::uint8_t e) noexcept {
       return "wrong_side";
     case 13:
       return "blocked";
+    case 14:
+      return "not_planes";
+    case 15:
+      return "bad_corner";
     default:
       return "unknown";
   }
