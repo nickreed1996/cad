@@ -23,12 +23,15 @@
 //   contour:   setup, profile, corner_radius, was
 //   revolve:   axis, profile, was
 //   edge_break: setup, edge, size, was
+//   chamfer:   edge, size, was
 //   slot:      setup, start, end, width, depth, was
 //   any other kind: any keyword
 // `was "old_name"` is the rename record `cad mv` writes into an op (docs/algorithms/rename.md); no
 // runner reads it — the naming commands do — but it belongs in every op, so every kind takes it.
 // A contour takes no `depth`: this version of the op cuts through the whole part (D-019).
 // A revolve takes no `angle`: this version of the op turns a full circle (D-021).
+// A chamfer takes no `setup`: the op says what shape the part has, not how it is made (D-033), and a
+// setup statement in it would look checked and is not.
 // A kind with no runner is not limited: the build refuses the whole op, so nothing about its
 // statements is known and nothing is called unknown.
 //
@@ -118,6 +121,13 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
     case OpKind::slot: {
       static constexpr std::string_view kSlot[] = {"setup", "start", "end", "width", "depth", "was"};
       for (std::string_view known : kSlot) {
+        if (known == keyword) return true;
+      }
+      return false;
+    }
+    case OpKind::chamfer: {
+      static constexpr std::string_view kChamfer[] = {"edge", "size", "was"};
+      for (std::string_view known : kChamfer) {
         if (known == keyword) return true;
       }
       return false;
