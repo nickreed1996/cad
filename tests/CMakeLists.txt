@@ -1114,3 +1114,4 @@ cad_add_test(ops_ring_clear SOURCES unit/ops/ring_clear_test.cpp
 cad_add_test(model_run_edge_break SOURCES unit/model/run_edge_break_test.cpp REQUIRES src/cad/model/run_edge_break.hpp src/cad/model/edge_ref.hpp src/cad/ops/rim_chamfer.hpp src/cad/ops/ring_clear.hpp agent-notes/T-313.md)
 cad_add_test(model_build_edge_break SOURCES unit/model/build_edge_break_test.cpp REQUIRES src/cad/model/run_edge_break.hpp agent-notes/T-313.md agent-notes/T-314.md)
 cad_add_test(model_op_point SOURCES unit/model/op_point_test.cpp REQUIRES src/cad/model/op_point.hpp agent-notes/T-315.md)
+cad_add_test(model_run_slot SOURCES unit/model/run_slot_test.cpp REQUIRES src/cad/model/run_slot.hpp src/cad/model/op_point.hpp agent-notes/T-316.md)
