@@ -325,3 +325,4 @@ T-322,2026-11-26,S,2,pass,timeout,8403,Code and comments complete in round 1 but
 T-325,2026-11-26,S,1,pass,none,5126,Instance reader (D-032); one round
 T-326,2026-11-26,S,1,pass,none,4734,Instance transform with exact quarter turns; one round
 T-327,2026-11-26,S,1,pass,none,4471,Bill of materials lines and text; one round
+T-323,2026-11-26,S,2,pass,timeout,9008,Code right in round 1 but timed out mid-comments; round 2 finished the header and notes
