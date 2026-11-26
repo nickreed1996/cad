@@ -1154,3 +1154,4 @@ cad_add_test(model_asm_instances SOURCES unit/model/asm_instances_test.cpp REQUI
 cad_add_test(model_asm_place SOURCES unit/model/asm_place_test.cpp REQUIRES src/cad/model/asm_place.hpp src/cad/model/asm_instances.hpp agent-notes/T-325.md agent-notes/T-326.md)
 cad_add_test(model_asm_bom SOURCES unit/model/asm_bom_test.cpp REQUIRES src/cad/model/asm_bom.hpp agent-notes/T-327.md)
 cad_add_test(cli_bom_cmd SOURCES unit/cli/bom_cmd_test.cpp REQUIRES src/cad/cli/bom_cmd.hpp src/cad/model/asm_bom.hpp agent-notes/T-327.md agent-notes/T-328.md)
+cad_add_test(model_run_chamfer SOURCES unit/model/run_chamfer_test.cpp REQUIRES agent-notes/T-330.md)

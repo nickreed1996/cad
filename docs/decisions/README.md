@@ -38,6 +38,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-030](D-030-edge-break-straight.md) | `op edge_break` on a straight edge between two plane faces: `size` is the setback in both faces; the setup must look straight at one of the two; the new last face is `<op>.chamfer` | Accepted |
 | [D-031](D-031-assembly-syntax.md) | Assembly files use the statement grammar as it is: `use part <name> from "<path>" [rev "<text>"]`; no `@` token and no range index | Accepted |
 | [D-032](D-032-instance-form.md) | An instance is `instance <part> "<name>" at(x, y, z) [rotate(<axis>, <angle>)]`: calls, so a negative angle cannot become a subtraction | Accepted |
+| [D-033](D-033-op-chamfer.md) | `op chamfer` is `edge_break`'s cut without a setup: `edge a & b`, `size`; the same refusals minus `wrong_side`; face `<op>.chamfer` | Accepted |
 
 ## Template
 ```
