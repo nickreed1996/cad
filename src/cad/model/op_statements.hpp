@@ -22,6 +22,7 @@
 //   extrude:   plane, offset, profile, height, corner_radius, was
 //   contour:   setup, profile, corner_radius, was
 //   revolve:   axis, profile, was
+//   edge_break: setup, edge, size, was
 //   any other kind: any keyword
 // `was "old_name"` is the rename record `cad mv` writes into an op (docs/algorithms/rename.md); no
 // runner reads it — the naming commands do — but it belongs in every op, so every kind takes it.
@@ -102,6 +103,13 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
     case OpKind::revolve: {
       static constexpr std::string_view kRevolve[] = {"axis", "profile", "was"};
       for (std::string_view known : kRevolve) {
+        if (known == keyword) return true;
+      }
+      return false;
+    }
+    case OpKind::edge_break: {
+      static constexpr std::string_view kEdgeBreak[] = {"setup", "edge", "size", "was"};
+      for (std::string_view known : kEdgeBreak) {
         if (known == keyword) return true;
       }
       return false;

@@ -125,6 +125,53 @@ inline std::string_view revolve_error_name(std::uint8_t e) noexcept {
   }
 }
 
+// The name of an edge_break op's error value: 0 "none"; 1 "not_edge" — the edge statement's argument is
+// not `a & b`; 2 "unknown_face" — a side is not the name of a face; 3 "same_face" — both sides name the
+// same face; 4 "no_edge" — the two faces do not meet; 5 "many_edges" — they meet in more than one edge;
+// 6 "bad_edge" — the edge is not a full circle (straight edges are not built yet); 7 "bad_size" — the
+// size is not greater than the tolerance; 8 "not_rim" — the circle is not between a plane face and a
+// coaxial cylinder; 9 "bad_wall" — the cylinder's face has not the shape the cut needs; 10 "concave" —
+// an inside corner; 11 "too_big" — the chamfer would use up the wall or the end face; 12 "wrong_side" —
+// the setup does not look at the plane face; 13 "blocked" — another face is in the material the chamfer
+// removes. "unknown" for any other value.
+// The values are fixed: a name added later takes the next value and no older value changes.
+// It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
+// value is an enumerator of.
+inline std::string_view edge_break_error_name(std::uint8_t e) noexcept {
+  switch (e) {
+    case 0:
+      return "none";
+    case 1:
+      return "not_edge";
+    case 2:
+      return "unknown_face";
+    case 3:
+      return "same_face";
+    case 4:
+      return "no_edge";
+    case 5:
+      return "many_edges";
+    case 6:
+      return "bad_edge";
+    case 7:
+      return "bad_size";
+    case 8:
+      return "not_rim";
+    case 9:
+      return "bad_wall";
+    case 10:
+      return "concave";
+    case 11:
+      return "too_big";
+    case 12:
+      return "wrong_side";
+    case 13:
+      return "blocked";
+    default:
+      return "unknown";
+  }
+}
+
 // The detail word of a runner's failure r for the op statement `op` — what comes after the stage word in
 // an op message, empty when the failure has none:
 //   setup, argument: error_name(r.arg);   profile: error_name(r.profile);
@@ -133,7 +180,7 @@ inline std::string_view revolve_error_name(std::uint8_t e) noexcept {
 //   op: by the op's kind, the text of argument 0 of `op`: "face_mill" the FaceMillError name of
 //       r.op_error, "pocket" the PocketError name of r.op_error, "extrude" the ExtrudeError name of
 //       r.op_error, "contour" the contour_error_name of r.op_error, "revolve" the revolve_error_name of
-//       r.op_error, any other kind empty;
+//       r.op_error, "edge_break" the edge_break_error_name of r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -164,6 +211,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(contour_error_name(r.op_error));
       if (kind == "revolve")
         return std::string(revolve_error_name(r.op_error));
+      if (kind == "edge_break")
+        return std::string(edge_break_error_name(r.op_error));
       return {};
     }
     case cad::model::RunError::count:
