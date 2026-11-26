@@ -319,3 +319,4 @@ T-318,2026-11-26,S,1,pass,none,5217,machine envelope check; first round
 T-317,2026-11-26,S,1,pass,none,5363,op slot in the build; seven old tests updated at merge as planned
 T-319,2026-11-26,S,1,pass,none,5539,envelope statement reader; work and notes done but the run hit the time limit while stopping
 T-320,2026-11-26,S,2,pass,timeout,8971,Code right in round 1 but two stale supervisor tests failed and it timed out; round 2 notes only
+T-324,2026-11-26,S,1,pass,none,4082,First assembly piece (D-031); one round
