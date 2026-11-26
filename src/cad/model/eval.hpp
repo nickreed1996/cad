@@ -42,8 +42,8 @@
 //
 // Precondition: `nodes` is well formed in the way to_sexpr requires — `root` and every child id in
 // range, each node holding the children its kind lists, no cycles — and a Unary node's op is '+' or
-// '-' and a Binary node's one of '+', '-', '*' or '/', as the expression parser guarantees. None of
-// this is checked here. Recursion depth is the depth of the tree.
+// '-' and a Binary node's one of '+', '-', '*', '/' or '&', as the expression parser guarantees.
+// None of this is checked here. Recursion depth is the depth of the tree.
 //
 // Cost: O(nodes in the tree * params.size()) for the name lookups; O(1) per node when there are no
 // parameters. Thread safety: pure — it reads its arguments and allocates nothing, so it is safe to
@@ -198,6 +198,7 @@ inline EvalResult eval_at(const std::vector<cad::lang::Expr>& nodes, cad::lang::
     return EvalResult{Quantity{value, a.q.dim}, EvalError::none, id};
   }
   case ExprKind::Binary: {
+    if (node.op == '&') return failed(EvalError::unsupported, id);
     const EvalResult a = eval_at(nodes, node.children[0], params);
     if (a.error != EvalError::none) return a;
     const EvalResult c = eval_at(nodes, node.children[1], params);
@@ -237,7 +238,9 @@ inline EvalResult eval_at(const std::vector<cad::lang::Expr>& nodes, cad::lang::
 //   Name:   the q of the first Param in params (in order) whose name == text; none: unknown_name at
 //           this node.
 //   Unary:  evaluate the operand; '+' gives it unchanged, '-' gives {-value, dim}.
-//   Binary: evaluate lhs, then rhs (a = lhs, c = rhs); then by op:
+//   Binary: '&': unsupported at this node, without evaluating either child (an edge reference names
+//           two faces, not a quantity; SPEC §3.1, D-027).
+//           Otherwise evaluate lhs, then rhs (a = lhs, c = rhs); then by op:
 //           '+', '-': a.dim == c.dim, else dim_mismatch at this node; {a.value + c.value, a.dim} or
 //                     {a.value - c.value, a.dim}.
 //           '*':      dim = {a.length + c.length, a.angle + c.angle}, value a.value * c.value.

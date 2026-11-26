@@ -39,7 +39,8 @@ statement   = IDENT { argument } [ "=" expression ] [ block ] ;   (* the value: 
 block       = "{" { sep } [ statement { sep { sep } statement } { sep } ] "}" ;
 sep         = NEWLINE | ";" ;
 argument    = expression ;
-expression  = term { ( "+" | "-" ) term } ;
+expression  = sum { "&" sum } ;              (* an edge named by the two faces it separates: D-027 *)
+sum         = term { ( "+" | "-" ) term } ;
 term        = unary { ( "*" | "/" ) unary } ;
 unary       = [ "+" | "-" ] primary ;
 primary     = NUMBER
@@ -51,7 +52,10 @@ path        = IDENT { "." IDENT | "[" expression "]" } ;  (* cable_slot.floor, m
 call_args   = "(" [ call_arg { "," call_arg } ] ")" ;
 call_arg    = [ IDENT ":" ] expression ;                  (* positional or named *)
 ```
-`&` is reserved for later use (edge selections) and is rejected by the parser if it appears.
+`&` is the **edge reference**: it names an edge by the two faces that separate it, as in
+`cable_slot.floor & cable_slot.wall[+X]` (SPEC §3.1, D-027). It is an ordinary infix operator that
+binds most loosely, so `a + b & c` groups as `(a + b) & c` and `a & b + c` as `a & (b + c)`. It has
+no value as a number: evaluating one is an error until the ops that take an edge exist.
 
 A statement may end in `= expression`, its **value** (D-010): `param wall = 2mm` is the statement
 `param` with the argument `wall` and the value `2mm`. At most one `=` per statement, after its

@@ -89,7 +89,6 @@ bool Parser::statement(StmtId& id) {
         token.kind == TokenKind::Equals || token.kind == TokenKind::End) {
       break;
     }
-    if (token.kind == TokenKind::Ampersand) return fail(token, "'&' is reserved for later use");
     const std::optional<ExprId> arg = parse_expression(tokens, pos, out.exprs, diagnostics);
     if (!arg) return false;
     // parse_expression leaves pos on the first token after the expression, so pos - 1 is its last

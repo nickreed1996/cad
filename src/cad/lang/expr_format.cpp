@@ -18,10 +18,11 @@
 namespace cad::lang {
 namespace {
 
-// The precedence used by the parenthesis rule: 1 for `+` and `-`, 2 for `*` and `/`, 3 for every
-// node that is not Binary.
+// The precedence used by the parenthesis rule: 0 for `&`, 1 for `+` and `-`, 2 for `*` and `/`,
+// 3 for every node that is not Binary.
 int precedence(const Expr& e) {
   if (e.kind != ExprKind::Binary) return 3;
+  if (e.op == '&') return 0;
   if (e.op == '+' || e.op == '-') return 1;
   return 2;
 }
