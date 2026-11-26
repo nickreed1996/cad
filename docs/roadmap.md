@@ -93,7 +93,7 @@ is done.
 - Still to decide (the supervisor's): `fillet`, `chamfer` and straight-edge `edge_break` — each
   gets a decision before its first task. Decided and under way: `edge_break` on round edges
   (D-027); the edge reference `a & b` parses (T-309) the kernel cuts the chamfer on a round rim (T-310) and tests that the ring it removes is clear of the other faces (T-312; conservative: a coaxial cylinder by its radius and any other face by its box). `resolve_edge` finds the edge two face names stand for (T-311). Left: the runner (T-313) and the build (T-314).
-- `op slot` is decided (D-028): a tool path, `start (u, v)`, `end (u, v)`, `width`, `depth`, giving the same body and names as the pocket with the equivalent slot profile. Done: the point reader `op_point` (T-315). Left: the runner (T-316) and the build.
+- `op slot` is decided (D-028): a tool path, `start (u, v)`, `end (u, v)`, `width`, `depth`, giving the same body and names as the pocket with the equivalent slot profile. Done: the point reader `op_point` (T-315) and the runner `run_slot` (T-316). Left: the build (T-317).
 - To decide (the supervisor's) before assemblies (SPEC §6) can be planned: the SPEC's own example does not parse.
   Missing from the language: a range index in an expression (`left.mount[1..4]`) and the pinned
   revision (`use part "bracket" from "parts/bracket.part" @ v1.2`; `@` is not a token). Extend the
