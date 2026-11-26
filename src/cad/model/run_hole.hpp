@@ -91,6 +91,26 @@
 // like a plain hole's — RecessOpError under RunError::recess against the op statement with the failing
 // instance number — and the state unchanged.
 //
+// A `type countersunk` hole (D-026) is cut by countersunk_hole (T-306) instead: the mouth is tested as
+// a round recess, the hole is cut, and the top of the hole's wall is turned into a cone. The statements
+// give a diameter and the cone's INCLUDED angle, the cut takes a radius and the angle of one side, so
+// both are halved. Its three faces are the cone, the hole's floor and the hole's wall below the cone,
+// named countersink, floor and bore in the order the cut makes them, so the op
+//
+//   op hole "cover" {
+//     setup top
+//     type countersunk
+//     diameter 5.5
+//     depth 15
+//     countersink_diameter 10.4
+//     countersink_angle 90deg
+//     pattern grid(origin: (50, 30), pitch: (1, 1), count: (1, 1))
+//   }
+//
+// gives cover.countersink, cover.floor and cover.bore. A failure is reported like a plain hole's —
+// RecessOpError under RunError::recess against the op statement with the failing instance number — and
+// the state unchanged.
+//
 // The floor is flat. The drill point of SPEC §0's mount holes is a cone that would add a `tip` face,
 // and that is a later task (docs/algorithms/recess.md, "Ops on top").
 //
@@ -144,6 +164,7 @@
 #include "cad/model/pattern_skip.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/model/run_pocket.hpp"
+#include "cad/ops/countersunk_hole.hpp"
 #include "cad/ops/face_mill.hpp"
 #include "cad/ops/recess_op.hpp"
 #include "cad/ops/roles.hpp"
@@ -265,9 +286,10 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
   bool positive = false;
   (void)cad::ops::detail::access_axis(access, axis, positive);
   // 7. one recess per instance, on a copy of the state: counterbored_hole with the counterbore, seat,
-  // bore and floor roles for a `type counterbored` hole, round_hole with recess_roles for every other
-  // kind. A skipped instance is not cut at all: no recess and no names, and it keeps its number, so
-  // the others keep their places and numbers.
+  // bore and floor roles for a `type counterbored` hole, countersunk_hole with the countersink, floor
+  // and bore roles for a `type countersunk` hole, round_hole with recess_roles for every other kind. A
+  // skipped instance is not cut at all: no recess and no names, and it keeps its number, so the others
+  // keep their places and numbers.
   PartState work = state;
   for (std::uint32_t k = 0; k < n; ++k) {
     if (std::find(sk.skip.begin(), sk.skip.end(), base + k) != sk.skip.end())
@@ -290,6 +312,26 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
       roles[cb.hole.floor.index] = "floor";
       std::vector<std::string> names = recess_names(work.names, instance_name(op, k), roles);
       work.body = std::move(cb.body);
+      work.names = std::move(names);
+      continue;
+    }
+    if (h.kind == HoleKind::countersunk) {
+      const cad::ops::CountersunkHoleResult cs =
+          cad::ops::countersunk_hole(work.body, access, points[k], h.drill_diameter / 2.0, d.mm,
+                                     h.countersink_diameter / 2.0, h.countersink_angle / 2.0, ctx.tol);
+      if (cs.error != cad::ops::RecessOpError::none) {
+        out.error = RunError::recess;
+        out.op_error = static_cast<std::uint8_t>(cs.error);
+        out.stmt = op.stmt;
+        out.instance = op.pattern ? (op.first + k) : 0U;
+        return out;
+      }
+      std::vector<std::string> roles(cs.body.faces.size());
+      roles[cs.sink.cone.index] = "countersink";
+      roles[cs.hole.floor.index] = "floor";
+      roles[cs.sink.bore.index] = "bore";
+      std::vector<std::string> names = recess_names(work.names, instance_name(op, k), roles);
+      work.body = std::move(cs.body);
       work.names = std::move(names);
       continue;
     }

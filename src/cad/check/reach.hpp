@@ -2,7 +2,7 @@
 // ("every face of a subtractive op is reachable from its setup's access direction"): can the tool of
 // the setup that cut a face get to it by coming along that setup's access direction?
 //
-// The two rules, for the access direction a of the setup that cut the face.
+// The three rules, for the access direction a of the setup that cut the face.
 // A plane face passes when dot(n, a) >= -kReachTol, with n the face's outward normal — the surface
 // normal, negated when the face is reversed. A plane facing the tool gives 1 (a pocket floor), a plane
 // at right angles to the direction gives 0 (a wall), a face under an overhang gives -1 and fails.
@@ -10,8 +10,22 @@
 // frame.normal. Only a cylinder standing along the access direction — a bore, a pocket's corner — is
 // left by a tool coming along it. The absolute value is taken because an axis has no direction, so a
 // reversed face changes nothing here.
-// A face on any other surface kind fails with note "surface": no op makes one yet, and a face this
-// check cannot judge must not pass silently.
+// A cone face is judged in two steps. A cone is left by a tool turning about its own axis — a
+// countersink, a chamfer mill, a tapered cutter — so, like a cylinder, its axis has to be along the
+// access direction: with d = dot(frame.normal, a), |d| >= 1 - kReachTol, and a cone failing that is
+// reported |d| against required 1.0 with note "axis", exactly as the cylinder reports its failure.
+// Then, unlike a cylinder, it has a side that faces the tool and one that faces away. A cone's own
+// normal (pointing away from the axis) has the component -sin(half_angle) along frame.normal, the same
+// at every point; the face's outward normal is that, negated when the face is reversed. So the outward
+// normal's component along the access direction is sin(half_angle) * d for a reversed face and
+// -sin(half_angle) * d otherwise — one number for the whole face, the same test a plane gets: pass when
+// it is >= -kReachTol, note "access" when it passes and "undercut" when it does not. A countersink cut
+// from +Z is a reversed cone that opens upward (frame.normal = +Z): m = +sin(half_angle), reachable.
+// The same countersink checked from -Z gives -sin(half_angle): an undercut. A taper on a shaft that
+// narrows toward +Z is an unreversed cone whose frame.normal is -Z (it opens downward): from +Z, d = -1
+// and m = +sin(half_angle), reachable.
+// A face on any other surface kind fails with note "surface": a face this check cannot judge must not
+// pass silently.
 //
 // Why the normal alone decides it. A tool with a flat end and straight sides driven along the access
 // direction leaves faces that face it and faces running parallel to its axis, and nothing else; a
@@ -35,8 +49,8 @@
 // Thread safety: reads b, names and access and writes only the vector it returns, so concurrent calls
 // on one shared read-only Body are safe.
 //
-// Only <cmath>, <cstddef>, <span>, <string>, <vector>, cad/check/result.hpp, cad/geom/cylinder.hpp,
-// cad/geom/plane.hpp, cad/math/vec3.hpp and cad/topo/body.hpp.
+// Only <cmath>, <cstddef>, <span>, <string>, <vector>, cad/check/result.hpp, cad/geom/cone.hpp,
+// cad/geom/cylinder.hpp, cad/geom/plane.hpp, cad/math/vec3.hpp and cad/topo/body.hpp.
 #pragma once
 
 #include <cmath>
@@ -46,6 +60,7 @@
 #include <vector>
 
 #include "cad/check/result.hpp"
+#include "cad/geom/cone.hpp"
 #include "cad/geom/cylinder.hpp"
 #include "cad/geom/plane.hpp"
 #include "cad/math/vec3.hpp"
@@ -59,7 +74,7 @@ namespace cad::check {
 inline constexpr double kReachTol = 1e-9;
 
 // The reachability results of a built part: check 2, one result per face the caller asks about,
-// passing or not (see the file header for the two rules, what they cannot see and who supplies the
+// passing or not (see the file header for the three rules, what they cannot see and who supplies the
 // directions).
 // In: b, the built part; names, the SPEC §3.1 name of every face in face index order, so names[f] is
 // the name of face f; access, the access direction of the setup of the op that cut each face, in the
@@ -77,7 +92,12 @@ inline constexpr double kReachTol = 1e-9;
 // 3. a cylinder face gives measured = std::fabs(dot(the cylinder's frame.normal, access)) — an axis has
 //    no direction, and the face's reversed flag is not read — required 1.0, ok when measured >=
 //    1.0 - kReachTol, note "access" when it passes and "axis" when it does not.
-// 4. a face on any other surface kind gives measured 0.0, required 0.0, ok false, note "surface".
+// 4. a cone face gives d = dot(the cone's frame.normal, access). Unless std::fabs(d) >=
+//    1.0 - kReachTol the result is measured std::fabs(d), required 1.0, ok false, note "axis".
+//    Otherwise it is measured std::sin(the cone's half_angle) * d, negated when the face is not
+//    reversed, required 0.0, ok when measured >= -kReachTol, note "access" when it passes and
+//    "undercut" when it does not.
+// 5. a face on any other surface kind gives measured 0.0, required 0.0, ok false, note "surface".
 // Cost and thread safety: file header.
 inline std::vector<CheckResult> reach_results(const cad::topo::Body& b,
                                               std::span<const std::string> names,
@@ -99,6 +119,17 @@ inline std::vector<CheckResult> reach_results(const cad::topo::Body& b,
       const double m = std::fabs(cad::math::dot(cy.frame.normal, a));
       const bool ok = m >= 1.0 - kReachTol;
       out.push_back(CheckResult{"reach", {names[f]}, m, 1.0, ok, ok ? "access" : "axis"});
+    } else if (face.surface.kind == cad::topo::SurfaceKind::cone) {
+      const cad::geom::Cone& co = b.cones[face.surface.index];
+      const double d = cad::math::dot(co.frame.normal, a);
+      if (!(std::fabs(d) >= 1.0 - kReachTol)) {
+        out.push_back(CheckResult{"reach", {names[f]}, std::fabs(d), 1.0, false, "axis"});
+      } else {
+        const double side = std::sin(co.half_angle) * d;
+        const double m = face.reversed ? side : -side;
+        const bool ok = m >= -kReachTol;
+        out.push_back(CheckResult{"reach", {names[f]}, m, 0.0, ok, ok ? "access" : "undercut"});
+      }
     } else {
       out.push_back(CheckResult{"reach", {names[f]}, 0.0, 0.0, false, "surface"});
     }
