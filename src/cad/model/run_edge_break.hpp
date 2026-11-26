@@ -1,5 +1,6 @@
 // run_edge_break.hpp — the runner of `op edge_break`: it reads one edge_break op's statements and
-// chamfers the round edge the op names (D-027, SPEC §0 and §4.3.2).
+// chamfers the edge the op names, a round rim or a straight edge between two plane faces (D-027,
+// D-030, SPEC §0 and §4.3.2).
 //
 // What the op does. One statement of a part file:
 //
@@ -11,11 +12,22 @@
 //
 // cuts a 45 degree chamfer with `size` long legs into the one edge that the two face names in the
 // `edge` statement stand for — the mouth of a hole, the end of a boss, the outer rim of a shoulder.
-// The three parts are already there: resolve_edge finds the edge a reference names (edge_ref.hpp),
-// add_rim_chamfer cuts the chamfer (rim_chamfer.hpp) and ring_clear says whether the material the
-// chamfer removes is clear of every other face (ring_clear.hpp). This file is the runner that reads
-// the statements and calls them in the order below; the first failure returns and leaves `state`
-// exactly as it was.
+// `size` is the setback in each of the two faces, measured square to the edge (D-030). A straight
+// edge between two plane faces is chamfered the same way:
+//
+//     op edge_break "c" {
+//       setup top
+//       edge stock.top & stock.side[-Y]
+//       size 2
+//     }
+//
+// on a block 100 x 60 x 20 gives a part with a seventh face named "c.chamfer".
+// The parts are already there: resolve_edge finds the edge a reference names (edge_ref.hpp),
+// add_rim_chamfer cuts a rim and ring_clear says whether the material the rim chamfer removes is
+// clear of every other face (rim_chamfer.hpp, ring_clear.hpp), add_edge_chamfer cuts a straight edge
+// and wedge_clear says the same about the wedge it removes (edge_chamfer.hpp, wedge_clear.hpp). This
+// file is the runner that reads the statements and calls them in the order below; the first failure
+// returns and leaves `state` exactly as it was.
 //
 // The steps:
 //   1. a patterned edge_break is refused with RunError::count: the count check belongs to the caller
@@ -24,22 +36,32 @@
 //   3. find_arg for `edge`, which must be exactly `edge <expr>`; RunError::argument.
 //   4. op_length for `size`, in millimetres; RunError::argument.
 //   5. resolve_edge on the reference, against the part as it is now; EdgeBreakError 1..5.
-//   6. add_rim_chamfer on a COPY of the body; EdgeBreakError 6..11.
-//   7. the rim as it was, read from state.body: the plane's outward normal, the rim's circle (centre
+//   6. the branch: an edge whose curve is a line takes steps 6a..6d, every other edge steps 7..11.
+//      Both work on a COPY of the body.
+//  6a. add_edge_chamfer on the copy; EdgeBreakError 6, 7, 10, 11, 14, 15.
+//  6b. the setup must look straight at one of the chamfer's two plane faces, read from state.body;
+//      EdgeBreakError::wrong_side.
+//  6c. wedge_clear on the wedge of material the chamfer removes, asked of the body as it was before
+//      the cut; EdgeBreakError::blocked.
+//  6d. the new face's name at the end of the names, then the body: the copy becomes the part.
+//   7. add_rim_chamfer on the copy; EdgeBreakError 6..11.
+//   8. the rim as it was, read from state.body: the plane's outward normal, the rim's circle (centre
 //      and radius) and whether the wall's face was reversed (a hole).
-//   8. the setup must look straight at the plane face; EdgeBreakError::wrong_side.
-//   9. ring_clear on the ring of material the chamfer removes, skipping the two faces it changes;
+//   9. the setup must look straight at the plane face; EdgeBreakError::wrong_side.
+//  10. ring_clear on the ring of material the chamfer removes, skipping the two faces it changes;
 //      EdgeBreakError::blocked.
-//  10. the names, then the body: the copy becomes the part.
+//  11. the names, then the body: the copy becomes the part.
 //
 // Why the cut is tried on a copy: add_rim_chamfer is what proves the edge is a rim at all, and the
-// clearance test needs the rim as it was before the cut — after it, the circle has the chamfer's new
-// radius and the wall has moved. A refusal after step 6 therefore leaves the part untouched, which
-// is what every runner here promises.
+// clearance test needs the edge as it was before the cut — after it, the circle has the chamfer's new
+// radius and the wall has moved, and wedge_clear needs the body of step 6a's cut too. A refusal after
+// step 6 therefore leaves the part untouched, which is what every runner here promises.
 //
 // The names. add_rim_chamfer keeps the rim on the cylinder's old face, so that face index becomes the
 // chamfer's cone and takes the name "<op name>.chamfer"; the wall is a new face at the end of
 // `faces` and takes the name the wall had, because it is still the same wall, shorter by `size`.
+// add_edge_chamfer is the other way round: its chamfer is a NEW last face of `faces`, so the straight
+// branch pushes "<op name>.chamfer" at the end and no other name moves.
 // names.size() == body.faces.size() still holds after the push_back, one name per face.
 //
 // What is refused, and where each error points (RunResult::error == RunError::op, op_error = the
@@ -49,16 +71,22 @@
 // the `setup` statement, because looking at the part from the other end is what fixes it; blocked at
 // the `edge` statement. The setup must look at the plane face from the same side as its outward
 // normal: that is the side a chamfer tool comes from, so a shaft's far end needs a setup from that
-// end. The ring is tested as a full square section (`size` by `size`) though the chamfer removes only
-// a triangle of it: conservative, it can refuse a chamfer that would have fitted, never cut into a
-// neighbour.
+// end. A straight edge follows the same rule, with two values of its own: 14 not_planes and
+// 15 bad_corner point at the `edge` statement like 6 and 10, 7 bad_size and 11 too_big at `size`,
+// 13 blocked at the `edge` statement when wedge_clear reports the wedge is not clear. There the
+// setup must look straight at one of the edge's two plane faces: a chamfer cutter runs along the edge
+// with its axis square to one of them, so an upright edge of a plate is chamfered from a side setup,
+// not from the top (D-030). The ring is tested as a full square section (`size` by `size`) though the
+// chamfer removes only a triangle of it: conservative, it can refuse a chamfer that would have fitted,
+// never cut into a neighbour.
 //
-// First version: one full-circle edge between a plane face and a coaxial cylinder. A straight edge is
-// refused with bad_edge; a chamfer is cut on one edge per op, and a pattern of them is refused with
-// RunError::count.
+// First version: a chamfer is cut on one edge per op, either a full-circle rim between a plane face
+// and a coaxial cylinder or a straight edge between two plane faces. Still refused are an arc that is
+// not a full circle (bad_edge), a corner of the straight edge where an arc or more than three edges
+// meet (bad_corner), and a pattern of edges, refused with RunError::count.
 //
-// Cost: one copy of the body, plus resolve_edge's O(names + edges) and ring_clear's O(faces + their
-// edges); add_rim_chamfer adds faces and edges to the copy.
+// Cost: one copy of the body, plus resolve_edge's O(names + edges) and ring_clear's or wedge_clear's
+// O(faces + their edges); add_rim_chamfer or add_edge_chamfer adds faces and edges to the copy.
 //
 // Thread safety: reads ctx, op, *ctx.tree and ctx.setups, writes `state` (step 10), so one caller at
 // a time per PartState; two builds of different parts may run in parallel.
@@ -79,16 +107,19 @@
 #include "cad/model/op_args.hpp"
 #include "cad/model/op_list.hpp"
 #include "cad/model/run_ops.hpp"
+#include "cad/ops/edge_chamfer.hpp"
 #include "cad/ops/face_mill.hpp"
 #include "cad/ops/rim_chamfer.hpp"
 #include "cad/ops/ring_clear.hpp"
+#include "cad/ops/wedge_clear.hpp"
 #include "cad/topo/body.hpp"
 
 namespace cad::model {
 
 // Why an edge_break was refused (RunResult::op_error under RunError::op). The values are fixed.
 // 1..5 are EdgeRefError's own values, copied straight over; 6..11 are RimChamferError's values plus 5
-// (RimChamferError::bad_edge = 1 -> 6, ..., too_big = 7 -> 11); 12 and 13 are this runner's own.
+// (RimChamferError::bad_edge = 1 -> 6, ..., too_big = 7 -> 11); 12 and 13 are this runner's own; 14 and
+// 15 are the straight edge's own, named the same as the EdgeChamferError they come from.
 enum class EdgeBreakError : std::uint8_t {
   none,          // 0
   not_edge,      // 1  the edge statement's argument is not `a & b`
@@ -96,7 +127,7 @@ enum class EdgeBreakError : std::uint8_t {
   same_face,     // 3  both sides name the same face
   no_edge,       // 4  the two faces do not meet
   many_edges,    // 5  they meet in more than one edge
-  bad_edge,      // 6  the edge is not a full circle (a straight edge: not built yet)
+  bad_edge,      // 6  the edge is neither a full circle nor a straight edge
   bad_size,      // 7  the size is not greater than the tolerance
   not_rim,       // 8  the circle is not between a plane face and a coaxial cylinder
   bad_wall,      // 9  the cylinder's face has not the shape the cut needs
@@ -104,6 +135,8 @@ enum class EdgeBreakError : std::uint8_t {
   too_big,       // 11 the chamfer would use up the wall or the end face
   wrong_side,    // 12 the setup does not look at the plane face
   blocked,       // 13 another face is in the material the chamfer removes
+  not_planes,    // 14 a straight edge whose two faces are not two plane faces
+  bad_corner,    // 15 a straight edge with an end that is not a plain corner of three straight edges
 };
 
 // Run one edge_break op on `state` (the ten steps of this file's header).
@@ -173,6 +206,72 @@ inline RunResult run_edge_break(PartState& state, const OpContext& ctx, const Op
   }
 
   cad::topo::Body cut = state.body;
+
+  // A straight edge goes down its own branch: add_edge_chamfer cuts it and wedge_clear tests the
+  // wedge of material it removes (D-030). Every other edge is the rim handled below.
+  if (cad::topo::at(state.body, ref.edge).curve.kind == cad::topo::CurveKind::line) {
+    const cad::ops::EdgeChamferBuild eb =
+        cad::ops::add_edge_chamfer(cut, ref.edge, size.mm, ctx.tol);
+    if (eb.error != cad::ops::EdgeChamferError::none) {
+      EdgeBreakError e = EdgeBreakError::bad_edge;
+      switch (eb.error) {
+        case cad::ops::EdgeChamferError::bad_size:
+          e = EdgeBreakError::bad_size;
+          break;
+        case cad::ops::EdgeChamferError::not_planes:
+          e = EdgeBreakError::not_planes;
+          break;
+        case cad::ops::EdgeChamferError::concave:
+          e = EdgeBreakError::concave;
+          break;
+        case cad::ops::EdgeChamferError::bad_corner:
+          e = EdgeBreakError::bad_corner;
+          break;
+        case cad::ops::EdgeChamferError::too_big:
+          e = EdgeBreakError::too_big;
+          break;
+        default:
+          break;
+      }
+      const bool size_to_blame = eb.error == cad::ops::EdgeChamferError::bad_size ||
+                                 eb.error == cad::ops::EdgeChamferError::too_big;
+      if (size_to_blame) {
+        const cad::lang::Statement& ss = ctx.tree->statements[size.stmt];
+        return fail(e, size.stmt, ss.args.empty() ? 0 : ss.args[0]);
+      }
+      return fail(e, ea.stmt, ref_expr);
+    }
+
+    // The outward normal of one of the chamfer's two faces, as it was before the cut.
+    const auto face_normal = [&state](cad::topo::FaceId f) {
+      const cad::topo::Face& face = state.body.faces[f.index];
+      const cad::math::Vec3 normal = state.body.planes[face.surface.index].normal;
+      return face.reversed ? -normal : normal;
+    };
+    std::uint8_t acc_axis = 0;
+    bool acc_positive = false;
+    const bool acc_ok =
+        cad::ops::detail::access_axis(ctx.setups[s.index].access, acc_axis, acc_positive);
+    const auto looks_at = [acc_ok, acc_axis, acc_positive](const cad::math::Vec3& n) {
+      std::uint8_t axis = 0;
+      bool positive = false;
+      return acc_ok && cad::ops::detail::access_axis(n, axis, positive) && axis == acc_axis &&
+             positive == acc_positive;
+    };
+    if (!looks_at(face_normal(eb.face_a)) && !looks_at(face_normal(eb.face_b))) {
+      return fail(EdgeBreakError::wrong_side, s.stmt, 0);
+    }
+
+    if (cad::ops::wedge_clear(state.body, ref.edge, size.mm, ctx.tol).error !=
+        cad::ops::WedgeClearError::none) {
+      return fail(EdgeBreakError::blocked, ea.stmt, ref_expr);
+    }
+
+    state.names.push_back(op.name + ".chamfer");
+    state.body = std::move(cut);
+    return RunResult{};
+  }
+
   const cad::ops::RimChamferBuild rb = cad::ops::add_rim_chamfer(cut, ref.edge, size.mm, ctx.tol);
   if (rb.error != cad::ops::RimChamferError::none) {
     const auto e = static_cast<EdgeBreakError>(static_cast<std::uint8_t>(rb.error) + 5);
