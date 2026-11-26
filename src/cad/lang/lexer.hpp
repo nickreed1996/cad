@@ -48,7 +48,7 @@ enum class TokenKind : std::uint8_t {
   Semicolon,   // ;
   Colon,       // :
   Dot,         // .
-  Ampersand,   // &    reserved for later use: rejected by the v0.1 parser, still lexed
+  Ampersand,   // &    an edge reference, `a & b` (D-027)
   Equals,      // =    reserved for later use: rejected by the v0.1 parser, still lexed
   Plus,        // +
   Minus,       // -

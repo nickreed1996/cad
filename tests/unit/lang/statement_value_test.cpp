@@ -152,10 +152,10 @@ CAD_TEST(value_errors) {
   CAD_CHECK(parse("x = 1 = 2") == "error 1:7 expected a newline or ';'");
   CAD_CHECK(parse("part { x = 1 2 }") == "error 1:14 expected a newline or ';'");
   CAD_CHECK(parse("part { x == 1 }") == "error 1:11 expected an expression");
-  CAD_CHECK(parse("x = a & b") == "error 1:7 expected a newline or ';'");
-  // & is still reserved.
-  CAD_CHECK(parse("edges a & b") == "error 1:9 '&' is reserved for later use");
-  CAD_CHECK(parse("x a & b = 1") == "error 1:5 '&' is reserved for later use");
+  // `&` is an operator of the expression (T-309): a value may be an edge reference, half of one
+  // is no expression.
+  CAD_CHECK(parse("x = a &") == "error 1:8 expected an expression");
+  CAD_CHECK(parse("x a & = 1") == "error 1:7 expected an expression");
 }
 
 CAD_TEST(values_format) {

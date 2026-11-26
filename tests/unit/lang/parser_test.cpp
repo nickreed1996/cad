@@ -210,15 +210,16 @@ CAD_TEST(block_errors) {
 }
 
 CAD_TEST(argument_errors) {
-  CAD_CHECK(parse("edges a & b") == "error 1:9 '&' is reserved for later use");
-  CAD_CHECK(parse("part { x & }") == "error 1:10 '&' is reserved for later use");
+  // `&` joins two faces into an edge reference (T-309); alone it is no expression.
+  CAD_CHECK(parse("part { x & }") == "error 1:10 expected an expression");
+  CAD_CHECK(parse("edges a &") == "error 1:10 expected an expression");
   CAD_CHECK(parse("depth 8)") == "error 1:8 expected an expression");
   CAD_CHECK(parse("depth 8,") == "error 1:8 expected an expression");
   CAD_CHECK(parse("depth f(1).x") == "error 1:11 expected an expression");
   CAD_CHECK(parse("depth (1, 2") == "error 1:12 expected ',' or ')'");
   CAD_CHECK(parse("depth a.") == "error 1:9 expected a name after '.'");
   CAD_CHECK(parse("depth - - 3") == "error 1:9 expected an expression");
-  CAD_CHECK(parse("part { f(a & b) }") == "error 1:12 expected ',' or ')'");  // inside: parser's job
+  CAD_CHECK(parse("part { f(a & ) }") == "error 1:14 expected an expression");
 }
 
 CAD_TEST(error_tokens_report_their_own_message) {
