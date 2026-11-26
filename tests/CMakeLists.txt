@@ -1159,3 +1159,4 @@ cad_add_test(model_build_chamfer SOURCES unit/model/build_chamfer_test.cpp REQUI
 cad_add_test(model_asm_mates SOURCES unit/model/asm_mates_test.cpp REQUIRES src/cad/model/asm_mates.hpp agent-notes/T-332.md)
 cad_add_test(model_asm_fasteners SOURCES unit/model/asm_fasteners_test.cpp REQUIRES src/cad/model/asm_fasteners.hpp agent-notes/T-333.md)
 cad_add_test(ops_concentric_faces SOURCES unit/ops/concentric_faces_test.cpp REQUIRES src/cad/ops/concentric_faces.hpp agent-notes/T-334.md)
+cad_add_test(cli_bom_fasteners SOURCES unit/cli/bom_fasteners_test.cpp REQUIRES agent-notes/T-335.md)
