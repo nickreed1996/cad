@@ -1,4 +1,4 @@
-// cad.cpp — the `cad` command-line program (SPEC §10). It has nine commands:
+// cad.cpp — the `cad` command-line program (SPEC §10). It has ten commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
 // build returned and writes the STL file; `cad diff [--faces | --checks | --geometry] [--] OLD NEW`
@@ -20,7 +20,8 @@
 // file by statement — the common ancestor BASE, our side OURS, their side THEIRS — and writes the merged
 // text in canonical form to OURS, or to OUT when -o names one, and writes nothing when anything conflicts;
 // PATH is the name the conflict messages use for the merged file, OURS when -p is not given, and the merged
-// text still goes to OUT; `cad --version` prints the version.
+// text still goes to OUT; `cad bom [--] FILE` prints an assembly's bill of materials, one line per used
+// part with its instances; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -41,6 +42,8 @@
 // For merge: 0 the file merged; 1 conflicts — statement conflicts, or semantic ones: the merged part does
 // not build, or fails a check both parents passed; 2 bad usage or a file that cannot be read, parsed or
 // written.
+// For bom: 0 the bill of materials was printed; 1 the file cannot be read or parsed, is not an assembly,
+// or has a bad `use` or `instance` statement; 2 bad usage.
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
@@ -59,8 +62,8 @@
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
 // cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/export_cmd.hpp,
 // cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp,
-// cad/cli/merge_cmd.hpp and cad/cli/merge_check.hpp; this file only reads files, calls them, writes
-// files and prints.
+// cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp and cad/cli/bom_cmd.hpp; this file only reads files,
+// calls them, writes files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -70,6 +73,7 @@
 #include <string_view>
 #include <vector>
 
+#include "cad/cli/bom_cmd.hpp"
 #include "cad/cli/build_cmd.hpp"
 #include "cad/cli/build_run.hpp"
 #include "cad/cli/check_cmd.hpp"
@@ -96,7 +100,8 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad names [--] FILE\n"
                                 "       cad explain [--] FILE NAME\n"
                                 "       cad mv [--] FILE OLD NEW\n"
-                                "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n";
+                                "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n"
+                                "       cad bom [--] FILE\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -396,6 +401,30 @@ int run_names_command(std::span<const std::string_view> args) {
   return run.status;
 }
 
+// Handles `cad bom` with the arguments after the command word; returns the exit status. What the run
+// decided (status, the bill of materials, the one error line) comes from cad::cli::run_bom; this reads the
+// assembly file and prints that text.
+int run_bom_command(std::span<const std::string_view> args) {
+  std::string error;
+  const std::optional<std::string> file = cad::cli::parse_names_args(args, error);
+  if (!file) {
+    write_all(stderr, "cad bom: " + error + "\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
+  const std::optional<std::string> contents = read_file(*file);
+  if (!contents) {
+    write_all(stderr, "cad bom: cannot read '" + *file + "'\n");
+    return 1;
+  }
+
+  const cad::cli::BomRun run = cad::cli::run_bom(*contents, *file);
+  write_all(stdout, run.out);
+  write_all(stderr, run.err);
+  return run.status;
+}
+
 // Handles `cad explain` with the arguments after the command word; returns the exit status. What the run
 // decided (status, the explanation, the one error line) comes from cad::cli::run_explain; this reads the
 // part file and prints that text.
@@ -580,6 +609,13 @@ int main(int argc, char** argv) {
       args.emplace_back(argv[i]);
     }
     status = run_merge_command(std::span<const std::string_view>(args));
+  } else if (command == "bom") {
+    std::vector<std::string_view> args;
+    args.reserve(static_cast<std::size_t>(argc) - 2);
+    for (int i = 2; i < argc; ++i) {
+      args.emplace_back(argv[i]);
+    }
+    status = run_bom_command(std::span<const std::string_view>(args));
   } else {
     write_all(stderr, "cad: unknown command '" + std::string(command) + "'\n");
     write_all(stderr, kUsage);
