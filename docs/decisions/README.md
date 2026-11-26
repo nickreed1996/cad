@@ -33,6 +33,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-025](D-025-counterbored-holes.md) | `type counterbored` adds `counterbore_diameter` and `counterbore_depth`; cut as a recess in a recess; faces `counterbore` and `seat` | Accepted |
 | [D-026](D-026-countersunk-holes.md) | `type countersunk` adds `countersink_diameter` and `countersink_angle` (included, default 90deg); the hole's wall is split and its upper part becomes a cone; face `countersink` | Accepted |
 | [D-027](D-027-edge-references-and-edge-break.md) | An edge is the expression `face & face` (lowest precedence, never a number); `op edge_break` starts with a 45 degree chamfer on a full-circle edge between a plane and a coaxial cylinder | Accepted |
+| [D-028](D-028-op-slot.md) | `op slot` is a tool path: `start (u, v)`, `end (u, v)`, `width`, `depth`; same body and face names as the pocket with the equivalent slot profile; along one profile axis only at first | Accepted |
 
 ## Template
 ```
