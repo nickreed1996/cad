@@ -323,3 +323,4 @@ T-324,2026-11-26,S,1,pass,none,4082,First assembly piece (D-031); one round
 T-321,2026-11-26,M,2,pass,timeout,14434,Round 1 planned for 90 minutes and wrote nothing; staged-writing feedback fixed it
 T-322,2026-11-26,S,2,pass,timeout,8403,Code and comments complete in round 1 but timed out before notes; round 2 notes only
 T-325,2026-11-26,S,1,pass,none,5126,Instance reader (D-032); one round
+T-326,2026-11-26,S,1,pass,none,4734,Instance transform with exact quarter turns; one round
