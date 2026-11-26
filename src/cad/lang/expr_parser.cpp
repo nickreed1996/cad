@@ -334,9 +334,9 @@ struct Parser {
     }
   }
 
-  // expression = term { ("+" | "-") term } ; left-associative. Stops at the first token that cannot
-  // continue the expression, leaving pos on it.
-  std::optional<ExprId> expression() {
+  // sum = term { ("+" | "-") term } ; left-associative. Stops at the first token that cannot
+  // continue the sum, leaving pos on it.
+  std::optional<ExprId> sum() {
     std::optional<ExprId> lhs = term();
     if (!lhs) return std::nullopt;
     while (true) {
@@ -347,6 +347,23 @@ struct Parser {
       const std::optional<ExprId> rhs = term();
       if (!rhs) return std::nullopt;
       const std::optional<ExprId> node = binary(op, *lhs, *rhs);
+      if (!node) return std::nullopt;
+      lhs = *node;
+    }
+  }
+
+  // expression = sum { "&" sum } ; left-associative. `&` names an edge by the two faces it
+  // separates (SPEC §3.1, D-027) and binds most loosely. Stops at the first token that cannot
+  // continue the expression, leaving pos on it.
+  std::optional<ExprId> expression() {
+    std::optional<ExprId> lhs = sum();
+    if (!lhs) return std::nullopt;
+    while (true) {
+      if (peek().kind != TokenKind::Ampersand) return lhs;
+      ++pos;
+      const std::optional<ExprId> rhs = sum();
+      if (!rhs) return std::nullopt;
+      const std::optional<ExprId> node = binary('&', *lhs, *rhs);
       if (!node) return std::nullopt;
       lhs = *node;
     }

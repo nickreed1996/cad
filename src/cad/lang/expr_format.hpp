@@ -16,8 +16,9 @@
 // Parentheses appear only where they change the meaning, and there are no other spaces and no
 // newlines. A Binary node wraps its left operand when that operand's precedence is lower than its
 // own, and its right operand when that precedence is lower than or equal to its own; the precedence
-// of `+` and `-` is 1, of `*` and `/` 2, of every node that is not Binary 3. The operators are
-// left-associative, so `a - (b - c)` keeps its parentheses and `(a - b) - c` prints as `a - b - c`.
+// of `&` is 0, of `+` and `-` 1, of `*` and `/` 2, of every node that is not Binary 3. The operators
+// are left-associative, so `a - (b - c)` keeps its parentheses and `(a - b) - c` prints as
+// `a - b - c`.
 // A Unary node wraps its operand when the operand is a Binary or a Unary node.
 #pragma once
 

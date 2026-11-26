@@ -7,6 +7,10 @@
 // unary sign takes at most one `+` or `-`. A call is never followed by more path steps inside the
 // same primary, so `f(1).x` parses `f(1)` and stops at the `.`.
 //
+// Two operator levels: `expression = sum { "&" sum } ;` and `sum = term { ("+" | "-") term } ;`.
+// `&` names an edge by the two faces that separate it (SPEC §3.1, D-027) and binds most loosely, so
+// `a + b & c` is the `&` of `a + b` and `c`.
+//
 // Where an expression ends: parsing stops at the first token that cannot continue it and pos is left
 // on that token, because a statement's arguments are juxtaposed and the statement parser (a later
 // task) reads what follows.
