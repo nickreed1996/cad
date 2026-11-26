@@ -314,3 +314,5 @@ T-311,2026-11-25,S,1,pass,none,5946,passed first round; added documented guards 
 T-315,2026-11-25,S,1,pass,none,3656,passed first round
 T-316,2026-11-25,S,1,pass,none,5220,op slot runner; first round
 T-313,2026-11-25,S,1,pass,none,5439,op edge_break runner; first round
+T-314,2026-11-26,S,1,pass,none,4452,op edge_break in the build; five old tests updated at merge as planned
+T-318,2026-11-26,S,1,pass,none,5217,machine envelope check; first round
