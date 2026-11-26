@@ -55,7 +55,7 @@ const OpKind kAll[] = {OpKind::face_mill, OpKind::pocket,  OpKind::contour, OpKi
 
 bool has_runner(OpKind k) {
   return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole || k == OpKind::extrude ||
-         k == OpKind::contour || k == OpKind::revolve;
+         k == OpKind::contour || k == OpKind::revolve || k == OpKind::edge_break;
 }
 
 }  // namespace
