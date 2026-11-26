@@ -303,9 +303,9 @@ CAD_TEST(what_the_reference_refuses) {
 }
 
 CAD_TEST(what_the_cut_refuses) {
-  {  // a straight edge: not built yet
-    const Built b = build(plate(eb("d", "top", "stock.top & stock.side[+X]", "0.5")));
-    CAD_CHECK(refused(b, E::bad_edge) && at_stmt(b).keyword == "edge" && at_expr(b) == "stock.top & stock.side[+X]");
+  {  // an arc that is not a full circle (the round end of a slot's rim)
+    const Built b = build(plate("  op slot \"cable\" {\n    setup top\n    start (30, 50)\n    end (70, 50)\n    width 6\n    depth 4\n  }\n" + eb("d", "top", "cable.end[-X] & stock.top", "0.5")));
+    CAD_CHECK(refused(b, E::bad_edge) && at_stmt(b).keyword == "edge" && at_expr(b) == "cable.end[-X] & stock.top");
   }
   {  // a size no larger than the tolerance: at the size
     const Built b = build(plate(eb("d", "top", "m.bore & stock.top", "0.000001")));
