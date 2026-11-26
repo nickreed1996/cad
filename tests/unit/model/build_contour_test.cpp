@@ -77,7 +77,7 @@ CAD_TEST(the_table) {
   CAD_CHECK(m::has_runner(m::OpKind::face_mill) && m::has_runner(m::OpKind::pocket) && m::has_runner(m::OpKind::hole) &&
             m::has_runner(m::OpKind::extrude));
   for (const m::OpKind k : {m::OpKind::sweep, m::OpKind::loft,
-                            m::OpKind::shell, m::OpKind::fillet, m::OpKind::chamfer, m::OpKind::boolean, m::OpKind::mirror})
+                            m::OpKind::shell, m::OpKind::fillet, m::OpKind::boolean, m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
   for (const char* k : {"setup", "profile", "corner_radius", "was"}) CAD_CHECK(m::op_takes(m::OpKind::contour, k));
   for (const char* k : {"depth", "plane", "offset", "height", "type", "diameter", "pattern", "skip", "Setup", "profiles",

@@ -192,7 +192,7 @@ CAD_TEST(a_failing_extrude_leaves_nothing) {
 CAD_TEST(the_statements_of_an_extrude) {
   CAD_CHECK(m::has_runner(m::OpKind::extrude));
   for (const m::OpKind k : {m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell, m::OpKind::fillet,
-                            m::OpKind::chamfer, m::OpKind::boolean, m::OpKind::mirror})
+                            m::OpKind::boolean, m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
   for (const char* k : {"plane", "offset", "profile", "height", "corner_radius", "was"})
     CAD_CHECK(m::op_takes(m::OpKind::extrude, k));
