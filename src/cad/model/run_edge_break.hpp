@@ -60,6 +60,8 @@
 // The names. add_rim_chamfer keeps the rim on the cylinder's old face, so that face index becomes the
 // chamfer's cone and takes the name "<op name>.chamfer"; the wall is a new face at the end of
 // `faces` and takes the name the wall had, because it is still the same wall, shorter by `size`.
+// add_edge_chamfer is the other way round: its chamfer is a NEW last face of `faces`, so the straight
+// branch pushes "<op name>.chamfer" at the end and no other name moves.
 // names.size() == body.faces.size() still holds after the push_back, one name per face.
 //
 // What is refused, and where each error points (RunResult::error == RunError::op, op_error = the
@@ -69,16 +71,22 @@
 // the `setup` statement, because looking at the part from the other end is what fixes it; blocked at
 // the `edge` statement. The setup must look at the plane face from the same side as its outward
 // normal: that is the side a chamfer tool comes from, so a shaft's far end needs a setup from that
-// end. The ring is tested as a full square section (`size` by `size`) though the chamfer removes only
-// a triangle of it: conservative, it can refuse a chamfer that would have fitted, never cut into a
-// neighbour.
+// end. A straight edge follows the same rule, with two values of its own: 14 not_planes and
+// 15 bad_corner point at the `edge` statement like 6 and 10, 7 bad_size and 11 too_big at `size`,
+// 13 blocked at the `edge` statement when wedge_clear reports the wedge is not clear. There the
+// setup must look straight at one of the edge's two plane faces: a chamfer cutter runs along the edge
+// with its axis square to one of them, so an upright edge of a plate is chamfered from a side setup,
+// not from the top (D-030). The ring is tested as a full square section (`size` by `size`) though the
+// chamfer removes only a triangle of it: conservative, it can refuse a chamfer that would have fitted,
+// never cut into a neighbour.
 //
-// First version: one full-circle edge between a plane face and a coaxial cylinder. A straight edge is
-// refused with bad_edge; a chamfer is cut on one edge per op, and a pattern of them is refused with
-// RunError::count.
+// First version: a chamfer is cut on one edge per op, either a full-circle rim between a plane face
+// and a coaxial cylinder or a straight edge between two plane faces. Still refused are an arc that is
+// not a full circle (bad_edge), a corner of the straight edge where an arc or more than three edges
+// meet (bad_corner), and a pattern of edges, refused with RunError::count.
 //
-// Cost: one copy of the body, plus resolve_edge's O(names + edges) and ring_clear's O(faces + their
-// edges); add_rim_chamfer adds faces and edges to the copy.
+// Cost: one copy of the body, plus resolve_edge's O(names + edges) and ring_clear's or wedge_clear's
+// O(faces + their edges); add_rim_chamfer or add_edge_chamfer adds faces and edges to the copy.
 //
 // Thread safety: reads ctx, op, *ctx.tree and ctx.setups, writes `state` (step 10), so one caller at
 // a time per PartState; two builds of different parts may run in parallel.
