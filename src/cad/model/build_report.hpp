@@ -136,6 +136,7 @@ inline std::string_view revolve_error_name(std::uint8_t e) noexcept {
 // removes; 14 "not_planes" — a straight edge whose two faces are not two plane faces; 15 "bad_corner" —
 // a straight edge with an end that is not a plain corner of three straight edges. "unknown" for any
 // other value.
+// The same names serve `op chamfer` (D-033), which never gives 12 "wrong_side".
 // The values are fixed: a name added later takes the next value and no older value changes.
 // It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
 // value is an enumerator of.
@@ -206,7 +207,7 @@ inline std::string_view slot_error_name(std::uint8_t e) noexcept {
 //       r.op_error, "pocket" the PocketError name of r.op_error, "extrude" the ExtrudeError name of
 //       r.op_error, "contour" the contour_error_name of r.op_error, "revolve" the revolve_error_name of
 //       r.op_error, "edge_break" the edge_break_error_name of r.op_error, "slot" the slot_error_name of
-//       r.op_error, any other kind empty;
+//       r.op_error, "chamfer" the edge_break_error_name of r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -237,7 +238,7 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(contour_error_name(r.op_error));
       if (kind == "revolve")
         return std::string(revolve_error_name(r.op_error));
-      if (kind == "edge_break")
+      if (kind == "edge_break" || kind == "chamfer")
         return std::string(edge_break_error_name(r.op_error));
       if (kind == "slot")
         return std::string(slot_error_name(r.op_error));
