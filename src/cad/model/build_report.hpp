@@ -172,6 +172,25 @@ inline std::string_view edge_break_error_name(std::uint8_t e) noexcept {
   }
 }
 
+// The name of a slot op's error value: 0 "none"; 1 "no_length" — the `start` and `end` points are the
+// same point, which is a hole, not a slot; 2 "skew" — the slot runs along neither profile axis, which is
+// not built yet. "unknown" for any other value.
+// The values are fixed: a name added later takes the next value and no older value changes.
+// It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
+// value is an enumerator of.
+inline std::string_view slot_error_name(std::uint8_t e) noexcept {
+  switch (e) {
+    case 0:
+      return "none";
+    case 1:
+      return "no_length";
+    case 2:
+      return "skew";
+    default:
+      return "unknown";
+  }
+}
+
 // The detail word of a runner's failure r for the op statement `op` — what comes after the stage word in
 // an op message, empty when the failure has none:
 //   setup, argument: error_name(r.arg);   profile: error_name(r.profile);
@@ -180,7 +199,8 @@ inline std::string_view edge_break_error_name(std::uint8_t e) noexcept {
 //   op: by the op's kind, the text of argument 0 of `op`: "face_mill" the FaceMillError name of
 //       r.op_error, "pocket" the PocketError name of r.op_error, "extrude" the ExtrudeError name of
 //       r.op_error, "contour" the contour_error_name of r.op_error, "revolve" the revolve_error_name of
-//       r.op_error, "edge_break" the edge_break_error_name of r.op_error, any other kind empty;
+//       r.op_error, "edge_break" the edge_break_error_name of r.op_error, "slot" the slot_error_name of
+//       r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -213,6 +233,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(revolve_error_name(r.op_error));
       if (kind == "edge_break")
         return std::string(edge_break_error_name(r.op_error));
+      if (kind == "slot")
+        return std::string(slot_error_name(r.op_error));
       return {};
     }
     case cad::model::RunError::count:

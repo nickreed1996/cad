@@ -1,7 +1,7 @@
-// rules.hpp — RuleSet and apply_rules(): the thresholds, the tool table, the drill table and the tap
-// table the manufacturing checks read (SPEC §5; docs/algorithms/checks.md), taken from the `tool`,
-// `rule`, `drill` and `tap` statements of the part file syntax. First file of the check module
-// (docs/architecture.md,
+// rules.hpp — RuleSet and apply_rules(): the thresholds, the tool table, the drill table, the tap
+// table and the machine envelope the manufacturing checks read (SPEC §5; docs/algorithms/checks.md),
+// taken from the `tool`, `rule`, `drill`, `tap` and `envelope` statements of the part file syntax.
+// First file of the check module (docs/architecture.md,
 // rank 7: the built part, the part file and a rule set become the results that say which named entity
 // passes or fails which rule).
 //
@@ -26,6 +26,7 @@
 //     rule min_wall = 1.5mm
 //     drill 3.3mm
 //     tap "M5x0.8"
+//     envelope block(400, 300, 250)
 //
 // The drill table is the project's list of allowed drill diameters (SPEC §5.4: standard thread and
 // drill sizes only), read from one `drill` statement per size. Why one statement per size instead of a
@@ -39,6 +40,17 @@
 // text written: the hole check compares an entry with the name of the thread a hole uses, and "M5" and
 // "M5x0.8" must be one entry. Why a string that names no thread of the built-in table is an error
 // instead of an entry: it could never match a hole, so the mistake would stay hidden (D-018).
+//
+// The machine envelope is the travel of the machine's three axes, read from one `envelope` statement
+// that names the box a workpiece must fit in (D-029). Why the shape word is `block`, the same word the
+// stock's shape uses: the envelope is that box, and its three values are read the way the stock's
+// sizes are — a plain number in the file's unit, a parameter, an expression, or a number with a unit.
+// Why the three stay in the order written: they are the travel along X, Y and Z, and Z is the spindle's
+// travel, judged against a different extent of the stock than X and Y, so they are not interchangeable.
+// Why a second `envelope` replaces the first instead of adding to it: a machine has one envelope, and a
+// part that names its own machine overrides the project's. Why there is no built-in default: with no
+// statement has_envelope stays false and nothing is checked — a machine's size is not something to
+// guess.
 //
 // Why apply_rules takes the block and the rule set to add to, and not a whole configuration: rules are
 // overridable per project and per part (SPEC §5.3), and the precedence — the built-in defaults, then a
@@ -67,7 +79,9 @@
 // v > 0.0`, written so a NaN fails it (AGENTS.md rule 4).
 #pragma once
 
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -96,7 +110,9 @@ struct Tool {
 // The thresholds a check compares what it measured against, holding the built-in defaults of the
 // table at the top of this file, plus the tool table (empty by default, which is what makes
 // min_tool_diameter the tool the corner check assumes). Lengths in millimetres, ratios plain numbers.
-// After apply_rules every field is finite and > 0; a default-constructed RuleSet is too.
+// After apply_rules every field is finite and > 0; a default-constructed RuleSet is too. The envelope
+// is the one exception: its three values are finite and > 0 only when has_envelope is true, and all
+// three are 0 when it is false.
 struct RuleSet {
   double min_tool_diameter = 3.0;
   double max_depth_to_radius = 8.0;
@@ -109,6 +125,8 @@ struct RuleSet {
                                 // no table (the built-in sizes apply)
   std::vector<std::string> taps;  // the project tap table: full thread names ("M5x0.8") in the order
                                   // written; empty: no table (any thread the build knows is allowed)
+  bool has_envelope = false;                      // an `envelope` statement was read
+  std::array<double, 3> envelope{0.0, 0.0, 0.0};  // the machine's travel along X, Y, Z in mm
 };
 
 // Why apply_rules stopped. none on success.
@@ -125,6 +143,7 @@ enum class RuleError : std::uint8_t {
   bad_drill,     // not exactly `drill <value>` (stmt = the drill statement)
   bad_tap,       // not exactly `tap "<thread>"` (stmt = the tap statement)
   unknown_thread,  // the string names no thread of the built-in table (expr = the string)
+  bad_envelope,    // not exactly `envelope block(x, y, z)` (stmt = the envelope statement)
 };
 
 // On failure: the error, op_length's error for tool_value, the statement and the expression it names
@@ -136,10 +155,10 @@ struct RuleResult {
   cad::lang::ExprId expr = 0;
 };
 
-// Apply the `tool`, `rule`, `drill` and `tap` statements among the direct children of `block` (a
-// process block, or the root of a rule file) to `rules`, in order, on top of whatever `rules` already
-// holds — the precedence of the file header is the caller applying defaults, a project file and then
-// the part in that order.
+// Apply the `tool`, `rule`, `drill`, `tap` and `envelope` statements among the direct children of
+// `block` (a process block, or the root of a rule file) to `rules`, in order, on top of whatever
+// `rules` already holds — the precedence of the file header is the caller applying defaults, a project
+// file and then the part in that order.
 // `params` are the parameters visible to a value (as evaluate takes them) and `file_factor` the factor
 // of the file's units statement, so a plain number in a value is in that file's unit (as in op_length).
 // Statements of nested blocks belong to their own block and are not looked at; any other keyword is
@@ -175,6 +194,18 @@ struct RuleResult {
 //     is already in the table and nothing is added; otherwise th->name is appended, so the table holds
 //     the rows' full names in the order the statements were written — `tap "M5"` stores "M5x0.8". The
 //     string is never evaluated, so parameters and the file's unit play no part.
+//   keyword "envelope": bad_envelope unless s.args.size() == 1, !s.has_value and !s.has_block.
+//     c = tree.exprs[s.args[0]]: bad_envelope unless c.kind is Call, c.children.size() == 4,
+//     c.children[0] is a Name whose text is "block" (a Call's children are the callee first, then the
+//     arguments), and no string of c.arg_names is non-empty (a named argument). For i = 0, 1, 2 in
+//     order, with x = c.children[i + 1]: e = evaluate(tree.exprs, x, params): eval unless its error is
+//     none; l = as_length(e.q, file_factor): not_length unless its error is none, so a plain number is
+//     in the file's unit, as for a length rule; not_positive unless std::isfinite(l.mm) && l.mm > 0.0,
+//     which a NaN and a zero or negative value both fail; then travel[i] = l.mm. Each value is judged
+//     completely before the next one is looked at, so the first bad value is the one reported.
+//     has_envelope becomes true and envelope becomes the three travels in millimetres in the order
+//     written, not a sorted one — so a later `envelope` statement replaces an earlier one, in the
+//     same block or at a later level.
 //   any other keyword: skipped.
 // Precondition (as in op_args.hpp): block and every id reachable from it index the tree's vectors, as
 // the parser guarantees. Not checked.
@@ -296,6 +327,43 @@ inline RuleResult apply_rules(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         }
       }
       if (!held) work.taps.push_back(std::string(th->name));
+      continue;
+    }
+    if (s.keyword == "envelope") {
+      // The one argument is the call block(x, y, z); the three values are lengths like a length
+      // rule's, in the file's unit, and each is judged completely before the next is looked at.
+      if (s.args.size() != 1 || s.has_value || s.has_block) {
+        return RuleResult{RuleError::bad_envelope, cad::model::ArgError::none, id, 0};
+      }
+      const cad::lang::Expr& c = tree.exprs[s.args[0]];
+      if (c.kind != cad::lang::ExprKind::Call || c.children.size() != 4 ||
+          tree.exprs[c.children[0]].kind != cad::lang::ExprKind::Name ||
+          tree.exprs[c.children[0]].text != "block") {
+        return RuleResult{RuleError::bad_envelope, cad::model::ArgError::none, id, 0};
+      }
+      for (const std::string& n : c.arg_names) {
+        if (!n.empty()) {
+          return RuleResult{RuleError::bad_envelope, cad::model::ArgError::none, id, 0};
+        }
+      }
+      std::array<double, 3> travel{0.0, 0.0, 0.0};
+      for (std::size_t i = 0; i < travel.size(); ++i) {
+        const cad::lang::ExprId x = c.children[i + 1];
+        const cad::model::EvalResult e = cad::model::evaluate(tree.exprs, x, params);
+        if (e.error != cad::model::EvalError::none) {
+          return RuleResult{RuleError::eval, cad::model::ArgError::none, id, x};
+        }
+        const cad::model::LengthResult l = cad::model::as_length(e.q, file_factor);
+        if (l.error != cad::model::LengthError::none) {
+          return RuleResult{RuleError::not_length, cad::model::ArgError::none, id, x};
+        }
+        if (!(std::isfinite(l.mm) && l.mm > 0.0)) {
+          return RuleResult{RuleError::not_positive, cad::model::ArgError::none, id, x};
+        }
+        travel[i] = l.mm;
+      }
+      work.has_envelope = true;
+      work.envelope = travel;
       continue;
     }
   }

@@ -35,6 +35,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-027](D-027-edge-references-and-edge-break.md) | An edge is the expression `face & face` (lowest precedence, never a number); `op edge_break` starts with a 45 degree chamfer on a full-circle edge between a plane and a coaxial cylinder | Accepted |
 | [D-028](D-028-op-slot.md) | `op slot` is a tool path: `start (u, v)`, `end (u, v)`, `width`, `depth`; same body and face names as the pocket with the equivalent slot profile; along one profile axis only at first | Accepted |
 | [D-029](D-029-machine-envelope.md) | The machine envelope is `envelope block(x, y, z)` in a rule file or process block; `cad check` adds one `machine_envelope` result per setup: stock along the access axis against Z travel and the other two against X and Y in either order | Accepted |
+| [D-030](D-030-edge-break-straight.md) | `op edge_break` on a straight edge between two plane faces: `size` is the setback in both faces; the setup must look straight at one of the two; the new last face is `<op>.chamfer` | Accepted |
 
 ## Template
 ```

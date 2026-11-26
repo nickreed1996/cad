@@ -55,7 +55,8 @@ const OpKind kAll[] = {OpKind::face_mill, OpKind::pocket,  OpKind::contour, OpKi
 
 bool has_runner(OpKind k) {
   return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole || k == OpKind::extrude ||
-         k == OpKind::contour || k == OpKind::revolve || k == OpKind::edge_break;
+         k == OpKind::contour || k == OpKind::revolve || k == OpKind::edge_break ||
+         k == OpKind::slot;
 }
 
 }  // namespace
@@ -96,7 +97,7 @@ CAD_TEST(kinds_with_no_runner_take_anything) {
     }
   }
   CAD_CHECK(unknown_line("sweep", OpKind::sweep, "    sketch s\n    distance 5\n    whatever\n") == 0u);
-  CAD_CHECK(unknown_line("slot", OpKind::slot, "    bogus 1\n") == 0u);
+  CAD_CHECK(unknown_line("loft", OpKind::loft, "    bogus 1\n") == 0u);
 }
 
 CAD_TEST(the_bracket_has_none) {

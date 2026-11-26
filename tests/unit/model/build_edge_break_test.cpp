@@ -77,7 +77,7 @@ CAD_TEST(the_table) {
   CAD_CHECK(m::has_runner(m::OpKind::edge_break));
   CAD_CHECK(m::has_runner(m::OpKind::face_mill) && m::has_runner(m::OpKind::pocket) && m::has_runner(m::OpKind::hole) &&
             m::has_runner(m::OpKind::extrude) && m::has_runner(m::OpKind::contour) && m::has_runner(m::OpKind::revolve));
-  for (const m::OpKind k : {m::OpKind::slot, m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell, m::OpKind::fillet,
+  for (const m::OpKind k : {m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell, m::OpKind::fillet,
                             m::OpKind::chamfer, m::OpKind::boolean, m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
   for (const char* k : {"setup", "edge", "size", "was"}) CAD_CHECK(m::op_takes(m::OpKind::edge_break, k));
@@ -131,9 +131,11 @@ CAD_TEST(what_stops_the_build) {
     const Built b = build(plate(eb("d", "top", "m.bore & stock.lid", "0.5")));
     CAD_CHECK(refused(b, E::unknown_face) && m::build_message(b.tree, b.r) == "op \"d\": op: unknown_face");
   }
-  {  // a straight edge
-    const Built b = build(plate(eb("d", "top", "stock.top & stock.side[+X]", "0.5")));
-    CAD_CHECK(refused(b, E::bad_edge) && m::build_message(b.tree, b.r) == "op \"d\": op: bad_edge");
+  {  // an arc that is not a full circle (the round end of a slot's rim)
+    const Built b = build(plate("  op slot \"cable\" {\n    setup top\n    start (30, 50)\n    end (70, 50)\n    width 6\n    depth 4\n  }\n" + eb("d", "top", "cable.end[-X] & stock.top", "0.5")));
+    CAD_CHECK(b.parsed && b.r.error == m::BuildError::op && b.r.op == 2u && b.r.run.error == m::RunError::op &&
+              b.r.run.op_error == static_cast<std::uint8_t>(E::bad_edge) &&
+              m::build_message(b.tree, b.r) == "op \"d\": op: bad_edge");
   }
   {  // too big, at the size
     const Built b = build(plate(eb("d", "top", "m.bore & stock.top", "12")));
@@ -157,7 +159,7 @@ CAD_TEST(the_names_of_the_errors) {
   const char* const names[] = {"none",    "not_edge", "unknown_face", "same_face", "no_edge", "many_edges", "bad_edge",
                                "bad_size", "not_rim",  "bad_wall",     "concave",   "too_big", "wrong_side", "blocked"};
   for (std::uint8_t e = 0; e < 14; ++e) CAD_CHECK(m::detail::edge_break_error_name(e) == names[e]);
-  CAD_CHECK(m::detail::edge_break_error_name(14) == "unknown" && m::detail::edge_break_error_name(255) == "unknown");
+  CAD_CHECK(m::detail::edge_break_error_name(16) == "unknown" && m::detail::edge_break_error_name(255) == "unknown");
   CAD_CHECK(m::detail::edge_break_error_name(static_cast<std::uint8_t>(E::blocked)) == "blocked");
   // The other kinds' names are as they were.
   CAD_CHECK(m::detail::revolve_error_name(1) == "onto_body" && m::detail::contour_error_name(3) == "outside");

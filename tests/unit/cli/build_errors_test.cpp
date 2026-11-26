@@ -101,7 +101,7 @@ CAD_TEST(messages) {
   // build_message is the text after "error: "; other fields of the result are not looked at.
   l::SyntaxTree tree;
   std::vector<l::Diagnostic> d;
-  CAD_REQUIRE(l::parse_file(l::tokenize(part("  op slot \"s\" {\n  }\n")), tree, d));
+  CAD_REQUIRE(l::parse_file(l::tokenize(part("  op sweep \"s\" {\n  }\n")), tree, d));
   m::BuildResult r;
   r.error = m::BuildError::units;
   r.units = m::UnitsError::not_length;
