@@ -8,7 +8,9 @@
 //   2. the corner rules (corner_rules, T-155) for each access direction of the part;
 //   3. reach (reach_results, T-232): every face an op cut must be reachable from that op's setup;
 //   4. floor and wall thickness (thickness, T-157);
-//   5. the hole depth ratios (holes, T-158).
+//   5. the hole depth ratios (holes, T-158);
+//   6. the machine envelope (envelope_check, T-320) once per setup, when the rule set has an envelope
+//      statement — no envelope, no result (D-029).
 // A rule file or `process` block that apply_rules rejects ends the call: nothing is checked, so
 // ChecksRun holds the error and no results rather than results measured against a rule set the file
 // never asked for.
@@ -35,9 +37,9 @@
 //
 // Why the results come in a fixed order — the access directions in setup order, then the reach
 // results in face index order, then the thickness results in face index order, then the hole
-// results in op order — is D-004: the same part always gives the same list bit for bit, which is
-// what lets `cad diff` compare two runs' results one by one (SPEC §5.6). Nothing here sorts by a
-// pointer or a hash.
+// results in op order, then the envelope results in setup order — is D-004: the same part always
+// gives the same list bit for bit, which is what lets `cad diff` compare two runs' results one by one
+// (SPEC §5.6). Nothing here sorts by a pointer or a hash.
 //
 // Precondition: `state` is what running `tree`'s ops produced, so names[f] is the name of face f of
 // `state.body` (PartState's invariant) and the names the results carry are the ones the file gave.
@@ -64,6 +66,7 @@
 #include <vector>
 
 #include "cad/check/corner_rules.hpp"
+#include "cad/check/envelope.hpp"
 #include "cad/check/holes.hpp"
 #include "cad/check/reach.hpp"
 #include "cad/check/result.hpp"
@@ -74,6 +77,7 @@
 #include "cad/model/op_args.hpp"
 #include "cad/model/op_list.hpp"
 #include "cad/model/params.hpp"
+#include "cad/model/process.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/model/setups.hpp"
 #include "cad/model/units.hpp"
@@ -178,7 +182,10 @@ inline bool cut_along(std::span<const OpAccess> acc, std::string_view name, cad:
 //   7. Then every result of reach_results(state.body, state.names, face_accesses(acc, state.names)).
 //   8. Then every result of thickness_results(state.body, state.names, rules), then every result of
 //      hole_results(tree, ops, params, units.factor, rules).
-//   9. ok = every result's ok.
+//   9. Then, when rules.has_envelope: p = read_process(tree, tree.root, params.params, units.factor),
+//      and when p.error is none and p.present, envelope_check(s.name, s.access, p.size, rules.envelope)
+//      for each setup s in setup order.
+//   10. ok = every result's ok.
 inline ChecksRun run_checks(const cad::lang::SyntaxTree& tree, const cad::model::PartState& state,
                             const cad::lang::SyntaxTree* project) {
   ChecksRun out;
@@ -251,6 +258,15 @@ inline ChecksRun run_checks(const cad::lang::SyntaxTree& tree, const cad::model:
   }
   for (const CheckResult& r : hole_results(tree, ops.ops, params.params, units.factor, out.rules)) {
     out.results.push_back(r);
+  }
+  if (out.rules.has_envelope) {
+    const cad::model::ProcessResult p =
+        cad::model::read_process(tree, tree.root, params.params, units.factor);
+    if (p.error == cad::model::ProcessError::none && p.present) {
+      for (const cad::model::SetupRecord& s : setups.setups) {
+        out.results.push_back(envelope_check(s.name, s.access, p.size, out.rules.envelope));
+      }
+    }
   }
   out.ok = true;
   for (const CheckResult& r : out.results) {

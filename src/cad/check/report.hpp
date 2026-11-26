@@ -8,6 +8,7 @@
 //     ok   cable_slot.floor: floor_thickness 11 >= 1 (min_floor)
 //     ok   m.bore: drill_size 5 = 5 (metric)
 //     ok   m.bore: tap_size M5x0.8 in project table
+//     ok   top: machine_envelope 20 <= 80 (Z travel)
 //     27 checks, 4 failed
 //
 // `ok` and `FAIL` go in a fixed five-character column so the lines line up and grep well. The
@@ -107,11 +108,11 @@ inline bool is_named_value(std::string_view rule) noexcept {
 }
 
 // True for the rules whose requirement is an upper limit (measured <= required passes):
-// "corner_depth_ratio", "drill_depth_ratio", "tap_depth_ratio", "tool_reach". False for every other
-// rule, which is a lower limit (measured >= required passes).
+// "corner_depth_ratio", "drill_depth_ratio", "tap_depth_ratio", "tool_reach", "machine_envelope".
+// False for every other rule, which is a lower limit (measured >= required passes).
 inline bool is_upper_limit(std::string_view rule) noexcept {
   return rule == "corner_depth_ratio" || rule == "drill_depth_ratio" || rule == "tap_depth_ratio" ||
-         rule == "tool_reach";
+         rule == "tool_reach" || rule == "machine_envelope";
 }
 
 // One result as one line, with no newline: "ok   " or "FAIL ", the entities joined by " & ", ": " and
