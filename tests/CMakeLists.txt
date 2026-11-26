@@ -1125,3 +1125,4 @@ cad_add_test(model_edge_break_straight SOURCES unit/model/edge_break_straight_te
 cad_add_test(model_asm_uses SOURCES unit/model/asm_uses_test.cpp REQUIRES src/cad/model/asm_uses.hpp agent-notes/T-324.md)
 cad_add_test(model_asm_instances SOURCES unit/model/asm_instances_test.cpp REQUIRES src/cad/model/asm_instances.hpp agent-notes/T-325.md)
 cad_add_test(model_asm_place SOURCES unit/model/asm_place_test.cpp REQUIRES src/cad/model/asm_place.hpp src/cad/model/asm_instances.hpp agent-notes/T-325.md agent-notes/T-326.md)
+cad_add_test(model_asm_bom SOURCES unit/model/asm_bom_test.cpp REQUIRES src/cad/model/asm_bom.hpp agent-notes/T-327.md)
