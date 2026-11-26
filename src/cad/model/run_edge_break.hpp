@@ -1,6 +1,18 @@
-// run_edge_break.hpp — the runner of `op edge_break`: it reads one edge_break op's statements and
-// chamfers the edge the op names, a round rim or a straight edge between two plane faces (D-027,
-// D-030, SPEC §0 and §4.3.2).
+// run_edge_break.hpp — the runners of BOTH `op edge_break` and `op chamfer`: they read one op's
+// statements and chamfer the edge the op names, a round rim or a straight edge between two plane
+// faces (D-027, D-030, D-033, SPEC §0 and §4.3.2). The two share one cut, detail::run_edge_cut, and
+// differ in one thing: edge_break is a machining step, read against the `setup` it names and refused
+// when that setup looks at the part from the wrong end; chamfer is design intent, has no setup, and
+// is never refused with wrong_side (D-033).
+//
+//     op chamfer "c" {
+//       edge stock.side[-Y] & stock.side[+X]   // an upright edge: edge_break would need a side setup
+//       size 3
+//     }
+//
+// on a block 100 x 60 x 20 gives a seventh face "c.chamfer" and a volume of 120000 - 90. Without a
+// setup the side tests are skipped, so an upright edge of a plate and a part with no process at all
+// can be chamfered; the neighbour test (blocked) stays, because it protects the body, not a tool.
 //
 // What the op does. One statement of a part file:
 //
@@ -32,7 +44,7 @@
 // The steps:
 //   1. a patterned edge_break is refused with RunError::count: the count check belongs to the caller
 //      that knows the op name's range, and this op has no pattern handling of its own.
-//   2. op_setup for `setup <name>`; RunError::setup.
+//   2. op_setup for `setup <name>`; RunError::setup. edge_break only.
 //   3. find_arg for `edge`, which must be exactly `edge <expr>`; RunError::argument.
 //   4. op_length for `size`, in millimetres; RunError::argument.
 //   5. resolve_edge on the reference, against the part as it is now; EdgeBreakError 1..5.
@@ -40,14 +52,14 @@
 //      Both work on a COPY of the body.
 //  6a. add_edge_chamfer on the copy; EdgeBreakError 6, 7, 10, 11, 14, 15.
 //  6b. the setup must look straight at one of the chamfer's two plane faces, read from state.body;
-//      EdgeBreakError::wrong_side.
+//      EdgeBreakError::wrong_side. edge_break only.
 //  6c. wedge_clear on the wedge of material the chamfer removes, asked of the body as it was before
 //      the cut; EdgeBreakError::blocked.
 //  6d. the new face's name at the end of the names, then the body: the copy becomes the part.
 //   7. add_rim_chamfer on the copy; EdgeBreakError 6..11.
 //   8. the rim as it was, read from state.body: the plane's outward normal, the rim's circle (centre
 //      and radius) and whether the wall's face was reversed (a hole).
-//   9. the setup must look straight at the plane face; EdgeBreakError::wrong_side.
+//   9. the setup must look straight at the plane face; EdgeBreakError::wrong_side. edge_break only.
 //  10. ring_clear on the ring of material the chamfer removes, skipping the two faces it changes;
 //      EdgeBreakError::blocked.
 //  11. the names, then the body: the copy becomes the part.
@@ -78,7 +90,8 @@
 // with its axis square to one of them, so an upright edge of a plate is chamfered from a side setup,
 // not from the top (D-030). The ring is tested as a full square section (`size` by `size`) though the
 // chamfer removes only a triangle of it: conservative, it can refuse a chamfer that would have fitted,
-// never cut into a neighbour.
+// never cut into a neighbour. A chamfer is never refused with wrong_side: with no setup there is
+// nothing to look at the part from, so steps 2, 6b and 9 do not run for it (D-033).
 //
 // First version: a chamfer is cut on one edge per op, either a full-circle rim between a plane face
 // and a coaxial cylinder or a straight edge between two plane faces. Still refused are an arc that is
@@ -139,14 +152,21 @@ enum class EdgeBreakError : std::uint8_t {
   bad_corner,    // 15 a straight edge with an end that is not a plain corner of three straight edges
 };
 
-// Run one edge_break op on `state` (the steps of this file's header).
+namespace detail {
+
+// Run one edge cut on `state` (the steps of this file's header) — the body both ops share.
+// with_setup says whether the op carries a process setup: true for edge_break, which reads the
+// `setup` statement (step 2) and checks the setup's access against the face the cut opens (steps 6b
+// and 9); false for chamfer, which has no setup, so steps 2, 6b and 9 are skipped and ctx.setups may
+// be empty — nothing indexes it then. A chamfer is never refused with wrong_side (D-033).
 // In: state, the part so far, changed only on success; ctx, the tree, parameters, file factor, setups
 // and tolerance (ctx.tol, in millimetres, is the only tolerance used); op, the op record, whose
 // op.name prefixes the new face's name and whose op.stmt is the op's statement.
 // Out: a default RunResult when the chamfer was cut; otherwise error = RunError::op with op_error the
 // EdgeBreakError and stmt/expr as the header lists, or RunError::setup / RunError::argument /
 // RunError::count for steps 1..4. `state` is unchanged on every failure.
-inline RunResult run_edge_break(PartState& state, const OpContext& ctx, const OpRecord& op) {
+inline RunResult run_edge_cut(PartState& state, const OpContext& ctx, const OpRecord& op,
+                              bool with_setup) {
   const auto fail = [](EdgeBreakError e, cad::lang::StmtId stmt, cad::lang::ExprId expr) {
     RunResult out;
     out.error = RunError::op;
@@ -163,13 +183,16 @@ inline RunResult run_edge_break(PartState& state, const OpContext& ctx, const Op
     return out;
   }
 
-  const SetupRef s = op_setup(*ctx.tree, op.stmt, ctx.setups);
-  if (s.error != ArgError::none) {
-    RunResult out;
-    out.error = RunError::setup;
-    out.arg = s.error;
-    out.stmt = s.stmt;
-    return out;
+  SetupRef s{};
+  if (with_setup) {
+    s = op_setup(*ctx.tree, op.stmt, ctx.setups);
+    if (s.error != ArgError::none) {
+      RunResult out;
+      out.error = RunError::setup;
+      out.arg = s.error;
+      out.stmt = s.stmt;
+      return out;
+    }
   }
 
   const ArgStmt ea = find_arg(*ctx.tree, op.stmt, "edge");
@@ -250,15 +273,15 @@ inline RunResult run_edge_break(PartState& state, const OpContext& ctx, const Op
     };
     std::uint8_t acc_axis = 0;
     bool acc_positive = false;
-    const bool acc_ok =
-        cad::ops::detail::access_axis(ctx.setups[s.index].access, acc_axis, acc_positive);
+    const bool acc_ok = with_setup && cad::ops::detail::access_axis(
+        ctx.setups[s.index].access, acc_axis, acc_positive);
     const auto looks_at = [acc_ok, acc_axis, acc_positive](const cad::math::Vec3& n) {
       std::uint8_t axis = 0;
       bool positive = false;
       return acc_ok && cad::ops::detail::access_axis(n, axis, positive) && axis == acc_axis &&
              positive == acc_positive;
     };
-    if (!looks_at(face_normal(eb.face_a)) && !looks_at(face_normal(eb.face_b))) {
+    if (with_setup && !looks_at(face_normal(eb.face_a)) && !looks_at(face_normal(eb.face_b))) {
       return fail(EdgeBreakError::wrong_side, s.stmt, 0);
     }
 
@@ -300,10 +323,10 @@ inline RunResult run_edge_break(PartState& state, const OpContext& ctx, const Op
   std::uint8_t setup_axis = 0;
   bool plane_positive = false;
   bool setup_positive = false;
-  const bool same_side = cad::ops::detail::access_axis(n, plane_axis, plane_positive) &&
+  const bool same_side = !with_setup || (cad::ops::detail::access_axis(n, plane_axis, plane_positive) &&
                          cad::ops::detail::access_axis(ctx.setups[s.index].access, setup_axis,
                                                        setup_positive) &&
-                         plane_axis == setup_axis && plane_positive == setup_positive;
+                         plane_axis == setup_axis && plane_positive == setup_positive);
   if (!same_side) {
     return fail(EdgeBreakError::wrong_side, s.stmt, 0);
   }
@@ -322,6 +345,21 @@ inline RunResult run_edge_break(PartState& state, const OpContext& ctx, const Op
   state.names.push_back(std::move(wall_name));
   state.body = std::move(cut);
   return RunResult{};
+}
+
+}  // namespace detail
+
+// Run one `op edge_break` (D-027, D-030): the shared cut of this file's header with its setup read
+// and checked, so the op stays a machining step that must be approached the way its setup says.
+inline RunResult run_edge_break(PartState& state, const OpContext& ctx, const OpRecord& op) {
+  return detail::run_edge_cut(state, ctx, op, true);
+}
+
+// Run one `op chamfer` (D-033): the same cut with no setup, the process-neutral twin of edge_break.
+// The side tests are skipped, so an upright edge of a plate and a part with no process are cuttable;
+// the neighbour test stays.
+inline RunResult run_chamfer(PartState& state, const OpContext& ctx, const OpRecord& op) {
+  return detail::run_edge_cut(state, ctx, op, false);
 }
 
 }  // namespace cad::model
