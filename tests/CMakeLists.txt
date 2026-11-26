@@ -1121,3 +1121,4 @@ cad_add_test(check_rules_envelope SOURCES unit/check/rules_envelope_test.cpp REQ
 cad_add_test(cli_check_envelope SOURCES unit/cli/check_envelope_test.cpp REQUIRES src/cad/check/envelope.hpp agent-notes/T-318.md agent-notes/T-319.md agent-notes/T-320.md)
 cad_add_test(ops_edge_chamfer SOURCES unit/ops/edge_chamfer_test.cpp REQUIRES src/cad/ops/edge_chamfer.hpp agent-notes/T-321.md)
 cad_add_test(ops_wedge_clear SOURCES unit/ops/wedge_clear_test.cpp REQUIRES src/cad/ops/wedge_clear.hpp agent-notes/T-322.md)
+cad_add_test(model_edge_break_straight SOURCES unit/model/edge_break_straight_test.cpp REQUIRES src/cad/ops/edge_chamfer.hpp src/cad/ops/wedge_clear.hpp agent-notes/T-321.md agent-notes/T-322.md agent-notes/T-323.md)
