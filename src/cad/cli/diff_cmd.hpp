@@ -4,6 +4,12 @@
 //
 // Two forms, for two callers.
 //
+// Usage: cad diff [--faces | --checks | --geometry] [--asm FILE]... [--] OLD NEW
+//
+// --asm FILE names an assembly whose mates a part change breaks (SPEC §6.4, D-043), once per
+// assembly and in the order given; nothing reads those assemblies yet — reporting them is a later
+// task.
+//
 // `cad diff OLD NEW` is for people and scripts. It prints the diff as text (diff_text, T-151) and
 // uses diff(1)'s exit statuses: 0 the two files mean the same, 1 there are changes, 2 trouble (here:
 // a file that does not parse). A script branches on the status without reading the text.
@@ -137,7 +143,8 @@ namespace cad::cli {
 // empty in the plain form; faces is true when the plain form was asked for the identity level,
 // checks for the checks level and geometry for the geometry level (the git form never sets any of
 // them, and the plain form refuses them together); old_file and new_file are the two files to
-// compare.
+// compare; asms are the assembly files the plain form was given with --asm, in the order given, and
+// the git form never sets them.
 struct DiffOptions {
   bool git = false;      // the driver form
   bool faces = false;    // --faces: the identity level
@@ -146,18 +153,23 @@ struct DiffOptions {
   std::string path;      // the path git names (git form only)
   std::string old_file;  // the old side
   std::string new_file;  // the new side
+  std::vector<std::string> asms; // --asm FILE: the assemblies to look at, in the order given
 };
 
 // Parses the arguments that follow `diff` (args[0] is the first one after it).
 //   - args[0] == "--git": the git form. It needs exactly 8 arguments in all, else the error
 //     "--git takes 7 arguments: path old-file old-hex old-mode new-file new-hex new-mode". Then
 //     git = true, path = args[1], old_file = args[2], new_file = args[5]; the hex and mode arguments
-//     are not used. faces, checks and geometry stay false.
+//     are not used. faces, checks and geometry stay false and asms stays empty.
 //   - otherwise, for each argument a in order: "--" turns on files-only the first time and is not a
-//     file (after it every argument is a file, "--faces", "--checks" and "--geometry" included);
-//     before that, an a equal to "--faces" turns on faces, an a equal to "--checks" turns on checks
-//     and an a equal to "--geometry" turns on geometry — more than once is the same as once — and
-//     none of the three is a file; any other a starting with '-' is an error
+//     file (after it every argument is a file, "--asm", "--faces", "--checks" and "--geometry"
+//     included); before that, an a equal to "--asm" takes the next argument as a file name: that
+//     argument, whatever it is ("-x.asm", "--faces", "--", "--asm", ""), goes into asms as written
+//     and is consumed, so it is never read as an option and is never one of the two files, --asm
+//     twice gives two entries in the order given, and an --asm with nothing after it is the error
+//     "--asm needs a file"; then an a equal to "--faces" turns on faces, an a equal to "--checks"
+//     turns on checks and an a equal to "--geometry" turns on geometry — more than once is the same
+//     as once — and none of the three is a file; any other a starting with '-' is an error
 //     "unknown option '" + a + "'" (so "--git" in any other position is
 //     one too); anything else is a file. Then, when both faces and checks are set, the error
 //     "--faces and --checks cannot be combined"; then, when geometry is set and faces or checks is
@@ -182,9 +194,19 @@ inline std::optional<DiffOptions> parse_diff_args(std::span<const std::string_vi
   }
   std::vector<std::string> files;
   bool files_only = false;
-  for (const std::string_view a : args) {
+  for (std::size_t i = 0; i < args.size(); ++i) {
+    const std::string_view a = args[i];
     if (files_only) {
       files.emplace_back(a);
+      continue;
+    }
+    if (a == "--asm") {
+      if (i + 1 == args.size()) {
+        error = "--asm needs a file";
+        return std::nullopt;
+      }
+      opt.asms.emplace_back(args[i + 1]);
+      ++i;
       continue;
     }
     if (a == "--") {
