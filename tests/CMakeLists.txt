@@ -1203,3 +1203,4 @@ cad_add_test(cli_bom_mass_cmd SOURCES unit/cli/bom_mass_cmd_test.cpp REQUIRES sr
 cad_add_test(cli_bom_args SOURCES unit/cli/bom_args_test.cpp REQUIRES src/cad/cli/bom_args.hpp agent-notes/T-347.md)
 cad_add_test(cli_path_text SOURCES unit/cli/path_text_test.cpp REQUIRES src/cad/cli/path_text.hpp agent-notes/T-348.md)
 cad_add_test(cli_mate_impact SOURCES unit/cli/mate_impact_test.cpp REQUIRES src/cad/cli/mate_impact.hpp src/cad/cli/path_text.hpp agent-notes/T-350.md)
+cad_add_test(cli_diff_asm_args SOURCES unit/cli/diff_asm_args_test.cpp REQUIRES agent-notes/T-351.md)
