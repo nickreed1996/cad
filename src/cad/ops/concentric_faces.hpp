@@ -59,8 +59,9 @@
 
 namespace cad::ops {
 
-// Why a concentric mate did not hold, or why it could not be judged. `none` and `apart` are answers
-// about the geometry; the rest say the call could not be judged and carry no gap.
+// Why a mate did not hold, or why it could not be judged. `none`, `apart` and `same_way` are answers
+// about the geometry; the rest say the call could not be judged and carry no gap. `same_way` is only
+// ever given by the coincident test.
 enum class FaceMateError : std::uint8_t {
   none = 0,          // the mate holds: gap <= tol
   bad_tol = 1,       // tol is not finite, or not > 0
@@ -68,6 +69,7 @@ enum class FaceMateError : std::uint8_t {
   wrong_surface = 3, // a face does not lie on a cylinder or a cone in range
   bad_transform = 4, // a transform flattens the axis or gives a distance that is not finite
   apart = 5,         // the mate does not hold: gap > tol
+  same_way = 6,      // coincident only: the two plane faces look the same way, not at each other
 };
 
 // The result of a mate test. `gap` is in mm and is set for `none` and `apart`, 0.0 otherwise; it is
