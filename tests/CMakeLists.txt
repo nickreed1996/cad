@@ -1224,3 +1224,4 @@ cad_add_test(cli_diff_asm_args SOURCES unit/cli/diff_asm_args_test.cpp REQUIRES 
 cad_add_test(cli_diff_impact SOURCES unit/cli/diff_impact_test.cpp REQUIRES src/cad/cli/diff_impact.hpp src/cad/cli/mate_impact.hpp agent-notes/T-352.md)
 cad_add_test(model_fastener_designation SOURCES unit/model/fastener_designation_test.cpp REQUIRES src/cad/model/fastener_designation.hpp agent-notes/T-354.md)
 cad_add_test(model_asm_fastener_check SOURCES unit/model/asm_fastener_check_test.cpp REQUIRES src/cad/model/asm_fastener_check.hpp agent-notes/T-355.md)
+cad_add_test(cli_asm_fastener_report SOURCES unit/cli/asm_fastener_report_test.cpp REQUIRES src/cad/cli/asm_fastener_report.hpp src/cad/model/asm_fastener_check.hpp agent-notes/T-356.md)
