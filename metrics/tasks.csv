@@ -352,3 +352,4 @@ T-350,2026-11-27,S,1,pass,none,2895,Mate impact lines from an assembly's text; o
 T-351,2026-11-27,S,1,pass,none,4031,cad diff --asm in the argument parser (D-043); one round
 T-352,2026-11-27,S,1,pass,none,3499,Broken mates of every assembly named to cad diff; one round
 T-355,2026-11-27,S,1,pass,none,2909,One fastener checked against its part (D-045); one round
+T-354,2026-11-27,S,1,pass,none,4597,Fastener designation parsed (D-044); one round
