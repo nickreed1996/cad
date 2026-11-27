@@ -50,6 +50,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-042](D-042-path-text.md) | Two paths name the same file when their normalised text is equal: lexical, `/` only, no file-system lookup | Accepted |
 | [D-043](D-043-diff-asm-option.md) | `cad diff --asm FILE` names the assemblies to look at for broken mates; none is searched for; the git form is open | Accepted |
 | [D-044](D-044-fastener-designation.md) | A fastener designation is read as `<ISO|DIN> <number> <size>`, the size `M5x12`, `M6`, `5` or `4x20`; anything else does not parse | Accepted |
+| [D-045](D-045-fastener-check.md) | A fastener is checked for the face it goes into (it exists and is round), not for its size | Accepted |
 
 ## Template
 ```
