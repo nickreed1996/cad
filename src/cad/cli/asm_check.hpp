@@ -3,11 +3,17 @@
 // testable without a process. A later task puts this behind the command line.
 //
 // The report is what mates_report (cad/cli/asm_mate_report.hpp) formats from the assembly's mate
-// statements and the check of each one; `all` asks for the lines of the mates that hold too:
+// statements and the check of each one, followed by what fasteners_report
+// (cad/cli/asm_fastener_report.hpp) formats from the `fastener` statements and the check of each one;
+// `all` asks for the lines of the mates and fasteners that hold too. An assembly with no `fastener`
+// statement gets no fastener line and no fastener count line, so its report is what it was before
+// fasteners existed:
 //
 //     ok   w/e.asm:8:3: coincident(base.stock.top, lid.stock.bottom)
 //     FAIL w/e.asm:9:3: concentric(base.m.bore, dowel.pin.side[1]): 0.3 mm apart
 //     2 mates checked, 1 failed
+//     FAIL w/e.asm:10:3: fastener "ISO 4762 M5x12" "s2" into lid.m.bore: lid has no face m.bore
+//     3 fasteners checked, 1 failed
 //
 // run_asm_check does, in this order:
 //   1. detail::parse_text (cad/cli/check_cmd.hpp) tokenizes and parses the text; its parse error line ends
@@ -18,13 +24,16 @@
 //      "instance: " + its spelling.
 //   5. cad::model::collect_mates reads the `mate` statements against those instances; its error is
 //      "mate: " + its spelling.
-//   6. cad::model::place_instances puts every instance where the assembly puts it; a step that failed
+//   6. cad::model::collect_fasteners reads the `fastener` statements against those instances; its error is
+//      "fastener: " + its spelling.
+//   7. cad::model::place_instances puts every instance where the assembly puts it; a step that failed
 //      gives placements_message(pl) — e.g. "instance: not_angle".
-//   7. cad::cli::load_used_parts reads, parses and builds one part per use; its status is taken over
+//   8. cad::cli::load_used_parts reads, parses and builds one part per use; its status is taken over
 //      unchanged with its own error line.
-//   8. one cad::model::PlacedPart per instance, its part state and its placement together.
-//   9. cad::model::check_mate on every mate against those placed parts, then mates_report formats the
-//      lines and the count line.
+//   9. one cad::model::PlacedPart per instance, its part state and its placement together.
+//  10. cad::model::check_mate on every mate and cad::model::check_fastener on every fastener, both against
+//      those placed parts, then mates_report formats the lines and the count line and fasteners_report the
+//      fastener lines and their count line after them.
 // The assembly's own mistakes are all found before any part file is opened: they are cheaper to find and
 // the message does not depend on what is on the disk.
 //
@@ -32,25 +41,29 @@
 // name + ":" + line + ":" + column + ": error: " + message + "\n", with the line and column of the
 // expression at fault when the step names one, else of the statement at fault.
 //
-// Status 0 means every mate holds and the report is in out; 1 means some mate fails, and that finding is
-// in out too; 2 means the check could not run and the one error line is in err with out empty. The three
-// statuses are `cad check`'s, so a script treats a part and an assembly alike. A failing mate is a finding
-// (status 1, in out); a file that cannot be read or understood is an error (status 2, in err). A mate that
-// names a face its part does not have is a finding like a failing mate: it is what a part change breaks,
-// and the other mates are still worth checking.
+// Status 0 means every mate and every fastener holds and the report is in out; 1 means some mate or
+// fastener fails, and that finding is in out too; 2 means the check could not run and the one error line is
+// in err with out empty. The three statuses are `cad check`'s, so a script treats a part and an assembly
+// alike. A failing mate is a finding (status 1, in out); a file that cannot be read or understood is an
+// error (status 2, in err). A mate that names a face its part does not have is a finding like a failing
+// mate: it is what a part change breaks, and the other mates are still worth checking. A fastener into a
+// face its part no longer has, or into a face that is not round, is a finding the same way.
 //
 // The tolerance is the build tolerance, cad::model::kBuildTolerance: the parts were built with it, and a
 // mate is a statement about exact written positions, not about a fit. No part file is opened here: `read`
 // is the caller's.
 //
 // Cost: one tokenize and parse of the assembly text, then one read, parse and build per used part (the
-// dominant part) and then one mate check per mate. Thread safety: every function reads its arguments and
-// allocates only what it returns, so concurrent calls on shared read-only inputs are as safe as `read`.
+// dominant part) and then one mate check per mate and one fastener check per fastener. Thread safety:
+// every function reads its arguments and allocates only what it returns, so concurrent calls on shared
+// read-only inputs are as safe as `read`.
 //
-// Only <cstddef>, <cstdint>, <iterator>, <string>, <string_view>, <vector>, cad/cli/asm_mate_report.hpp,
-// cad/cli/asm_parts.hpp, cad/cli/bom_cmd.hpp, cad/cli/check_cmd.hpp, cad/lang/ast.hpp,
-// cad/model/asm_instances.hpp, cad/model/asm_mate_check.hpp, cad/model/asm_mates.hpp,
-// cad/model/asm_placements.hpp, cad/model/asm_uses.hpp and cad/model/build_report.hpp.
+// Only <cstddef>, <cstdint>, <iterator>, <string>, <string_view>, <vector>,
+// cad/cli/asm_fastener_report.hpp, cad/cli/asm_mate_report.hpp, cad/cli/asm_parts.hpp,
+// cad/cli/bom_cmd.hpp, cad/cli/check_cmd.hpp, cad/lang/ast.hpp, cad/model/asm_fastener_check.hpp,
+// cad/model/asm_fasteners.hpp, cad/model/asm_instances.hpp, cad/model/asm_mate_check.hpp,
+// cad/model/asm_mates.hpp, cad/model/asm_placements.hpp, cad/model/asm_uses.hpp and
+// cad/model/build_report.hpp.
 #pragma once
 
 #include <cstddef>
@@ -60,11 +73,14 @@
 #include <string_view>
 #include <vector>
 
+#include "cad/cli/asm_fastener_report.hpp"
 #include "cad/cli/asm_mate_report.hpp"
 #include "cad/cli/asm_parts.hpp"
 #include "cad/cli/bom_cmd.hpp"
 #include "cad/cli/check_cmd.hpp"
 #include "cad/lang/ast.hpp"
+#include "cad/model/asm_fastener_check.hpp"
+#include "cad/model/asm_fasteners.hpp"
 #include "cad/model/asm_instances.hpp"
 #include "cad/model/asm_mate_check.hpp"
 #include "cad/model/asm_mates.hpp"
@@ -97,11 +113,11 @@ struct AsmCheckRun {
   std::string err;  // for stderr: one line ending in '\n' with status 2; empty otherwise
 };
 
-// Checks every mate of one assembly file's text: the steps the file header gives.
+// Checks every mate and every fastener of one assembly file's text: the steps the file header gives.
 // In: source, the assembly file's text; name, how the messages refer to it (the path as the user typed it,
 //   or "<stdin>"), copied into the messages verbatim and handed to load_used_parts, which finds the part
-//   files from it; read, the caller's way of opening a part file; all, whether the mates that holds get a
-//   line too.
+//   files from it; read, the caller's way of opening a part file; all, whether the mates and fasteners that
+//   holds get a line too.
 // Out, in order, the first failure of each step ending the call with status 2, its line in err and out
 //   empty:
 //   1. detail::parse_text fails on source: that parse error line;
@@ -110,10 +126,11 @@ struct AsmCheckRun {
 //   4. collect_instances reports an error: the same line with "instance: " + its spelling;
 //   5. collect_mates reports an error: the same line with "mate: " + its spelling, at the expression it
 //      names when it names one;
-//   6. place_instances reports a failed step: the same line with its message, at its expression;
-//   7. load_used_parts fails: its error line unchanged.
-// Success: status 0 or 1 with out = mates_report(...) and err empty; 1 when any mate's check failed. Cost
-// and thread safety: the file header's.
+//   6. collect_fasteners reports an error: the same line with "fastener: " + its spelling;
+//   7. place_instances reports a failed step: the same line with its message, at its expression;
+//   8. load_used_parts fails: its error line unchanged.
+// Success: status 0 or 1 with out = mates_report(...) + fasteners_report(...) and err empty; 1 when any
+// mate's check failed or any fastener's check is not none. Cost and thread safety: the file header's.
 inline AsmCheckRun run_asm_check(std::string_view source, std::string_view name, const ReadFile& read,
                                  bool all) {
   AsmCheckRun run;
@@ -167,7 +184,16 @@ inline AsmCheckRun run_asm_check(std::string_view source, std::string_view name,
     return run;
   }
 
-  // 6. where every instance is.
+  // 6. the fasteners, resolved against those instances.
+  const cad::model::FastenersResult fasteners =
+      cad::model::collect_fasteners(tree, tree.root, inst.instances);
+  if (fasteners.error != cad::model::FastenersError::none) {
+    fail(fasteners.stmt, 0,
+         "fastener: " + std::string(detail::fasteners_error_name(fasteners.error)));
+    return run;
+  }
+
+  // 7. where every instance is.
   const cad::model::AsmPlacements pl =
       cad::model::place_instances(tree, tree.root, inst.instances);
   if (pl.step != cad::model::AsmPlaceStep::none) {
@@ -175,7 +201,7 @@ inline AsmCheckRun run_asm_check(std::string_view source, std::string_view name,
     return run;
   }
 
-  // 7. the used parts, built. Only now is a file opened.
+  // 8. the used parts, built. Only now is a file opened.
   const UsedParts parts = load_used_parts(tree, name, uses.uses, read);
   if (parts.status != 0) {
     run.status = 2;
@@ -184,7 +210,7 @@ inline AsmCheckRun run_asm_check(std::string_view source, std::string_view name,
     return run;
   }
 
-  // 8. one placed part per instance: its part state and where the assembly puts it. `parts` outlives the
+  // 9. one placed part per instance: its part state and where the assembly puts it. `parts` outlives the
   //    checks below, which point into it.
   std::vector<cad::model::PlacedPart> placed;
   placed.reserve(inst.instances.size());
@@ -193,18 +219,32 @@ inline AsmCheckRun run_asm_check(std::string_view source, std::string_view name,
     placed.push_back(cad::model::PlacedPart{&part.state.body, part.state.names, pl.at[i]});
   }
 
-  // 9. every mate, in the order it is written, and the report.
+  // 10. every mate and every fastener, in the order each is written, and the report.
   std::vector<cad::model::MateCheck> checks;
   checks.reserve(mates.mates.size());
   for (const cad::model::MateRecord& mate : mates.mates) {
     checks.push_back(cad::model::check_mate(mate, placed, cad::model::kBuildTolerance));
   }
-  run.out = mates_report(tree, name, mates.mates, inst.instances, checks, all);
+  std::vector<cad::model::FastenerCheckError> errors;
+  errors.reserve(fasteners.fasteners.size());
+  for (const cad::model::FastenerRecord& fastener : fasteners.fasteners) {
+    errors.push_back(cad::model::check_fastener(fastener, placed));
+  }
+  run.out = mates_report(tree, name, mates.mates, inst.instances, checks, all) +
+            fasteners_report(tree, name, fasteners.fasteners, inst.instances, errors, all);
   run.status = 0;
   for (const cad::model::MateCheck& check : checks) {
     if (check.error != cad::model::MateCheckError::none) {
       run.status = 1;
       break;
+    }
+  }
+  if (run.status == 0) {
+    for (const cad::model::FastenerCheckError error : errors) {
+      if (error != cad::model::FastenerCheckError::none) {
+        run.status = 1;
+        break;
+      }
     }
   }
   return run;
