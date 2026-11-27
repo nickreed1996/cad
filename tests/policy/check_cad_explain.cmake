@@ -62,6 +62,11 @@ endif()
 if(USAGE_BOM)
   string(APPEND usage "       cad bom [--] FILE\n")
 endif()
+# With `cad bom --mass` (T-349) the bom usage line names the option; tests/CMakeLists.txt passes
+# USAGE_BOM_MASS once that task's notes exist.
+if(USAGE_BOM_MASS)
+  string(REPLACE "cad bom [--] FILE" "cad bom [--mass] [--] FILE" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)

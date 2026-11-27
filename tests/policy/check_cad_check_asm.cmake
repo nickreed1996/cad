@@ -63,6 +63,11 @@ string(APPEND usage "       cad explain [--] FILE NAME\n")
 string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
 string(APPEND usage "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n")
 string(APPEND usage "       cad bom [--] FILE\n")
+# With `cad bom --mass` (T-349) the bom usage line names the option; tests/CMakeLists.txt passes
+# USAGE_BOM_MASS once that task's notes exist.
+if(USAGE_BOM_MASS)
+  string(REPLACE "cad bom [--] FILE" "cad bom [--mass] [--] FILE" usage "${usage}")
+endif()
 
 # run(<name> <dir under WORK> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name dir want_rc want_out want_err)

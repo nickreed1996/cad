@@ -40,6 +40,11 @@ string(APPEND usage "       cad explain [--] FILE NAME\n")
 string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
 string(APPEND usage "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n")
 string(APPEND usage "       cad bom [--] FILE\n")
+# With `cad bom --mass` (T-349) the bom usage line names the option; tests/CMakeLists.txt passes
+# USAGE_BOM_MASS once that task's notes exist.
+if(USAGE_BOM_MASS)
+  string(REPLACE "cad bom [--] FILE" "cad bom [--mass] [--] FILE" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
@@ -79,6 +84,45 @@ run(no_file 2 "" "cad bom: no input file\n${usage}" ARGS bom)
 run(two_files 2 "" "cad bom: more than one input file\n${usage}" ARGS bom a.asm b.asm)
 run(unknown 2 "" "cad bom: unknown option '--all'\n${usage}" ARGS bom --all enclosure.asm)
 run(dash 2 "" "cad bom: unknown option '-x.asm'\n${usage}" ARGS bom -x.asm)
+
+# `cad bom --mass` (T-349): the bill with each part's material and mass, read from the part files
+# beside the assembly, whatever the working directory is.
+if(USAGE_BOM_MASS)
+  file(MAKE_DIRECTORY "${WORK}/m/parts")
+  file(WRITE "${WORK}/m/steel.part"
+       "part \"p\" {\n  units mm\n  material \"1018 steel\"\n  process mill_3axis { stock block(100, 10, 10) }\n}\n")
+  file(WRITE "${WORK}/m/parts/bare.part"
+       "part \"p\" {\n  units mm\n  process mill_3axis { stock block(30, 10, 10) }\n}\n")
+  file(WRITE "${WORK}/m/e.asm"
+       "assembly \"e\" {\n  use part steel from \"steel.part\" rev \"v2\"\n  use part bare from \"parts/bare.part\"\n"
+       "  instance steel \"left\" at(0, 0, 0)\n  instance steel \"right\" at(200, 0, 0)\n"
+       "  instance bare \"shim\" at(0, 0, 0)\n}\n")
+  file(WRITE "${WORK}/m/gone.asm" "assembly \"e\" {\n  use part g from \"gone.part\"\n}\n")
+  file(WRITE "${WORK}/m/--mass" "assembly \"a\" {\n}\n")
+  set(massbill "qty  part   file             rev  material    mass     instances\n")
+  string(APPEND massbill "2    steel  steel.part       v2   1018 steel  157.4 g  left, right\n")
+  string(APPEND massbill "1    bare   parts/bare.part  -    -           -        shim\n")
+  string(APPEND massbill "3 instances of 2 parts\n")
+  string(APPEND massbill "mass 157.4 g, 1 row without a mass\n")
+  set(plainbill "qty  part   file             rev  instances\n")
+  string(APPEND plainbill "2    steel  steel.part       v2   left, right\n")
+  string(APPEND plainbill "1    bare   parts/bare.part  -    shim\n")
+  string(APPEND plainbill "3 instances of 2 parts\n")
+  run(mass 0 "${massbill}" "" ARGS bom --mass m/e.asm)
+  run(mass_after 0 "${massbill}" "" ARGS bom m/e.asm --mass)
+  run(mass_ddash 0 "${massbill}" "" ARGS bom --mass -- m/e.asm)
+  # Without the option no part file is opened: the plain bill, also when a part file is missing.
+  run(mass_not_asked 0 "${plainbill}" "" ARGS bom m/e.asm)
+  run(plain_missing_part 0 "qty  part  file  rev  instances\n0 instances of 0 parts\n" "" ARGS bom m/gone.asm)
+  run(mass_missing_part 1 "" "m/gone.asm:2:3: error: use: cannot read 'm/gone.part'\n" ARGS bom --mass m/gone.asm)
+  run(mass_cannot_read 1 "" "cad bom: cannot read 'missing.asm'\n" ARGS bom --mass missing.asm)
+  run(mass_no_parts 0 "qty  part  file  rev  material  mass  instances\n0 instances of 0 parts\nmass 0 g\n" ""
+      ARGS bom --mass -- -x.asm)
+  # After `--` the argument is a file, even one named like the option.
+  run(file_named_mass 0 "${none}" "" ARGS bom -- m/--mass)
+  run(mass_no_file 2 "" "cad bom: no input file\n${usage}" ARGS bom --mass)
+  run(mass_typo 2 "" "cad bom: unknown option '--masses'\n${usage}" ARGS bom --masses m/e.asm)
+endif()
 
 if(failures)
   string(REPLACE ";" "\n  " text "${failures}")
