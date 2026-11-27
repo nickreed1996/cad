@@ -22,8 +22,9 @@
 // file by statement — the common ancestor BASE, our side OURS, their side THEIRS — and writes the merged
 // text in canonical form to OURS, or to OUT when -o names one, and writes nothing when anything conflicts;
 // PATH is the name the conflict messages use for the merged file, OURS when -p is not given, and the merged
-// text still goes to OUT; `cad bom [--] FILE` prints an assembly's bill of materials, one line per used
-// part with its instances; `cad --version` prints the version.
+// text still goes to OUT; `cad bom [--mass] [--] FILE` prints an assembly's bill of materials, one line
+// per used part with its instances; --mass adds each part's material and the mass of its row, read from
+// the used part files, and a total line; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -45,8 +46,9 @@
 // For merge: 0 the file merged; 1 conflicts — statement conflicts, or semantic ones: the merged part does
 // not build, or fails a check both parents passed; 2 bad usage or a file that cannot be read, parsed or
 // written.
-// For bom: 0 the bill of materials was printed; 1 the file cannot be read or parsed, is not an assembly,
-// or has a bad `use` or `instance` statement; 2 bad usage.
+// For bom: 0 the bill of materials was printed; 1 the assembly cannot be read or parsed, is not an
+// assembly, or has a bad `use` or `instance` statement, or — with --mass — a used part cannot be read,
+// parsed or built; 2 bad usage.
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
@@ -65,8 +67,8 @@
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
 // cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp,
 // cad/cli/export_cmd.hpp, cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp,
-// cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp and cad/cli/bom_cmd.hpp; this file
-// only reads files, calls them, writes files and prints.
+// cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp, cad/cli/bom_args.hpp and
+// cad/cli/bom_cmd.hpp; this file only reads files, calls them, writes files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -78,6 +80,7 @@
 #include <vector>
 
 #include "cad/cli/asm_check.hpp"
+#include "cad/cli/bom_args.hpp"
 #include "cad/cli/bom_cmd.hpp"
 #include "cad/cli/build_cmd.hpp"
 #include "cad/cli/build_run.hpp"
@@ -106,7 +109,7 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad explain [--] FILE NAME\n"
                                 "       cad mv [--] FILE OLD NEW\n"
                                 "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n"
-                                "       cad bom [--] FILE\n";
+                                "       cad bom [--mass] [--] FILE\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -438,23 +441,35 @@ int run_names_command(std::span<const std::string_view> args) {
 
 // Handles `cad bom` with the arguments after the command word; returns the exit status. What the run
 // decided (status, the bill of materials, the one error line) comes from cad::cli::run_bom; this reads the
-// assembly file and prints that text.
+// assembly file and prints that text. --mass asks for each part's material and mass, so this also hands
+// run_bom the reader lambda it uses to open a used part file — the same one `cad check` uses for an
+// assembly, and run_bom resolves the part paths from the assembly's own path, so the command works from any
+// working directory. Without --mass no reader is given and no part file is opened.
 int run_bom_command(std::span<const std::string_view> args) {
   std::string error;
-  const std::optional<std::string> file = cad::cli::parse_names_args(args, error);
-  if (!file) {
+  const std::optional<cad::cli::BomOptions> options = cad::cli::parse_bom_args(args, error);
+  if (!options) {
     write_all(stderr, "cad bom: " + error + "\n");
     write_all(stderr, kUsage);
     return 2;
   }
 
-  const std::optional<std::string> contents = read_file(*file);
+  const std::optional<std::string> contents = read_file(options->file);
   if (!contents) {
-    write_all(stderr, "cad bom: cannot read '" + *file + "'\n");
+    write_all(stderr, "cad bom: cannot read '" + options->file + "'\n");
     return 1;
   }
 
-  const cad::cli::BomRun run = cad::cli::run_bom(*contents, *file);
+  const cad::cli::ReadFile read = [](const std::string& path, std::string& text) {
+    std::optional<std::string> part = read_file(path);
+    if (!part) {
+      return false;
+    }
+    text = std::move(*part);
+    return true;
+  };
+  const cad::cli::BomRun run =
+      cad::cli::run_bom(*contents, options->file, options->mass ? &read : nullptr);
   write_all(stdout, run.out);
   write_all(stderr, run.err);
   return run.status;
