@@ -45,6 +45,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-037](D-037-mate-report.md) | A checked mate is one `ok` / `FAIL` line with the statement's place and a short reason; every mate is reported, then a count line | Accepted |
 | [D-038](D-038-assembly-units.md) | An assembly is in millimetres unless it has a `units` statement, and may have params | Accepted |
 | [D-039](D-039-check-assembly-by-name.md) | `cad check` checks an assembly's mates when the file name ends in `.asm`; `--rules` is refused for it | Accepted |
+| [D-040](D-040-bill-mass.md) | The bill with masses adds `material` and row `mass` columns and a total line that counts the rows it leaves out; the plain bill is unchanged | Accepted |
 
 ## Template
 ```
