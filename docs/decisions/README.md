@@ -55,6 +55,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-047](D-047-git-diff-assemblies.md) | The git form of `cad diff` takes its assemblies from the environment variable `CAD_ASM`, a `:`-separated list | Accepted |
 | [D-048](D-048-fillet.md) | `op fillet` rounds one edge: `edge a & b`, `radius`, face `<op>.fillet`; first a straight outside edge between square plane faces, built on the chamfer cut | Accepted |
 | [D-049](D-049-no-process-assigned.md) | `cad check` prints `warn op <kind> "<name>": no process assigned` for each neutral op of a part with a process; not counted, status unchanged | Accepted |
+| [D-050](D-050-sketch.md) | A sketch is an op of named points, lines (`e1`, `e2`, ...) and one constraint per statement, used as `profile sketch(<name>)`; damped Gauss-Newton in file order | Accepted |
 
 ## Template
 ```
