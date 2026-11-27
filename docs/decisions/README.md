@@ -49,6 +49,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-041](D-041-mate-impact.md) | A part change breaks a mate when a face the mate names on that part existed before and does not after; geometry is left to `cad check` | Accepted |
 | [D-042](D-042-path-text.md) | Two paths name the same file when their normalised text is equal: lexical, `/` only, no file-system lookup | Accepted |
 | [D-043](D-043-diff-asm-option.md) | `cad diff --asm FILE` names the assemblies to look at for broken mates; none is searched for; the git form is open | Accepted |
+| [D-044](D-044-fastener-designation.md) | A fastener designation is read as `<ISO|DIN> <number> <size>`, the size `M5x12`, `M6`, `5` or `4x20`; anything else does not parse | Accepted |
 
 ## Template
 ```
