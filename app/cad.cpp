@@ -8,8 +8,10 @@
 // one level per run. `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
 // the same diff the way git's external diff driver reads it; `cad check [--all] [--rules FILE] [--]
 // FILE` checks one part file against the project rules, printing the failed checks or, with --all,
-// every check; `cad export [-o OUT] [--] FILE` builds one part file and writes it in another CAD
-// program's format, which the extension of OUT picks — ".step" or ".stp" for STEP AP242, ".stl" for
+// every check; a FILE whose name ends in ".asm" is an assembly and its mates are checked instead: the
+// failed mates, or with --all every mate, and --rules does not apply to it; `cad export [-o OUT] [--]
+// FILE` builds one part file and writes it in another CAD program's format, which the extension of OUT
+// picks — ".step" or ".stp" for STEP AP242, ".stl" for
 // binary STL, ".3mf" for 3MF, ".obj" for Wavefront OBJ — and without -o, OUT is FILE's name with its
 // extension replaced by ".step"; `cad names [--] FILE` prints every generated face name of the part with
 // the statement that created it and that statement's line, one name per line; `cad explain [--] FILE
@@ -30,8 +32,9 @@
 // plain diff form: 0 no change at that level, 1 changes, 2 bad usage or a file that cannot be read,
 // does not parse, or (with --faces or --checks) is not a part, does not build or has rules that do not
 // apply. The git form always exits 0 and reports its problems on standard output.
-// For check: 0 every check passes; 1 a check fails; 2 bad usage or the part cannot be checked: a file
-// that cannot be read or does not parse, a part that does not build, or a rule error.
+// For check: 0 every check passes, or for an assembly every mate; 1 a check or a mate fails; 2 bad usage
+// or the file cannot be checked: a file that cannot be read or does not parse, a part that does not
+// build, a rule error, or --rules given for an assembly.
 // For export: 0 the file was written; 1 the part cannot be read, parsed, built or written in that
 // format, or the output cannot be written; 2 bad usage.
 // For names: 0 the names were printed; 1 the part cannot be read, parsed or built; 2 bad usage.
@@ -60,10 +63,10 @@
 //
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
-// cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/export_cmd.hpp,
-// cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp,
-// cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp and cad/cli/bom_cmd.hpp; this file only reads files,
-// calls them, writes files and prints.
+// cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp,
+// cad/cli/export_cmd.hpp, cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp,
+// cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp and cad/cli/bom_cmd.hpp; this file
+// only reads files, calls them, writes files and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -71,8 +74,10 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
+#include "cad/cli/asm_check.hpp"
 #include "cad/cli/bom_cmd.hpp"
 #include "cad/cli/build_cmd.hpp"
 #include "cad/cli/build_run.hpp"
@@ -310,7 +315,11 @@ int run_diff_command(std::span<const std::string_view> args) {
 // Handles `cad check` with the arguments after the command word; returns the exit status. What the
 // checks decided (status, stdout text, stderr text) comes from cad::cli::run_check; this reads the part
 // file and, when --rules named one, the project rule file. The part is read first, so a part that
-// cannot be read is reported even when the rule file is missing too.
+// cannot be read is reported even when the rule file is missing too. A file whose name ends in ".asm" is
+// an assembly instead: cad::cli::run_asm_check decides what its mates report, and this reads the assembly
+// file and gives run_asm_check a callback that reads a part file by path — which part files those are and
+// where they are comes from the assembly's own path, so the command works from any working directory.
+// --rules is refused for an assembly before any file is read.
 int run_check_command(std::span<const std::string_view> args) {
   std::string error;
   const std::optional<cad::cli::CheckOptions> options = cad::cli::parse_check_args(args, error);
@@ -318,6 +327,32 @@ int run_check_command(std::span<const std::string_view> args) {
     write_all(stderr, "cad check: " + error + "\n");
     write_all(stderr, kUsage);
     return 2;
+  }
+
+  if (std::string_view(options->file).ends_with(".asm")) {
+    if (!options->rules.empty()) {
+      write_all(stderr, "cad check: --rules does not apply to an assembly\n");
+      write_all(stderr, kUsage);
+      return 2;
+    }
+    const std::optional<std::string> asm_contents = read_file(options->file);
+    if (!asm_contents) {
+      write_all(stderr, "cad check: cannot read '" + options->file + "'\n");
+      return 2;
+    }
+    const cad::cli::ReadFile read = [](const std::string& path, std::string& text) {
+      const std::optional<std::string> part = read_file(path);
+      if (!part) {
+        return false;
+      }
+      text = std::move(*part);
+      return true;
+    };
+    const cad::cli::AsmCheckRun run =
+        cad::cli::run_asm_check(*asm_contents, options->file, read, options->all);
+    write_all(stdout, run.out);
+    write_all(stderr, run.err);
+    return run.status;
   }
 
   const std::optional<std::string> contents = read_file(options->file);
