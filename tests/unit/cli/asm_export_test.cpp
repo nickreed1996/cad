@@ -2,7 +2,8 @@
 // (cad/cli/asm_export.hpp: AsmExport, asm_step_text; SPEC §6, D-046).
 //
 // - one solid per instance, in the order of the instance statements, named after the instance,
-//   each its part's body moved by its placement; the product named after the assembly; the text
+//   each its part's body moved by its placement; the product named after the assembly, whose
+//   name is also returned; the text
 //   is exactly step_solids_text of those moved bodies;
 // - the parts are read through the reader, once per use, from the assembly's folder;
 // - mates and fasteners are not looked at;
@@ -95,7 +96,7 @@ c::AsmExport run(const std::string& rest, std::vector<std::string>* asked = null
 
 bool stops(const std::string& rest, const std::string& line) {
   const c::AsmExport r = run(rest);
-  return r.status == 1 && r.text.empty() && r.err == line;
+  return r.status == 1 && r.text.empty() && r.asm_name.empty() && r.err == line;
 }
 
 }  // namespace
@@ -107,6 +108,7 @@ CAD_TEST(one_solid_per_instance) {
                              "  instance box \"second\" at(200, 0, 0)\n",      // 6
                              &asked);
   CAD_REQUIRE(r.status == 0 && r.err.empty() && !r.text.empty());
+  CAD_CHECK(r.asm_name == "enclosure");
   // Each use is read once, in the order of the uses, from the assembly's folder.
   CAD_CHECK(asked == std::vector<std::string>({"w/box.part", "w/sub/plate.part"}));
   // Exactly the file of the three bodies, moved, in instance order, under the instances' names.
