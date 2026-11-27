@@ -1228,3 +1228,4 @@ cad_add_test(cli_asm_fastener_report SOURCES unit/cli/asm_fastener_report_test.c
 cad_add_test(cli_asm_check_fasteners SOURCES unit/cli/asm_check_fasteners_test.cpp REQUIRES src/cad/cli/asm_fastener_report.hpp agent-notes/T-357.md)
 cad_add_test(ops_place_body SOURCES unit/ops/place_body_test.cpp REQUIRES src/cad/ops/place_body.hpp agent-notes/T-358.md)
 cad_add_test(io_step_solids SOURCES unit/io/step_solids_test.cpp REQUIRES src/cad/io/step_solids.hpp agent-notes/T-359.md)
+cad_add_test(cli_asm_export SOURCES unit/cli/asm_export_test.cpp REQUIRES src/cad/cli/asm_export.hpp src/cad/io/step_solids.hpp src/cad/ops/place_body.hpp agent-notes/T-360.md)
