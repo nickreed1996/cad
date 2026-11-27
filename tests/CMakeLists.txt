@@ -1254,3 +1254,4 @@ cad_add_test(cli_path_list SOURCES unit/cli/path_list_test.cpp REQUIRES src/cad/
 cad_add_test(ops_edge_fillet SOURCES unit/ops/edge_fillet_test.cpp REQUIRES src/cad/ops/edge_fillet.hpp agent-notes/T-364.md)
 cad_add_test(model_run_fillet SOURCES unit/model/run_fillet_test.cpp REQUIRES src/cad/model/run_fillet.hpp src/cad/ops/edge_fillet.hpp agent-notes/T-365.md)
 cad_add_test(model_build_fillet SOURCES unit/model/build_fillet_test.cpp REQUIRES src/cad/model/run_fillet.hpp agent-notes/T-366.md)
+cad_add_test(cli_check_neutral_ops SOURCES unit/cli/check_neutral_ops_test.cpp REQUIRES agent-notes/T-367.md)
