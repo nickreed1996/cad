@@ -348,3 +348,4 @@ T-346,2026-11-27,S,1,pass,none,3218,run_bom with a reader gives the bill with ma
 T-347,2026-11-27,S,1,pass,none,2687,Arguments of cad bom --mass; one round
 T-348,2026-11-27,S,1,pass,none,2811,Path text normalised and compared (D-042); one round
 T-349,2026-11-27,S,1,pass,none,3205,cad bom --mass in the program; one round
+T-350,2026-11-27,S,1,pass,none,2895,Mate impact lines from an assembly's text; one round
