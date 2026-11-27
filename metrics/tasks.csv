@@ -337,3 +337,5 @@ T-335,2026-11-26,S,1,pass,none,7321,Fasteners in the bill; done with notes but h
 T-336,2026-11-26,S,1,pass,none,5087,Coincident test of two placed plane faces; one round
 T-337,2026-11-26,S,1,pass,none,4966,Loads the part files an assembly uses (D-036); one round
 T-338,2026-11-26,S,1,pass,none,4060,One mate checked against the placed parts; one round
+T-339,2026-11-26,S,1,pass,none,3435,Mate report text (D-037); one round
+T-340,2026-11-26,S,1,pass,none,3777,Places every instance of an assembly (D-038); one round
