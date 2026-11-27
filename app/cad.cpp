@@ -1,18 +1,19 @@
 // cad.cpp — the `cad` command-line program (SPEC §10). It has ten commands:
 // `cad fmt [--check] [--] [FILE...]` formats .part/.asm files in place, or standard input when no
 // file is given; `cad build [--names] [-o OUT.stl] [--] FILE` builds one part file, prints what the
-// build returned and writes the STL file; `cad diff [--faces | --checks | --geometry] [--] OLD NEW`
-// prints the semantic diff of two part files: without an option it prints the source diff; with --faces
-// the named faces that appeared, disappeared, moved or changed; with --checks the check results that
-// changed; with --geometry the volume and, when both materials are known, the mass of the two builds;
-// one level per run. `cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints
-// the same diff the way git's external diff driver reads it; `cad check [--all] [--rules FILE] [--]
-// FILE` checks one part file against the project rules, printing the failed checks or, with --all,
-// every check; a FILE whose name ends in ".asm" is an assembly and its mates are checked instead: the
-// failed mates, or with --all every mate, and --rules does not apply to it; `cad export [-o OUT] [--]
-// FILE` builds one part file and writes it in another CAD program's format, which the extension of OUT
-// picks — ".step" or ".stp" for STEP AP242, ".stl" for
-// binary STL, ".3mf" for 3MF, ".obj" for Wavefront OBJ — and without -o, OUT is FILE's name with its
+// build returned and writes the STL file; `cad diff [--faces | --checks | --geometry] [--asm FILE]...
+// [--] OLD NEW` prints the semantic diff of two part files: without an option it prints the source diff;
+// with --faces the named faces that appeared, disappeared, moved or changed; with --checks the check
+// results that changed; with --geometry the volume and, when both materials are known, the mass of the
+// two builds; one level per run. Each --asm FILE adds, after the diff, one `breaks mate a↔b in FILE` line
+// for every mate of that assembly that the change breaks. `cad diff --git PATH OLD-FILE OLD-HEX
+// OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints the same diff the way git's external diff driver reads it;
+// `cad check [--all] [--rules FILE] [--] FILE` checks one part file against the project rules, printing
+// the failed checks or, with --all, every check; a FILE whose name ends in ".asm" is an assembly and its
+// mates are checked instead: the failed mates, or with --all every mate, and --rules does not apply to it;
+// `cad export [-o OUT] [--] FILE` builds one part file and writes it in another CAD program's format,
+// which the extension of OUT picks — ".step" or ".stp" for STEP AP242, ".stl" for binary STL, ".3mf"
+// for 3MF, ".obj" for Wavefront OBJ — and without -o, OUT is FILE's name with its
 // extension replaced by ".step"; `cad names [--] FILE` prints every generated face name of the part with
 // the statement that created it and that statement's line, one name per line; `cad explain [--] FILE
 // NAME` prints what created a face of the part, the surface it lies on and the checks that name it;
@@ -30,9 +31,11 @@
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
 // unformatted input; 2 bad usage. For build: 0 the part built; 1 the file could not be read, does not
 // parse, does not build, cannot be meshed or the STL file cannot be written; 2 bad usage. For the
-// plain diff form: 0 no change at that level, 1 changes, 2 bad usage or a file that cannot be read,
-// does not parse, or (with --faces or --checks) is not a part, does not build or has rules that do not
-// apply. The git form always exits 0 and reports its problems on standard output.
+// plain diff form: 0 no change at that level, 1 changes or with --asm a mate of a named assembly breaks,
+// 2 bad usage or a file that cannot be read, does not parse, or (with --faces or --checks) is not a part,
+// does not build or has rules that do not apply; with --asm, 2 also for a named assembly that cannot be
+// read or understood, or a part that does not build. The git form always exits 0 and reports its problems
+// on standard output.
 // For check: 0 every check passes, or for an assembly every mate; 1 a check or a mate fails; 2 bad usage
 // or the file cannot be checked: a file that cannot be read or does not parse, a part that does not
 // build, a rule error, or --rules given for an assembly.
@@ -65,10 +68,11 @@
 //
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
-// cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp,
-// cad/cli/export_cmd.hpp, cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp,
-// cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp, cad/cli/bom_args.hpp and
-// cad/cli/bom_cmd.hpp; this file only reads files, calls them, writes files and prints.
+// cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/diff_impact.hpp, cad/cli/check_cmd.hpp,
+// cad/cli/asm_check.hpp, cad/cli/export_cmd.hpp, cad/cli/export_run.hpp, cad/cli/names_cmd.hpp,
+// cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp,
+// cad/cli/bom_args.hpp and cad/cli/bom_cmd.hpp; this file only reads files, calls them, writes files
+// and prints.
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -86,6 +90,7 @@
 #include "cad/cli/build_run.hpp"
 #include "cad/cli/check_cmd.hpp"
 #include "cad/cli/diff_cmd.hpp"
+#include "cad/cli/diff_impact.hpp"
 #include "cad/cli/explain_cmd.hpp"
 #include "cad/cli/export_cmd.hpp"
 #include "cad/cli/export_run.hpp"
@@ -100,7 +105,8 @@ namespace {
 
 constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad build [--names] [-o OUT.stl] [--] FILE\n"
-                                "       cad diff [--faces | --checks | --geometry] [--] OLD NEW\n"
+                                "       cad diff [--faces | --checks | --geometry] [--asm FILE]"
+                                "... [--] OLD NEW\n"
                                 "       cad diff --git PATH OLD-FILE OLD-HEX OLD-MODE NEW-FILE "
                                 "NEW-HEX NEW-MODE\n"
                                 "       cad check [--all] [--rules FILE] [--] FILE\n"
@@ -277,6 +283,13 @@ int run_build_command(std::span<const std::string_view> args) {
 // and prints that text. A file that cannot be read ends the call: the plain form reports it on stderr
 // with status 2, the git form on stdout with status 0. The git form never exits non-zero because a
 // non-zero exit makes git stop the whole `git diff`, which would hide every other file's diff.
+// Each --asm FILE is read after the two part files, so a part that cannot be read is reported first, and
+// cad::cli::diff_impact gives the `breaks mate a↔b in FILE` lines of the named assemblies: those lines
+// go after the diff's own text whatever its level, because they are a consequence of the change. An
+// assembly that cannot be read, or that cad::cli::diff_impact reports an error for, gives status 2 with
+// that error on stderr and nothing on stdout: a diff that printed its text and silently skipped the
+// impact would look complete. Status 1 means there is something to look at, so a broken mate on its own
+// gives 1. The git form never has assemblies, so it prints exactly what it did before.
 int run_diff_command(std::span<const std::string_view> args) {
   std::string error;
   const std::optional<cad::cli::DiffOptions> options = cad::cli::parse_diff_args(args, error);
@@ -309,10 +322,34 @@ int run_diff_command(std::span<const std::string_view> args) {
     input.text = *contents;
   }
 
+  std::vector<cad::cli::AsmText> asms;
+  asms.reserve(options->asms.size());
+  for (const std::string& asm_file : options->asms) {
+    std::optional<std::string> asm_contents = read_file(asm_file);
+    if (!asm_contents) {
+      write_all(stderr, "cad diff: cannot read '" + asm_file + "'\n");
+      return 2;
+    }
+    asms.push_back(cad::cli::AsmText{asm_file, std::move(*asm_contents)});
+  }
+
   const cad::cli::DiffRun run = cad::cli::run_diff(*options, inputs[0], inputs[1]);
+  if (run.status == 2 || asms.empty()) {
+    write_all(stdout, run.out);
+    write_all(stderr, run.err);
+    return run.status;
+  }
+
+  const cad::cli::MateImpact impact = cad::cli::diff_impact(
+      inputs[0].text, inputs[0].name, inputs[1].text, inputs[1].name, asms);
+  if (impact.status != 0) {
+    write_all(stderr, impact.err);
+    return 2;
+  }
   write_all(stdout, run.out);
+  write_all(stdout, impact.out);
   write_all(stderr, run.err);
-  return run.status;
+  return (run.status != 0 || !impact.out.empty()) ? 1 : 0;
 }
 
 // Handles `cad check` with the arguments after the command word; returns the exit status. What the
