@@ -346,3 +346,4 @@ T-344,2026-11-27,S,1,pass,none,4709,Bill with material and mass columns (D-040);
 T-345,2026-11-27,S,1,pass,none,4345,Mates a part change breaks and the impact line (D-041); one round
 T-346,2026-11-27,S,1,pass,none,3218,run_bom with a reader gives the bill with materials and masses; one round
 T-347,2026-11-27,S,1,pass,none,2687,Arguments of cad bom --mass; one round
+T-348,2026-11-27,S,1,pass,none,2811,Path text normalised and compared (D-042); one round
