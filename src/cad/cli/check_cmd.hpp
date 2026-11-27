@@ -18,6 +18,21 @@
 // leads with "no process: manufacturing checks not run\n" before the report — "0 checks, 0 failed" alone
 // would read as a pass when nothing was checked. The notice goes to out, not err; the status stays 0.
 //
+// The "no process assigned" warning (SPEC §4.1.1, D-049): a process-neutral op (`extrude`, `revolve`,
+// `fillet`, `chamfer`, ...) says what shape the part has, not how it is made (D-033, D-048). In a part that
+// declares a process such an op is a place where nobody has said how the shape is produced, so out holds
+// one warning line per neutral op before the results, with and without --all:
+//
+//   $ cad check plate.part
+//   warn op chamfer "lead": no process assigned
+//   14 checks, 0 failed
+//
+// One line per op with its kind and name, in file order: a person can find it, and the list shrinks op by
+// op as intent is added (D-004 for the order). It is not counted in "N checks, M failed" and does not
+// change the status: it is not a check that can fail, and CI must stay green on a part that uses a chamfer
+// on purpose. A part with no process prints no such line — every op would be listed, and the notice above
+// says the same thing once.
+//
 // Where the rule file comes from: --rules names it and the program reads it (opt.rules). Finding one on
 // its own is a later task; until then, with no --rules the checks run on the built-in defaults and the
 // part's own `process` block, which is what run_checks applies (T-159).
@@ -36,7 +51,7 @@
 // Only <cstddef>, <cstdint>, <iterator>, <optional>, <span>, <string>, <string_view>, <vector>,
 // cad/check/report.hpp, cad/check/rules.hpp, cad/check/run_checks.hpp, cad/cli/build_errors.hpp,
 // cad/cli/build_run.hpp, cad/lang/expr_parser.hpp, cad/lang/lexer.hpp, cad/lang/parser.hpp,
-// cad/model/build.hpp and cad/model/error_names.hpp.
+// cad/model/build.hpp, cad/model/error_names.hpp and cad/model/op_list.hpp.
 #pragma once
 
 #include <cstddef>
@@ -58,6 +73,7 @@
 #include "cad/lang/parser.hpp"
 #include "cad/model/build.hpp"
 #include "cad/model/error_names.hpp"
+#include "cad/model/op_list.hpp"
 
 namespace cad::cli {
 
@@ -177,6 +193,35 @@ inline bool parse_text(std::string_view text, std::string_view name, cad::lang::
   return false;
 }
 
+// The "no process assigned" warnings of a part that declares a process (SPEC §4.1.1, D-049).
+// In: ops, the part's op records, in the order collect_ops returns them.
+// Out: for each op whose kind is not process-native (cad::model::is_process_native), one line
+//   "warn op " + op_kind_name(kind) + " \"" + name + "\": no process assigned\n"
+// where the name is as the file writes it: op.name, followed by "[" + first + ".." + last + "]" when
+// op.pattern. Process-native ops give no line; no ops, or none neutral, gives "". The order is ops' own
+// order, and the lines are not counted as checks. Reads ops only, so concurrent calls are safe.
+inline std::string no_process_lines(std::span<const cad::model::OpRecord> ops) {
+  std::string out;
+  for (const cad::model::OpRecord& op : ops) {
+    if (cad::model::is_process_native(op.kind)) {
+      continue;
+    }
+    out += "warn op ";
+    out += cad::model::op_kind_name(op.kind);
+    out += " \"";
+    out += op.name;
+    if (op.pattern) {
+      out += '[';
+      out += std::to_string(op.first);
+      out += "..";
+      out += std::to_string(op.last);
+      out += ']';
+    }
+    out += "\": no process assigned\n";
+  }
+  return out;
+}
+
 }  // namespace detail
 
 // Runs `cad check` on one part file's text: the steps the file header gives, from the text to the status
@@ -196,8 +241,11 @@ inline bool parse_text(std::string_view text, std::string_view name, cad::lang::
 //      place the blamed expression when there is one else the blamed statement, and the message
 //      "rule: " + rule_error_name(error), plus ": " + error_name(arg) for tool_value;
 //   5. success: out = report_text(c.results, !opt.all) — the failures only unless --all — preceded, when
-//      !c.has_process, by "no process: manufacturing checks not run\n" (the notice comes first, with and
-//      without --all), and status 0 when every check passed, 1 when some failed, with err empty.
+//      c.has_process, by detail::no_process_lines(collect_ops(tree, tree.root).ops) (the warnings come
+//      first, with and without --all, and change neither the count line nor the status), and when
+//      !c.has_process by "no process: manufacturing checks not run\n" (the notice comes first, with and
+//      without --all, and no warning is printed), and status 0 when every check passed, 1 when some failed,
+//      with err empty.
 // Cost: the file header's. Reads source, opt and rules_source only, so concurrent calls are safe.
 inline CheckRun run_check(std::string_view source, const CheckOptions& opt,
                           const std::string* rules_source) {
@@ -264,6 +312,8 @@ inline CheckRun run_check(std::string_view source, const CheckOptions& opt,
   // 5. the report.
   if (!c.has_process) {
     run.out = "no process: manufacturing checks not run\n";
+  } else {
+    run.out = detail::no_process_lines(cad::model::collect_ops(tree, tree.root).ops);
   }
   run.out += cad::check::report_text(c.results, !opt.all);
   run.status = c.ok ? 0 : 1;
