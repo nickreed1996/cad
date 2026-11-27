@@ -341,7 +341,7 @@ int run_check_command(std::span<const std::string_view> args) {
       return 2;
     }
     const cad::cli::ReadFile read = [](const std::string& path, std::string& text) {
-      const std::optional<std::string> part = read_file(path);
+      std::optional<std::string> part = read_file(path);
       if (!part) {
         return false;
       }
