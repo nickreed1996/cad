@@ -1162,3 +1162,4 @@ cad_add_test(ops_concentric_faces SOURCES unit/ops/concentric_faces_test.cpp REQ
 cad_add_test(cli_bom_fasteners SOURCES unit/cli/bom_fasteners_test.cpp REQUIRES agent-notes/T-335.md)
 cad_add_test(ops_coincident_faces SOURCES unit/ops/coincident_faces_test.cpp REQUIRES src/cad/ops/coincident_faces.hpp agent-notes/T-336.md)
 cad_add_test(cli_asm_parts SOURCES unit/cli/asm_parts_test.cpp REQUIRES src/cad/cli/asm_parts.hpp agent-notes/T-337.md)
+cad_add_test(model_asm_mate_check SOURCES unit/model/asm_mate_check_test.cpp REQUIRES src/cad/model/asm_mate_check.hpp agent-notes/T-338.md)
