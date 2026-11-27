@@ -94,6 +94,12 @@ endif()
 if(USAGE_BOM_MASS)
   string(REPLACE "cad bom [--] FILE" "cad bom [--mass] [--] FILE" usage "${usage}")
 endif()
+# With `cad diff --asm` (T-353) the diff usage line names the option; tests/CMakeLists.txt passes
+# USAGE_DIFF_ASM once that task's notes exist.
+if(USAGE_DIFF_ASM)
+  string(REPLACE "[--faces | --checks | --geometry] [--] OLD NEW"
+                 "[--faces | --checks | --geometry] [--asm FILE]... [--] OLD NEW" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> [INPUT <file>] ARGS <args...>)
 function(run name want_rc want_out want_err)

@@ -382,6 +382,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-329.md")
     set(cad_usage_bom ON)
   endif()
+  # T-353 adds --asm FILE to the diff usage line once its notes exist.
+  set(cad_usage_diff_asm OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-353.md")
+    set(cad_usage_diff_asm ON)
+  endif()
   # T-349 adds --mass to the bom usage line once its notes exist.
   set(cad_usage_bom_mass OFF)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-349.md")
@@ -433,6 +438,7 @@ if(TARGET cad)
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_fmt_work"
                    "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                    "-DUSAGE_BUILD=${cad_usage_build}"
                    "-DUSAGE_DIFF=${cad_usage_diff}"
                    "-DUSAGE_CHECK=${cad_usage_check}"
@@ -454,6 +460,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      "-DUSAGE_DIFF=${cad_usage_diff}"
                      "-DUSAGE_CHECK=${cad_usage_check}"
                      "-DUSAGE_EXPORT=${cad_usage_export}"
@@ -480,6 +487,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      "-DUSAGE_CHECK=${cad_usage_check}"
                      "-DUSAGE_EXPORT=${cad_usage_export}"
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
@@ -505,6 +513,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      "-DUSAGE_EXPORT=${cad_usage_export}"
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
                      "-DUSAGE_NAMES=${cad_usage_names}"
@@ -538,6 +547,7 @@ if(TARGET cad)
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export.cmake")
   else()
     add_test(NAME cli_cad_export
@@ -552,6 +562,7 @@ if(TARGET cad)
                      "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_bom_work"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_bom.cmake")
   else()
     add_test(NAME cli_cad_bom
@@ -567,6 +578,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      "-DUSAGE_EXPLAIN=${cad_usage_explain}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
@@ -588,6 +600,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      "-DUSAGE_MV=${cad_usage_mv}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
@@ -608,6 +621,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      "-DUSAGE_MERGE=${cad_usage_merge}"
                      "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
@@ -627,6 +641,7 @@ if(TARGET cad)
                      "-DEXAMPLE=${PROJECT_SOURCE_DIR}/examples/bracket.part"
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                      "-DUSAGE_DXF=${cad_usage_dxf}"
                      "-DUSAGE_MERGE_PATH=${cad_usage_merge_path}"
                      "-DUSAGE_BOM=${cad_usage_bom}"
@@ -654,6 +669,7 @@ if(TARGET cad AND EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-048.md")
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/docs_grammar_examples_work"
                    "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_grammar_examples.cmake")
 else()
   add_test(NAME docs_grammar_examples
@@ -1190,6 +1206,7 @@ if(TARGET cad AND EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-343.md")
                    "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_check_asm_work"
                    "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check_asm.cmake")
 else()
   add_test(NAME cli_cad_check_asm

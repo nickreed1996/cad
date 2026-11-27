@@ -91,6 +91,12 @@ endif()
 if(USAGE_BOM_MASS)
   string(REPLACE "cad bom [--] FILE" "cad bom [--mass] [--] FILE" usage "${usage}")
 endif()
+# With `cad diff --asm` (T-353) the diff usage line names the option; tests/CMakeLists.txt passes
+# USAGE_DIFF_ASM once that task's notes exist.
+if(USAGE_DIFF_ASM)
+  string(REPLACE "[--faces | --checks | --geometry] [--] OLD NEW"
+                 "[--faces | --checks | --geometry] [--asm FILE]... [--] OLD NEW" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
@@ -185,6 +191,57 @@ if(USAGE_LEVELS)
   run(both_levels 2 "" "cad diff: --faces and --checks cannot be combined\n${usage}"
       ARGS diff --faces --checks old.part deeper.part)
   run(faces_not_part 2 "" "bad.part:2:1: error: expected '}'\n" ARGS diff --faces bad.part old.part)
+endif()
+
+# `cad diff --asm FILE` (T-353, SPEC §6.4): after the diff, the mates of the named assemblies that the
+# change breaks.
+if(USAGE_DIFF_ASM)
+  file(MAKE_DIRECTORY "${WORK}/ia/parts")
+  file(MAKE_DIRECTORY "${WORK}/ia/old")
+  set(plain "part \"p\" {\n  units mm\n  process mill_3axis { stock block(100, 60, 20) }\n")
+  set(holed "${plain}  setup top { access +Z }\n  op hole \"m\" {\n    setup top\n    type drilled\n")
+  string(APPEND holed "    diameter 6\n    depth 10\n")
+  string(APPEND holed "    pattern grid(origin: (50, 30), pitch: (1, 1), count: (1, 1))\n  }\n}\n")
+  string(APPEND plain "}\n")
+  file(WRITE "${WORK}/ia/old/box.part" "${holed}")
+  file(WRITE "${WORK}/ia/parts/box.part" "${plain}")
+  file(WRITE "${WORK}/ia/parts/kept.part" "${holed}")
+  set(asm_head "assembly \"e\" {\n  use part box from \"parts/box.part\"\n  use part pin from \"pin.part\"\n")
+  string(APPEND asm_head "  instance box \"base\" at(0, 0, 0)\n  instance pin \"dowel\" at(50, 30, 0)\n")
+  file(WRITE "${WORK}/ia/e.asm" "${asm_head}  mate concentric(base.m.bore, dowel.pin.side[1])\n}\n")
+  file(WRITE "${WORK}/ia/rig.asm"
+       "${asm_head}  instance box \"second\" at(200, 0, 0)\n  mate coincident(base.stock.top, dowel.pin.end)\n"
+       "  mate concentric(dowel.pin.side[1], second.m.floor)\n}\n")
+  file(WRITE "${WORK}/ia/other.asm"
+       "assembly \"o\" {\n  use part box from \"elsewhere/box.part\"\n  use part pin from \"pin.part\"\n"
+       "  instance box \"base\" at(0, 0, 0)\n  instance pin \"dowel\" at(0, 0, 0)\n"
+       "  mate concentric(base.m.bore, dowel.pin.side[1])\n}\n")
+  file(WRITE "${WORK}/ia/bad.asm" "assembly \"e\" {\n")
+  set(tree "- setup top\n- op hole \"m\"\n")
+  set(e_line "breaks mate base↔dowel in ia/e.asm\n")
+  set(rig_line "breaks mate dowel↔second in ia/rig.asm\n")
+  run(asm_one 1 "${tree}${e_line}" "" ARGS diff --asm ia/e.asm ia/old/box.part ia/parts/box.part)
+  run(asm_after_files 1 "${tree}${e_line}" "" ARGS diff ia/old/box.part ia/parts/box.part --asm ia/e.asm)
+  # Several assemblies: their lines in the order given; one that does not use the part gives none.
+  run(asm_order 1 "${tree}${rig_line}${e_line}" ""
+      ARGS diff --asm ia/rig.asm --asm ia/other.asm --asm ia/e.asm ia/old/box.part ia/parts/box.part)
+  run(asm_none_uses 1 "${tree}" "" ARGS diff --asm ia/other.asm ia/old/box.part ia/parts/box.part)
+  # The part is matched by the NEW file's path: the old side's path does not count.
+  run(asm_new_side 1 "+ setup top\n+ op hole \"m\"\n" "" ARGS diff --asm ia/e.asm ia/parts/box.part ia/old/box.part)
+  # With a level option the lines follow that level's output.
+  run(asm_faces 1 "- m.bore\n- m.floor\n${e_line}" ""
+      ARGS diff --faces --asm ia/e.asm ia/old/box.part ia/parts/box.part)
+  # No change, nothing broken: status 0 and no output.
+  run(asm_same 0 "" "" ARGS diff --asm ia/e.asm ia/parts/kept.part ia/parts/kept.part)
+  # What stops it: status 2, one line on stderr, nothing on stdout — the diff's text included.
+  run(asm_cannot_read 2 "" "cad diff: cannot read 'ia/nope.asm'\n"
+      ARGS diff --asm ia/e.asm --asm ia/nope.asm ia/old/box.part ia/parts/box.part)
+  run(asm_does_not_parse 2 "" "ia/bad.asm:2:1: error: expected '}'\n"
+      ARGS diff --asm ia/e.asm --asm ia/bad.asm ia/old/box.part ia/parts/box.part)
+  run(asm_part_first 2 "" "cad diff: cannot read 'ia/nope.part'\n"
+      ARGS diff --asm ia/nope.asm ia/nope.part ia/parts/box.part)
+  run(asm_diff_error_first 2 "" "bad.part:2:1: error: expected '}'\n" ARGS diff --asm ia/bad.asm old.part bad.part)
+  run(asm_needs_file 2 "" "cad diff: --asm needs a file\n${usage}" ARGS diff ia/old/box.part ia/parts/box.part --asm)
 endif()
 
 if(failures)
