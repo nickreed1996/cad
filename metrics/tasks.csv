@@ -344,3 +344,4 @@ T-342,2026-11-26,S,1,pass,none,4138,Material volume and mass of a used part; one
 T-343,2026-11-27,S,1,pass,none,3786,cad check on an assembly file (D-039); one round; supervisor dropped a const that made a move copy
 T-344,2026-11-27,S,1,pass,none,4709,Bill with material and mass columns (D-040); one round; supervisor added a missing <utility> include
 T-345,2026-11-27,S,1,pass,none,4345,Mates a part change breaks and the impact line (D-041); one round
+T-346,2026-11-27,S,1,pass,none,3218,run_bom with a reader gives the bill with materials and masses; one round
