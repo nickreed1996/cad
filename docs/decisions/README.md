@@ -53,6 +53,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-045](D-045-fastener-check.md) | A fastener is checked for the face it goes into (it exists and is round), not for its size | Accepted |
 | [D-046](D-046-placed-export.md) | An assembly is exported flat: each instance's body moved into the assembly's coordinates, one solid per instance | Accepted |
 | [D-047](D-047-git-diff-assemblies.md) | The git form of `cad diff` takes its assemblies from the environment variable `CAD_ASM`, a `:`-separated list | Accepted |
+| [D-048](D-048-fillet.md) | `op fillet` rounds one edge: `edge a & b`, `radius`, face `<op>.fillet`; first a straight outside edge between square plane faces, built on the chamfer cut | Accepted |
 
 ## Template
 ```
