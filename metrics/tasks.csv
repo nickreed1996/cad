@@ -354,3 +354,4 @@ T-352,2026-11-27,S,1,pass,none,3499,Broken mates of every assembly named to cad 
 T-355,2026-11-27,S,1,pass,none,2909,One fastener checked against its part (D-045); one round
 T-354,2026-11-27,S,1,pass,none,4597,Fastener designation parsed (D-044); one round
 T-356,2026-11-27,S,1,pass,none,3644,Fastener check report text; one round
+T-353,2026-11-27,S,1,pass,none,5937,cad diff --asm in the program; one round
