@@ -244,6 +244,70 @@ if(USAGE_DIFF_ASM)
   run(asm_needs_file 2 "" "cad diff: --asm needs a file\n${usage}" ARGS diff ia/old/box.part ia/parts/box.part --asm)
 endif()
 
+# The git form takes its assemblies from the environment variable CAD_ASM (T-363, D-047): the lines
+# follow the diff, the part is matched by the path git names, and nothing ever makes the exit status
+# non-zero.
+if(GIT_ASM AND USAGE_DIFF_ASM)
+  # run_env(<name> <CAD_ASM value, or UNSET> <expected stdout> ARGS <args...>): status 0, empty stderr.
+  function(run_env name value want_out)
+    cmake_parse_arguments(R "" "" "ARGS" ${ARGN})
+    if(value STREQUAL "UNSET")
+      set(env_args --unset=CAD_ASM)
+    else()
+      set(env_args "CAD_ASM=${value}")
+    endif()
+    execute_process(COMMAND "${CMAKE_COMMAND}" -E env ${env_args} ${launcher} "${EXE}" ${R_ARGS}
+                    WORKING_DIRECTORY "${WORK}"
+                    RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+    if(NOT rc STREQUAL "0")
+      list(APPEND failures "${name}: status ${rc}, want 0 (stderr: ${err})")
+    endif()
+    if(NOT out STREQUAL "${want_out}")
+      list(APPEND failures "${name}: stdout [${out}], want [${want_out}]")
+    endif()
+    if(NOT err STREQUAL "")
+      list(APPEND failures "${name}: stderr [${err}], want nothing")
+    endif()
+    set(failures "${failures}" PARENT_SCOPE)
+  endfunction()
+
+  set(git_args diff --git ia/parts/box.part ia/old/box.part 1111111 100644 ia/parts/box.part 2222222 100644)
+  set(head "cad diff ia/parts/box.part\n${tree}")
+  run_env(git_asm_one "ia/e.asm" "${head}${e_line}" ARGS ${git_args})
+  run_env(git_asm_two ":ia/rig.asm::ia/other.asm:ia/e.asm:" "${head}${rig_line}${e_line}" ARGS ${git_args})
+  run_env(git_asm_unset UNSET "${head}" ARGS ${git_args})
+  run_env(git_asm_empty "" "${head}" ARGS ${git_args})
+  run_env(git_asm_none_uses "ia/other.asm" "${head}" ARGS ${git_args})
+  # The part is the path git names, not the files it hands over: with another path nothing matches.
+  run_env(git_asm_path "ia/e.asm" "cad diff elsewhere/box.part\n${tree}"
+          ARGS diff --git elsewhere/box.part ia/old/box.part 1111111 100644 ia/parts/box.part 2222222 100644)
+  file(WRITE "${WORK}/ia/tmp_new.part" "${plain}")
+  run_env(git_asm_temp_files "ia/e.asm" "${head}${e_line}"
+          ARGS diff --git ia/parts/box.part ia/old/box.part 1111111 100644 ia/tmp_new.part 2222222 100644)
+  # No change in meaning: the line git form prints, and no impact.
+  run_env(git_asm_same "ia/e.asm" "cad diff ia/parts/kept.part\nno change in meaning\n"
+          ARGS diff --git ia/parts/kept.part ia/parts/kept.part 1111111 100644 ia/parts/kept.part 2222222 100644)
+  # What cannot be checked is one line after the diff, never an error.
+  run_env(git_asm_cannot_read "ia/e.asm:ia/nope.asm" "${head}cannot check mates: cannot read 'ia/nope.asm'\n"
+          ARGS ${git_args})
+  run_env(git_asm_bad "ia/e.asm:ia/bad.asm" "${head}cannot check mates: ia/bad.asm:2:1: error: expected '}'\n"
+          ARGS ${git_args})
+  # A new or a deleted file has one side only: the mates are not looked at.
+  run_env(git_asm_new "ia/e.asm" "cad diff ia/parts/box.part\nnew file\n"
+          ARGS diff --git ia/parts/box.part /dev/null . . ia/parts/box.part 2222222 100644)
+  run_env(git_asm_deleted "ia/nope.asm" "cad diff ia/parts/box.part\ndeleted file\n"
+          ARGS diff --git ia/parts/box.part ia/old/box.part 1111111 100644 /dev/null . .)
+  # The plain form does not read the variable.
+  run_env(plain_ignores_env "ia/e.asm" "" ARGS diff ia/parts/kept.part ia/parts/kept.part)
+  execute_process(COMMAND "${CMAKE_COMMAND}" -E env "CAD_ASM=ia/e.asm" ${launcher} "${EXE}"
+                          diff ia/old/box.part ia/parts/box.part
+                  WORKING_DIRECTORY "${WORK}"
+                  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT rc STREQUAL "1" OR NOT out STREQUAL "${tree}" OR NOT err STREQUAL "")
+    list(APPEND failures "plain_ignores_env_changes: status ${rc}, stdout [${out}], stderr [${err}]; want 1, the diff alone, nothing")
+  endif()
+endif()
+
 if(failures)
   list(JOIN failures "\n" text)
   message(FATAL_ERROR "${text}")

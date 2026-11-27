@@ -387,6 +387,11 @@ if(TARGET cad)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-353.md")
     set(cad_usage_diff_asm ON)
   endif()
+  # T-363 makes the git form of `cad diff` read CAD_ASM once its notes exist.
+  set(cad_git_asm OFF)
+  if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-363.md")
+    set(cad_git_asm ON)
+  endif()
   # T-349 adds --mass to the bom usage line once its notes exist.
   set(cad_usage_bom_mass OFF)
   if(EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-349.md")
@@ -488,6 +493,7 @@ if(TARGET cad)
                      "-DLAUNCHER=${cad_cli_launcher}"
                    "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
                    "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
+                     "-DGIT_ASM=${cad_git_asm}"
                      "-DUSAGE_CHECK=${cad_usage_check}"
                      "-DUSAGE_EXPORT=${cad_usage_export}"
                      "-DUSAGE_LEVELS=${cad_usage_levels}"
