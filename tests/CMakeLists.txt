@@ -1229,3 +1229,18 @@ cad_add_test(cli_asm_check_fasteners SOURCES unit/cli/asm_check_fasteners_test.c
 cad_add_test(ops_place_body SOURCES unit/ops/place_body_test.cpp REQUIRES src/cad/ops/place_body.hpp agent-notes/T-358.md)
 cad_add_test(io_step_solids SOURCES unit/io/step_solids_test.cpp REQUIRES src/cad/io/step_solids.hpp agent-notes/T-359.md)
 cad_add_test(cli_asm_export SOURCES unit/cli/asm_export_test.cpp REQUIRES src/cad/cli/asm_export.hpp src/cad/io/step_solids.hpp src/cad/ops/place_body.hpp agent-notes/T-360.md)
+# `cad export FILE.asm` end to end (T-361): an assembly written as one STEP file.
+if(TARGET cad AND EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-361.md")
+  add_test(NAME cli_cad_export_asm
+           COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                   "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_export_asm_work"
+                   "-DLAUNCHER=${cad_cli_launcher}"
+                   "-DUSAGE_BOM_MASS=${cad_usage_bom_mass}"
+                   "-DUSAGE_DIFF_ASM=${cad_usage_diff_asm}"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_export_asm.cmake")
+else()
+  add_test(NAME cli_cad_export_asm
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_export_asm needs agent-notes/T-361.md"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(cli_cad_export_asm PROPERTIES LABELS pending)
+endif()
