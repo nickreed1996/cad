@@ -339,3 +339,4 @@ T-337,2026-11-26,S,1,pass,none,4966,Loads the part files an assembly uses (D-036
 T-338,2026-11-26,S,1,pass,none,4060,One mate checked against the placed parts; one round
 T-339,2026-11-26,S,1,pass,none,3435,Mate report text (D-037); one round
 T-340,2026-11-26,S,1,pass,none,3777,Places every instance of an assembly (D-038); one round
+T-341,2026-11-26,S,1,pass,none,3706,Checks an assembly from its text: parse place load check report; one round
