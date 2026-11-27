@@ -16,7 +16,9 @@
 // `cad export [-o OUT] [--] FILE` builds one part file and writes it in another CAD program's format,
 // which the extension of OUT picks — ".step" or ".stp" for STEP AP242, ".stl" for binary STL, ".3mf"
 // for 3MF, ".obj" for Wavefront OBJ — and without -o, OUT is FILE's name with its
-// extension replaced by ".step"; `cad names [--] FILE` prints every generated face name of the part with
+// extension replaced by ".step"; a FILE whose name ends in ".asm" is an assembly, decided by the name as
+// for `cad check`: it exports as one STEP file with one solid per instance, each where the assembly places
+// it, and STEP only; `cad names [--] FILE` prints every generated face name of the part with
 // the statement that created it and that statement's line, one name per line; `cad explain [--] FILE
 // NAME` prints what created a face of the part, the surface it lies on and the checks that name it;
 // `cad mv [--] FILE OLD NEW` renames the op of a part file named OLD to NEW and records the rename as a
@@ -42,7 +44,8 @@
 // or the file cannot be checked: a file that cannot be read or does not parse, a part that does not
 // build, a rule error, or --rules given for an assembly.
 // For export: 0 the file was written; 1 the part cannot be read, parsed, built or written in that
-// format, or the output cannot be written; 2 bad usage.
+// format, or the output cannot be written, or a used part of an assembly cannot be read, parsed or built,
+// or an assembly has no instance; 2 bad usage or an assembly with a format other than STEP.
 // For names: 0 the names were printed; 1 the part cannot be read, parsed or built; 2 bad usage.
 // For explain: 0 the explanation was printed; 1 the part cannot be read, parsed or built or has no face
 // of that name; 2 bad usage.
@@ -71,10 +74,10 @@
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
 // cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/diff_impact.hpp, cad/cli/path_text.hpp,
-// cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp, cad/cli/export_cmd.hpp, cad/cli/export_run.hpp,
-// cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp,
-// cad/cli/merge_check.hpp, cad/cli/bom_args.hpp and cad/cli/bom_cmd.hpp; this file only reads files,
-// calls them, writes files and prints.
+// cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp, cad/cli/asm_export.hpp, cad/cli/export_cmd.hpp,
+// cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp,
+// cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp, cad/cli/bom_args.hpp and cad/cli/bom_cmd.hpp; this
+// file only reads files, calls them, writes files and prints.
 #include <cstdlib>
 #include <cstdio>
 #include <fstream>
@@ -87,6 +90,7 @@
 #include <vector>
 
 #include "cad/cli/asm_check.hpp"
+#include "cad/cli/asm_export.hpp"
 #include "cad/cli/bom_args.hpp"
 #include "cad/cli/bom_cmd.hpp"
 #include "cad/cli/build_cmd.hpp"
@@ -457,6 +461,13 @@ int run_check_command(std::span<const std::string_view> args) {
 // cad::cli::run_export; this reads the part file, writes the bytes and prints. The "wrote" line goes to
 // stdout only once the file is written, because a run that printed it and then failed to write would
 // tell the reader about a file that is not there.
+// A file whose name ends in ".asm" is an assembly, decided by the name as for `cad check` so the format
+// can be refused before anything is read. It exports as STEP only: the mesh formats and DXF describe one
+// part or one face, and an assembly in them is a later decision — writing something else under the
+// asked-for name would be worse than refusing. cad::cli::asm_step_text returns the STEP text and the
+// assembly's name and is handed the reader lambda `cad check` and `cad bom` use for a used part file.
+// Nothing is written when the export fails: write_replacing is reached only with the whole text in hand.
+// The line printed for an assembly is the part export's `<name>: wrote <file>`, with the assembly's name.
 int run_export_command(std::span<const std::string_view> args) {
   std::string error;
   const std::optional<cad::cli::ExportOptions> options = cad::cli::parse_export_args(args, error);
@@ -466,10 +477,39 @@ int run_export_command(std::span<const std::string_view> args) {
     return 2;
   }
 
+  const bool assembly = std::string_view(options->file).ends_with(".asm");
+  if (assembly && options->format != cad::cli::ExportFormat::step) {
+    write_all(stderr, "cad export: an assembly is exported as STEP only\n");
+    write_all(stderr, kUsage);
+    return 2;
+  }
+
   const std::optional<std::string> contents = read_file(options->file);
   if (!contents) {
     write_all(stderr, "cad export: cannot read '" + options->file + "'\n");
     return 1;
+  }
+
+  if (assembly) {
+    const cad::cli::ReadFile read = [](const std::string& path, std::string& text) {
+      std::optional<std::string> part = read_file(path);
+      if (!part) {
+        return false;
+      }
+      text = std::move(*part);
+      return true;
+    };
+    const cad::cli::AsmExport exported = cad::cli::asm_step_text(*contents, options->file, read);
+    if (exported.status != 0) {
+      write_all(stderr, exported.err);
+      return exported.status;
+    }
+    if (!write_replacing(options->out, exported.text)) {
+      write_all(stderr, "cad export: cannot write '" + options->out + "'\n");
+      return 1;
+    }
+    write_all(stdout, exported.asm_name + ": wrote " + options->out + "\n");
+    return 0;
   }
 
   const cad::cli::ExportRun run = cad::cli::run_export(*contents, *options);
