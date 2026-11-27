@@ -38,7 +38,7 @@
 // uses have instances.
 // Cost: the same as bom_text — O(uses × instances + fasteners × kinds). It reads its inputs only and
 // writes nothing shared, so it is safe to call from several threads at once.
-// Includes: <array>, <cstddef>, <optional>, <span>, <string>, <vector>, cad/check/report.hpp,
+// Includes: <array>, <cstddef>, <optional>, <span>, <string>, <utility>, <vector>, cad/check/report.hpp,
 // cad/model/asm_bom.hpp, cad/model/asm_fasteners.hpp, cad/model/asm_instances.hpp,
 // cad/model/asm_uses.hpp.
 #pragma once
@@ -48,6 +48,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cad/check/report.hpp"
