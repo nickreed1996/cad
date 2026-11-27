@@ -1184,3 +1184,4 @@ cad_add_test(cli_bom_mass SOURCES unit/cli/bom_mass_test.cpp REQUIRES src/cad/cl
 cad_add_test(model_asm_mate_impact SOURCES unit/model/asm_mate_impact_test.cpp REQUIRES src/cad/model/asm_mate_impact.hpp agent-notes/T-345.md)
 cad_add_test(cli_bom_mass_cmd SOURCES unit/cli/bom_mass_cmd_test.cpp REQUIRES src/cad/cli/bom_mass.hpp agent-notes/T-346.md)
 cad_add_test(cli_bom_args SOURCES unit/cli/bom_args_test.cpp REQUIRES src/cad/cli/bom_args.hpp agent-notes/T-347.md)
+cad_add_test(cli_path_text SOURCES unit/cli/path_text_test.cpp REQUIRES src/cad/cli/path_text.hpp agent-notes/T-348.md)

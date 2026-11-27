@@ -47,6 +47,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-039](D-039-check-assembly-by-name.md) | `cad check` checks an assembly's mates when the file name ends in `.asm`; `--rules` is refused for it | Accepted |
 | [D-040](D-040-bill-mass.md) | The bill with masses adds `material` and row `mass` columns and a total line that counts the rows it leaves out; the plain bill is unchanged | Accepted |
 | [D-041](D-041-mate-impact.md) | A part change breaks a mate when a face the mate names on that part existed before and does not after; geometry is left to `cad check` | Accepted |
+| [D-042](D-042-path-text.md) | Two paths name the same file when their normalised text is equal: lexical, `/` only, no file-system lookup | Accepted |
 
 ## Template
 ```
