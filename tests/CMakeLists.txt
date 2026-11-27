@@ -1165,3 +1165,4 @@ cad_add_test(cli_asm_parts SOURCES unit/cli/asm_parts_test.cpp REQUIRES src/cad/
 cad_add_test(model_asm_mate_check SOURCES unit/model/asm_mate_check_test.cpp REQUIRES src/cad/model/asm_mate_check.hpp agent-notes/T-338.md)
 cad_add_test(cli_asm_mate_report SOURCES unit/cli/asm_mate_report_test.cpp REQUIRES src/cad/cli/asm_mate_report.hpp agent-notes/T-339.md)
 cad_add_test(model_asm_placements SOURCES unit/model/asm_placements_test.cpp REQUIRES src/cad/model/asm_placements.hpp agent-notes/T-340.md)
+cad_add_test(cli_asm_check SOURCES unit/cli/asm_check_test.cpp REQUIRES src/cad/cli/asm_check.hpp agent-notes/T-341.md)
