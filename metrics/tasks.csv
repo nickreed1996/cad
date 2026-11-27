@@ -360,3 +360,4 @@ T-357,2026-11-27,S,1,pass,none,4527,cad check FILE.asm also checks the fasteners
 T-359,2026-11-27,S,1,pass,none,3662,Several solids in one STEP file (D-046); one round
 T-362,2026-11-27,S,1,pass,none,3140,Path list split (D-047); one round
 T-360,2026-11-27,S,1,pass,none,3690,Assembly as one STEP file's text; one round
+T-363,2026-11-27,S,1,pass,none,4041,Git form of cad diff reads CAD_ASM (D-047); one round
