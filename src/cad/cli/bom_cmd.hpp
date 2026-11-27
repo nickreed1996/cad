@@ -17,6 +17,20 @@
 //     3 instances of 2 parts
 //     4 fasteners of 2 kinds
 //
+// When a reader is given, load_used_parts (cad/cli/asm_parts.hpp) first loads every used part file with
+// it, and bom_mass_text (cad/cli/bom_mass.hpp) formats the same rows with two more columns: the part's
+// material and the mass of one of them. The form without a reader opens no file and gives the plain bill
+// above:
+//
+//     qty  part   file        rev  material    mass     instances
+//     2    steel  steel.part  v2   1018 steel  157.4 g  left, right
+//     1    bare   bare.part   -    -           -        shim
+//     3 instances of 2 parts
+//     mass 157.4 g, 1 row without a mass
+//
+// A part with no material, or one the density table does not know, still loads; its row has "-" for the
+// mass and the total line counts it.
+//
 // Usage: cad bom FILE.asm
 //
 // run_bom does, in this order:
@@ -26,7 +40,8 @@
 //   3. cad::model::collect_uses reads the `use part` statements.
 //   4. cad::model::collect_instances reads the `instance` statements against those uses.
 //   5. cad::model::collect_fasteners reads the `fastener` statements against those instances.
-//   6. cad::model::bom_text formats the bill.
+//   6. with a reader, load_used_parts loads every used part file with it; its one error line ends the call.
+//   7. cad::model::bom_text formats the plain bill, bom_mass_text the bill with material and mass.
 // The uses are read before the instances because an instance refers to a use, so a bad `use` is reported
 // even when an `instance` above it is also wrong. The instances are read before the fasteners for the
 // same reason: a fastener names an instance.
@@ -35,23 +50,32 @@
 // name + ":" + line + ":" + column + ": error: " + message + "\n", with the line and column of the
 // statement at fault. A failure leaves out empty; success gives status 0, the bill in out and an empty err.
 //
-// Not done here: the used part files are not opened — the bill needs only the assembly's own text so far —
-// and the positions of the instances do not matter to it.
+// The assembly's own errors come before any file is read: they are cheaper to find and the message then
+// does not depend on what is on the disk. With a reader every use is loaded, also one with no instance
+// (it gets no row): a `use` of a file that cannot be read or built is a mistake in the assembly either
+// way, and load_used_parts keeps parts[i] with uses[i] only when it loads them all. A part that cannot be
+// loaded gives status 1, like every other failure of `cad bom`. The positions of the instances do not
+// matter to the bill.
 //
-// Cost: one tokenize and parse of the text (dominant), then collect_uses, collect_instances,
-// collect_fasteners and bom_text over its statements. Thread safety: every function reads its arguments
-// and allocates only what it returns, so concurrent calls on shared read-only inputs are safe.
+// Cost: one tokenize and parse of the text, then collect_uses, collect_instances, collect_fasteners and
+// bom_text over its statements. With a reader, one read, parse, build and mesh per used part, which
+// dominates. Thread safety: every function reads its arguments and allocates only what it returns, so
+// concurrent calls on shared read-only inputs are safe.
 //
-// Only <cstddef>, <iterator>, <string>, <string_view>, cad/cli/check_cmd.hpp, cad/lang/ast.hpp,
-// cad/lang/parser.hpp, cad/model/asm_bom.hpp, cad/model/asm_fasteners.hpp,
-// cad/model/asm_instances.hpp and cad/model/asm_uses.hpp.
+// Only <cstddef>, <iterator>, <string>, <string_view>, <vector>, cad/cli/asm_parts.hpp,
+// cad/cli/bom_mass.hpp, cad/cli/check_cmd.hpp, cad/lang/ast.hpp, cad/lang/parser.hpp,
+// cad/model/asm_bom.hpp, cad/model/asm_fasteners.hpp, cad/model/asm_instances.hpp and
+// cad/model/asm_uses.hpp.
 #pragma once
 
 #include <cstddef>
 #include <iterator>
 #include <string>
 #include <string_view>
+#include <vector>
 
+#include "cad/cli/asm_parts.hpp"
+#include "cad/cli/bom_mass.hpp"
 #include "cad/cli/check_cmd.hpp"
 #include "cad/lang/ast.hpp"
 #include "cad/lang/parser.hpp"
@@ -107,7 +131,8 @@ struct BomRun {
 
 // Runs `cad bom` on one assembly file's text: the steps the file header gives.
 // In: source, the assembly file's text; name, how the messages refer to it (the path as the user typed it,
-//   or "<stdin>"), copied into the messages verbatim.
+//   or "<stdin>"), copied into the messages verbatim; read, null for the plain bill, which opens no file,
+//   or a reader to load the used part files with and get the bill with material and mass.
 // Out, in order, the first failure of each step ending the call with status 1, its line in err and out
 //   empty:
 //   1. detail::parse_text fails on source: that parse error line;
@@ -115,10 +140,14 @@ struct BomRun {
 //      lists the parts of `assembly` files (the root's own line and column);
 //   3. collect_uses reports an error: name:line:column: error: use: <spelling>, at the statement it names;
 //   4. collect_instances reports an error: the same line with "instance: " + its spelling;
-//   5. collect_fasteners reports an error: the same line with "fastener: " + its spelling.
-// Success: status 0 with out = bom_text(uses, instances, fasteners) and err empty. Cost: the file
-// header's. Reads source and name only, so concurrent calls are safe.
-inline BomRun run_bom(std::string_view source, std::string_view name) {
+//   5. collect_fasteners reports an error: the same line with "fastener: " + its spelling;
+//   6. read is not null and load_used_parts cannot load or build one used part: its one error line, which
+//      names that file.
+// Success: status 0 with out = bom_text(uses, instances, fasteners), or
+//   bom_mass_text(uses, instances, fasteners, masses) when read is not null, and err empty. Cost: the file
+//   header's. With a null read it touches source and name only, so concurrent calls are safe; with a
+//   reader it calls that reader once per used part, and the safety of doing that is the reader's.
+inline BomRun run_bom(std::string_view source, std::string_view name, const ReadFile* read) {
   BomRun run;
 
   // 1. lex and parse; a parse error is the one line cad build prints for it.
@@ -165,10 +194,32 @@ inline BomRun run_bom(std::string_view source, std::string_view name) {
     return run;
   }
 
-  // 6. the bill.
-  run.out = cad::model::bom_text(u.uses, placed.instances, fs.fasteners);
+  // 6. the bill. With a reader, the used parts are loaded and each row carries its material and mass.
+  if (read == nullptr) {
+    run.out = cad::model::bom_text(u.uses, placed.instances, fs.fasteners);
+    run.status = 0;
+    return run;
+  }
+  const UsedParts parts = load_used_parts(tree, name, u.uses, *read);
+  if (parts.status != 0) {
+    run.status = 1;
+    run.out.clear();
+    run.err = parts.err;
+    return run;
+  }
+  std::vector<PartMass> masses;
+  masses.reserve(parts.parts.size());
+  for (const UsedPart& p : parts.parts) {
+    masses.push_back(PartMass{p.material, part_mass_grams(p)});
+  }
+  run.out = bom_mass_text(u.uses, placed.instances, fs.fasteners, masses);
   run.status = 0;
   return run;
+}
+
+// Runs `cad bom` without opening any file: the plain bill, same as run_bom(source, name, nullptr).
+inline BomRun run_bom(std::string_view source, std::string_view name) {
+  return run_bom(source, name, nullptr);
 }
 
 }  // namespace cad::cli
