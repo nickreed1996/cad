@@ -34,6 +34,30 @@
 //
 // Cost: O(length of the path) — one pass over the text, then the join. Thread safety: reads its
 // argument, allocates only what it returns; safe to call from several threads at once.
+//
+// split_path_list cuts one text into a LIST of paths, the way an environment variable holds them. The
+// assembly files that `cad diff --git` cannot be given with --asm reach it through CAD_ASM (D-047).
+// The rules:
+//   1. The text is cut at every ':' character. Nothing else separates: a space, ';', ',' or a newline
+//      is part of a path.
+//   2. Each piece between two cuts (or between an end of the text and a cut) that is not empty becomes
+//      one path, exactly as written — not trimmed, not normalised.
+//   3. Empty pieces are dropped: a leading ':', a trailing ':' and "::" give nothing. An empty text
+//      gives an empty vector.
+//   4. The paths keep their order, and a path written twice is returned twice.
+//
+//   "a.asm:sub/b.asm"   -> {"a.asm", "sub/b.asm"}      ""  and ":::"    -> {}
+//   "::a.asm:::b.asm::" -> {"a.asm", "b.asm"}           " a.asm : b "   -> {" a.asm ", " b "}
+//
+// Why these rules:
+// - ':' is how a list of paths is written in an environment variable on the systems this runs on
+//   (PATH), so a user needs no new rule.
+// - Empty pieces are dropped, not errors: `CAD_ASM=$CAD_ASM:more.asm` with CAD_ASM unset must work.
+// - Nothing is trimmed or normalised here: a path may contain spaces, and comparing paths is
+//   same_path's job. A wrong path shows up as "cannot read" with the text the user wrote.
+// - Repeats are kept: the caller decides what a repeat means (D-043 keeps them for `--asm` too).
+//
+// Cost: O(length of the text) — one pass over it. Thread safety: as for normal_path.
 // Only <cstddef>, <string>, <string_view>, <vector>.
 #pragma once
 
@@ -80,6 +104,21 @@ inline std::string normal_path(std::string_view path) {
 // folded. Returns true when the two normalise to the same text.
 inline bool same_path(std::string_view a, std::string_view b) {
   return normal_path(a) == normal_path(b);
+}
+
+// Cuts one text into a list of paths, the way the environment variable CAD_ASM holds them (D-047).
+// `text`: the list as written; ':' is the only separator, and nothing is trimmed.
+// Returns the non-empty pieces in order, as written, repeats included. Empty text gives no paths.
+inline std::vector<std::string> split_path_list(std::string_view text) {
+  std::vector<std::string> out;
+  std::size_t i = 0;
+  while (i < text.size()) {
+    const std::size_t cut = text.find(':', i);
+    const std::size_t end = (cut == std::string_view::npos) ? text.size() : cut;
+    if (end != i) out.emplace_back(text.substr(i, end - i));
+    i = end + 1;
+  }
+  return out;
 }
 
 }  // namespace cad::cli
