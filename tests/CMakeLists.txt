@@ -1167,3 +1167,16 @@ cad_add_test(cli_asm_mate_report SOURCES unit/cli/asm_mate_report_test.cpp REQUI
 cad_add_test(model_asm_placements SOURCES unit/model/asm_placements_test.cpp REQUIRES src/cad/model/asm_placements.hpp agent-notes/T-340.md)
 cad_add_test(cli_asm_check SOURCES unit/cli/asm_check_test.cpp REQUIRES src/cad/cli/asm_check.hpp agent-notes/T-341.md)
 cad_add_test(cli_asm_part_mass SOURCES unit/cli/asm_part_mass_test.cpp REQUIRES agent-notes/T-342.md)
+# `cad check FILE.asm` end to end (T-343): an assembly's mates checked by the program.
+if(TARGET cad AND EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-343.md")
+  add_test(NAME cli_cad_check_asm
+           COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                   "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_check_asm_work"
+                   "-DLAUNCHER=${cad_cli_launcher}"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_check_asm.cmake")
+else()
+  add_test(NAME cli_cad_check_asm
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_check_asm needs agent-notes/T-343.md"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(cli_cad_check_asm PROPERTIES LABELS pending)
+endif()
