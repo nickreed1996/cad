@@ -8,6 +8,8 @@
 // two builds; one level per run. Each --asm FILE adds, after the diff, one `breaks mate a↔b in FILE` line
 // for every mate of that assembly that the change breaks. `cad diff --git PATH OLD-FILE OLD-HEX
 // OLD-MODE NEW-FILE NEW-HEX NEW-MODE` prints the same diff the way git's external diff driver reads it;
+// with CAD_ASM set to a `:`-separated list of assembly files, the mates the change breaks follow the diff,
+// or one `cannot check mates:` line;
 // `cad check [--all] [--rules FILE] [--] FILE` checks one part file against the project rules, printing
 // the failed checks or, with --all, every check; a FILE whose name ends in ".asm" is an assembly and its
 // mates are checked instead: the failed mates, or with --all every mate, and --rules does not apply to it;
@@ -68,11 +70,12 @@
 //
 // Every decision (what canonical formatting is, which arguments are valid, what an error says, what a
 // build prints and in what order) lives in cad/cli/fmt.hpp, cad/cli/build_cmd.hpp,
-// cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/diff_impact.hpp, cad/cli/check_cmd.hpp,
-// cad/cli/asm_check.hpp, cad/cli/export_cmd.hpp, cad/cli/export_run.hpp, cad/cli/names_cmd.hpp,
-// cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp,
-// cad/cli/bom_args.hpp and cad/cli/bom_cmd.hpp; this file only reads files, calls them, writes files
-// and prints.
+// cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/diff_impact.hpp, cad/cli/path_text.hpp,
+// cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp, cad/cli/export_cmd.hpp, cad/cli/export_run.hpp,
+// cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp, cad/cli/merge_cmd.hpp,
+// cad/cli/merge_check.hpp, cad/cli/bom_args.hpp and cad/cli/bom_cmd.hpp; this file only reads files,
+// calls them, writes files and prints.
+#include <cstdlib>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -99,6 +102,7 @@
 #include "cad/cli/merge_cmd.hpp"
 #include "cad/cli/mv_cmd.hpp"
 #include "cad/cli/names_cmd.hpp"
+#include "cad/cli/path_text.hpp"
 #include "cad/core/version.hpp"
 
 namespace {
@@ -289,7 +293,13 @@ int run_build_command(std::span<const std::string_view> args) {
 // assembly that cannot be read, or that cad::cli::diff_impact reports an error for, gives status 2 with
 // that error on stderr and nothing on stdout: a diff that printed its text and silently skipped the
 // impact would look complete. Status 1 means there is something to look at, so a broken mate on its own
-// gives 1. The git form never has assemblies, so it prints exactly what it did before.
+// gives 1. The git form takes its assemblies from the CAD_ASM environment variable, a `:`-separated list
+// of assembly files, because git fixes the arguments of its diff driver and cannot pass --asm (D-047).
+// Everything it adds for the mates goes to stdout and its status stays what the diff gave: a non-zero exit
+// makes git stop the whole `git diff`, so an assembly that cannot be read or understood is one
+// `cannot check mates:` line. The part is matched by the path git names it by, because the two files git
+// hands over are temporary copies. A new or deleted file has one side as /dev/null and no before and
+// after, so no mates are judged for it. The plain form below ignores CAD_ASM: it has --asm.
 int run_diff_command(std::span<const std::string_view> args) {
   std::string error;
   const std::optional<cad::cli::DiffOptions> options = cad::cli::parse_diff_args(args, error);
@@ -334,6 +344,31 @@ int run_diff_command(std::span<const std::string_view> args) {
   }
 
   const cad::cli::DiffRun run = cad::cli::run_diff(*options, inputs[0], inputs[1]);
+  if (options->git) {
+    write_all(stdout, run.out);
+    write_all(stderr, run.err);
+    const char* const env_value = std::getenv("CAD_ASM");
+    if (env_value != nullptr && inputs[0].present && inputs[1].present) {
+      std::vector<cad::cli::AsmText> git_asms;
+      for (const std::string& git_asm : cad::cli::split_path_list(env_value)) {
+        const std::optional<std::string> git_contents = read_file(git_asm);
+        if (!git_contents) {
+          write_all(stdout, "cannot check mates: cannot read '" + git_asm + "'\n");
+          return run.status;
+        }
+        git_asms.push_back(cad::cli::AsmText{git_asm, *git_contents});
+      }
+      const cad::cli::MateImpact git_impact =
+          cad::cli::diff_impact(inputs[0].text, inputs[0].name, inputs[1].text, inputs[1].name,
+                                git_asms);
+      if (git_impact.status != 0) {
+        write_all(stdout, "cannot check mates: " + git_impact.err);
+      } else {
+        write_all(stdout, git_impact.out);
+      }
+    }
+    return run.status;
+  }
   if (run.status == 2 || asms.empty()) {
     write_all(stdout, run.out);
     write_all(stderr, run.err);
