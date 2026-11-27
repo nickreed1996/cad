@@ -361,3 +361,4 @@ T-359,2026-11-27,S,1,pass,none,3662,Several solids in one STEP file (D-046); one
 T-362,2026-11-27,S,1,pass,none,3140,Path list split (D-047); one round
 T-360,2026-11-27,S,1,pass,none,3690,Assembly as one STEP file's text; one round
 T-363,2026-11-27,S,1,pass,none,4041,Git form of cad diff reads CAD_ASM (D-047); one round
+T-364,2026-11-27,M,1,pass,none,4292,Fillet on a straight edge between square plane faces (D-048); one round
