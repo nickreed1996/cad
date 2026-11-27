@@ -76,7 +76,7 @@ CAD_TEST(a_hole_takes_the_counterbore_statements) {
   CAD_CHECK(m::op_takes(OpKind::pocket, "corner_radius") && m::op_takes(OpKind::face_mill, "depth") &&
             m::op_takes(OpKind::extrude, "height") && m::op_takes(OpKind::revolve, "axis"));
   // A kind with no runner still takes anything.
-  CAD_CHECK(m::op_takes(OpKind::sweep, "counterbore_depth") && m::op_takes(OpKind::fillet, "anything"));
+  CAD_CHECK(m::op_takes(OpKind::sweep, "counterbore_depth") && m::op_takes(OpKind::loft, "anything"));
 }
 
 CAD_TEST(the_build_no_longer_stops_at_them) {

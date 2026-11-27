@@ -84,7 +84,7 @@ CAD_TEST(the_table) {
   CAD_CHECK(m::has_runner(m::OpKind::face_mill) && m::has_runner(m::OpKind::pocket) && m::has_runner(m::OpKind::hole) &&
             m::has_runner(m::OpKind::extrude) && m::has_runner(m::OpKind::contour) && m::has_runner(m::OpKind::revolve) &&
             m::has_runner(m::OpKind::edge_break) && m::has_runner(m::OpKind::slot));
-  for (const m::OpKind k : {m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell, m::OpKind::fillet, m::OpKind::boolean,
+  for (const m::OpKind k : {m::OpKind::sweep, m::OpKind::loft, m::OpKind::shell, m::OpKind::boolean,
                             m::OpKind::mirror})
     CAD_CHECK(!m::has_runner(k));
   for (const char* k : {"edge", "size", "was"}) CAD_CHECK(m::op_takes(m::OpKind::chamfer, k));
@@ -95,7 +95,7 @@ CAD_TEST(the_table) {
   CAD_CHECK(m::op_takes(m::OpKind::edge_break, "setup") && m::op_takes(m::OpKind::edge_break, "edge") &&
             !m::op_takes(m::OpKind::edge_break, "depth"));
   CAD_CHECK(m::op_takes(m::OpKind::slot, "width") && !m::op_takes(m::OpKind::slot, "edge"));
-  CAD_CHECK(m::op_takes(m::OpKind::fillet, "anything") && m::op_takes(m::OpKind::mirror, "setup"));
+  CAD_CHECK(m::op_takes(m::OpKind::sweep, "anything") && m::op_takes(m::OpKind::mirror, "setup"));
 }
 
 CAD_TEST(parts_with_chamfers) {

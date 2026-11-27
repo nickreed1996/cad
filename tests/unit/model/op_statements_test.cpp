@@ -51,7 +51,7 @@ std::uint32_t unknown_line(std::string_view kind_name, OpKind kind, std::string_
 
 const OpKind kAll[] = {OpKind::face_mill, OpKind::pocket,  OpKind::contour, OpKind::slot,   OpKind::hole,
                        OpKind::edge_break, OpKind::extrude, OpKind::revolve, OpKind::sweep,  OpKind::loft,
-                       OpKind::shell,     OpKind::fillet,  OpKind::chamfer, OpKind::boolean, OpKind::mirror};
+                       OpKind::shell,     OpKind::chamfer, OpKind::boolean, OpKind::mirror};
 
 bool has_runner(OpKind k) {
   return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole || k == OpKind::extrude ||
