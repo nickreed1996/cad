@@ -1257,3 +1257,4 @@ cad_add_test(model_build_fillet SOURCES unit/model/build_fillet_test.cpp REQUIRE
 cad_add_test(cli_check_neutral_ops SOURCES unit/cli/check_neutral_ops_test.cpp REQUIRES agent-notes/T-367.md)
 cad_add_test(sketch_constraints SOURCES unit/sketch/constraints_test.cpp REQUIRES src/cad/sketch/constraints.hpp agent-notes/T-368.md)
 cad_add_test(sketch_solve SOURCES unit/sketch/solve_test.cpp REQUIRES src/cad/sketch/solve.hpp src/cad/sketch/constraints.hpp agent-notes/T-369.md)
+cad_add_test(sketch_dof SOURCES unit/sketch/dof_test.cpp REQUIRES src/cad/sketch/dof.hpp agent-notes/T-370.md)
