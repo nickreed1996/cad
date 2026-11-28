@@ -34,6 +34,23 @@
 // says the same thing once. A sketch op gets no line either: it makes no shape, so nothing about it needs
 // a process (D-050 point 6).
 //
+// The under-constrained warning (SPEC §4.2.3, D-053): a sketch whose constraints leave a degree of freedom
+// is still being drawn, so out holds one warning line per such sketch after the lines above and before the
+// results, with and without --all:
+//
+//   $ cad check plate.part
+//   warn op chamfer "corner": no process assigned
+//   warn op sketch "outline": under-constrained: 1 degree of freedom: d.u
+//   14 checks, 0 failed
+//
+// One line per sketch, in file order. Like the warning above it is not counted in "N checks, M failed" and
+// does not change the status: the status stays what the checks give, so CI stays green on a part that is
+// still being drawn. It is printed with or without a process (D-053 point 5) — a sketch's freedom has
+// nothing to do with how the part is made — and in a part with no process the notice comes first, since it
+// is about the whole run. Each sketch is solved here at kBuildTolerance, the tolerance the build used, so it
+// is solved exactly as the build solved it (D-052). A sketch the build refuses never gets here: build_part
+// fails at step 3 and the run ends with status 2.
+//
 // Where the rule file comes from: --rules names it and the program reads it (opt.rules). Finding one on
 // its own is a later task; until then, with no --rules the checks run on the built-in defaults and the
 // part's own `process` block, which is what run_checks applies (T-159).
@@ -43,16 +60,16 @@
 // rejection came from it and the part file otherwise (ChecksRun::project says which, T-159); the place is
 // the expression apply_rules blamed, or the statement it names when it blames no expression.
 //
-// Cost: one tokenize and parse_file per file, then build_part plus run_checks on the part; those two
-// dominate, the rest being string building.
+// Cost: one tokenize and parse_file per file, then build_part plus run_checks on the part, plus one sketch
+// solve per sketch; those dominate, the rest being string building.
 //
 // Thread safety: every function is a pure function of its arguments and allocates only what it returns, so
 // concurrent calls on shared read-only inputs (one const CheckOptions each) are safe.
 //
 // Only <cstddef>, <cstdint>, <iterator>, <optional>, <span>, <string>, <string_view>, <vector>,
 // cad/check/report.hpp, cad/check/rules.hpp, cad/check/run_checks.hpp, cad/cli/build_errors.hpp,
-// cad/cli/build_run.hpp, cad/lang/expr_parser.hpp, cad/lang/lexer.hpp, cad/lang/parser.hpp,
-// cad/model/build.hpp, cad/model/error_names.hpp and cad/model/op_list.hpp.
+// cad/cli/build_run.hpp, cad/cli/check_sketch.hpp, cad/lang/expr_parser.hpp, cad/lang/lexer.hpp,
+// cad/lang/parser.hpp, cad/model/build.hpp, cad/model/error_names.hpp and cad/model/op_list.hpp.
 #pragma once
 
 #include <cstddef>
@@ -69,6 +86,7 @@
 #include "cad/check/run_checks.hpp"
 #include "cad/cli/build_errors.hpp"
 #include "cad/cli/build_run.hpp"
+#include "cad/cli/check_sketch.hpp"
 #include "cad/lang/expr_parser.hpp"
 #include "cad/lang/lexer.hpp"
 #include "cad/lang/parser.hpp"
@@ -244,12 +262,13 @@ inline std::string no_process_lines(std::span<const cad::model::OpRecord> ops) {
 //      the file at fault — project and opt.rules when ChecksRun::project, else tree and opt.file — the
 //      place the blamed expression when there is one else the blamed statement, and the message
 //      "rule: " + rule_error_name(error), plus ": " + error_name(arg) for tool_value;
-//   5. success: out = report_text(c.results, !opt.all) — the failures only unless --all — preceded, when
-//      c.has_process, by detail::no_process_lines(collect_ops(tree, tree.root).ops) (the warnings come
-//      first, with and without --all, and change neither the count line nor the status), and when
-//      !c.has_process by "no process: manufacturing checks not run\n" (the notice comes first, with and
-//      without --all, and no warning is printed), and status 0 when every check passed, 1 when some failed,
-//      with err empty.
+//   5. success: out, in order: when c.has_process, detail::no_process_lines(collect_ops(tree,
+//      tree.root).ops) (the "no process assigned" warnings), else "no process: manufacturing checks not
+//      run\n" (the notice, and no such warning is printed); then detail::under_constrained_lines(tree,
+//      tree.root, kBuildTolerance) (the under-constrained warnings, printed with or without a process);
+//      then report_text(c.results, !opt.all) — the failures only unless --all. Both warning blocks come
+//      first, with and without --all, and change neither the count line nor the status. Status 0 when every
+//      check passed, 1 when some failed, with err empty.
 // Cost: the file header's. Reads source, opt and rules_source only, so concurrent calls are safe.
 inline CheckRun run_check(std::string_view source, const CheckOptions& opt,
                           const std::string* rules_source) {
@@ -319,6 +338,7 @@ inline CheckRun run_check(std::string_view source, const CheckOptions& opt,
   } else {
     run.out = detail::no_process_lines(cad::model::collect_ops(tree, tree.root).ops);
   }
+  run.out += detail::under_constrained_lines(tree, tree.root, kBuildTolerance);
   run.out += cad::check::report_text(c.results, !opt.all);
   run.status = c.ok ? 0 : 1;
   return run;
