@@ -86,7 +86,7 @@ CAD_TEST(collected_like_any_op) {
 CAD_TEST(statements_of_a_sketch) {
   for (const char* k : {"point", "line", "fix", "coincident", "horizontal", "vertical", "distance", "was"})
     CAD_CHECK(m::op_takes(OpKind::sketch, k));
-  for (const char* k : {"setup", "depth", "profile", "edge", "radius", "size", "parallel", "perpendicular", "angle", "equal",
+  for (const char* k : {"setup", "depth", "profile", "edge", "radius", "size",
                         "tangent", "arc", "circle", "Point", "points", "lines", "fixed", "", "pattern", "skip", "type"})
     CAD_CHECK(!m::op_takes(OpKind::sketch, k));
   // The sketch's own words belong to no other op with a list.

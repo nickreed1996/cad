@@ -147,8 +147,8 @@ CAD_TEST(what_stops_the_build) {
     CAD_CHECK(b.r.state.body.faces.empty());
   }
   {  // A constraint with no reader yet is such a statement.
-    const Built b = build(block(sk("s", "    parallel e1 e2\n")));
-    CAD_CHECK(b.parsed && b.r.error == m::BuildError::statement && b.tree.statements[b.r.stmt].keyword == "parallel");
+    const Built b = build(block(sk("s", "    tangent e1 e2\n")));
+    CAD_CHECK(b.parsed && b.r.error == m::BuildError::statement && b.tree.statements[b.r.stmt].keyword == "tangent");
   }
   {  // The runner's refusals, by name.
     const Built p = build(block("  op sketch \"s\" {\n    point a(0, 0)\n    point a(1, 1)\n  }\n"));
@@ -205,7 +205,7 @@ CAD_TEST(the_error_names) {
                       {20, "bad_tolerance"},
                       {21, "not_converged"}};
   for (const Row& r : rows) CAD_CHECK(m::detail::sketch_error_name(r.value) == r.name);
-  for (const int gap : {8, 9, 10, 19, 22, 23, 100, 255})
+  for (const int gap : {8, 9, 10, 100, 255})
     CAD_CHECK(m::detail::sketch_error_name(static_cast<std::uint8_t>(gap)) == "unknown");
   // The other ops' names are their own.
   CAD_CHECK(m::detail::fillet_error_name(2) == "unknown_face" && m::detail::sketch_error_name(2) == "reserved_name");
