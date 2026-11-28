@@ -120,9 +120,10 @@ polygon profile itself refuses (a self-crossing outline, too few sides).
 
 ## Tasks, in order
 1. T-368: residuals and their matrix of derivatives for the five constraint kinds (`sketch/constraints.hpp`).
-2. The damped solver over them (`sketch/solve.hpp`).
-3. Degrees of freedom: the rank and the free columns (`sketch/dof.hpp`).
-4. The statement reader: an `op sketch` block to points, lines and constraints (`model`).
+2. T-369: the damped solver over them (`sketch/solve.hpp`).
+3. T-370: degrees of freedom, the free columns (`sketch/dof.hpp`).
+4. The statement readers (`model`): T-371 the points and lines of an `op sketch` block
+   (`model/sketch_points.hpp`; a point must be written above the line that uses it), then the constraints.
 5. The op kind `sketch` in the op table and the build (it runs the solver and keeps the solved points).
 6. `profile sketch(<name>)` in the profile reader; the closed loop as a polygon.
 7. `cad check`: the under-constrained warning with the list of free coordinates.
