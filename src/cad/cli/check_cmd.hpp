@@ -31,7 +31,8 @@
 // op as intent is added (D-004 for the order). It is not counted in "N checks, M failed" and does not
 // change the status: it is not a check that can fail, and CI must stay green on a part that uses a chamfer
 // on purpose. A part with no process prints no such line — every op would be listed, and the notice above
-// says the same thing once.
+// says the same thing once. A sketch op gets no line either: it makes no shape, so nothing about it needs
+// a process (D-050 point 6).
 //
 // Where the rule file comes from: --rules names it and the program reads it (opt.rules). Finding one on
 // its own is a later task; until then, with no --rules the checks run on the built-in defaults and the
@@ -195,15 +196,18 @@ inline bool parse_text(std::string_view text, std::string_view name, cad::lang::
 
 // The "no process assigned" warnings of a part that declares a process (SPEC §4.1.1, D-049).
 // In: ops, the part's op records, in the order collect_ops returns them.
-// Out: for each op whose kind is not process-native (cad::model::is_process_native), one line
+// Out: for each op whose kind is neither process-native (cad::model::is_process_native) nor skipped
+// here as not a shape (cad::model::is_shape_op — a sketch makes no shape, so nothing about it needs a
+// process, D-050 point 6), one line
 //   "warn op " + op_kind_name(kind) + " \"" + name + "\": no process assigned\n"
 // where the name is as the file writes it: op.name, followed by "[" + first + ".." + last + "]" when
-// op.pattern. Process-native ops give no line; no ops, or none neutral, gives "". The order is ops' own
-// order, and the lines are not counted as checks. Reads ops only, so concurrent calls are safe.
+// op.pattern. Process-native ops and sketches give no line; no ops, or none neutral, gives "". The
+// order is ops' own order, and the lines are not counted as checks. Reads ops only, so concurrent calls
+// are safe.
 inline std::string no_process_lines(std::span<const cad::model::OpRecord> ops) {
   std::string out;
   for (const cad::model::OpRecord& op : ops) {
-    if (cad::model::is_process_native(op.kind)) {
+    if (cad::model::is_process_native(op.kind) || !cad::model::is_shape_op(op.kind)) {
       continue;
     }
     out += "warn op ";
