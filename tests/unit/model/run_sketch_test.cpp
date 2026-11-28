@@ -178,7 +178,7 @@ CAD_TEST(refusals_from_the_points) {
 
 CAD_TEST(refusals_from_the_constraints) {
   const std::string p = kPts;
-  CAD_CHECK(fails(ran(p + "    parallel a b\n"), E::unknown_statement, 6));
+  CAD_CHECK(fails(ran(p + "    blob a b\n"), E::unknown_statement, 6));
   CAD_CHECK(fails(ran(p + "    fix a b\n"), E::constraint_form, 6));
   CAD_CHECK(fails(ran(p + "    fix 5\n"), E::constraint_form, 6, "5"));
   CAD_CHECK(fails(ran(p + "    fix z\n"), E::unknown_point, 6, "z"));

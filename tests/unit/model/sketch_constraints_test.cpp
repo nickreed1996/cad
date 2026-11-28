@@ -182,7 +182,7 @@ CAD_TEST(order_and_skipped) {
 }
 
 CAD_TEST(unknown_statement) {
-  CAD_CHECK(fails(read(kMm, "    fix a\n    parallel e1 e3\n"), E::unknown_statement, 12));
+  CAD_CHECK(fails(read(kMm, "    fix a\n    blob e1 e3\n"), E::unknown_statement, 12));
   CAD_CHECK(fails(read(kMm, "    setup top\n"), E::unknown_statement, 11));
   CAD_CHECK(fails(read(kMm, "    depth 5\n"), E::unknown_statement, 11));
   CAD_CHECK(fails(read(kMm, "    Fix a\n"), E::unknown_statement, 11));

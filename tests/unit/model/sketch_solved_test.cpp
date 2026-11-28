@@ -173,7 +173,7 @@ CAD_TEST(reader_errors) {
     CAD_CHECK(fails(z, E::points, 5, "b") && z.r.points_error == m::SketchPointsError::unknown_point);
   }
   {  // From the constraints.
-    const Run x = run(kMm, "    point a(0, 0)\n    point b(1, 0)\n    parallel a b\n");
+    const Run x = run(kMm, "    point a(0, 0)\n    point b(1, 0)\n    blob a b\n");
     CAD_CHECK(fails(x, E::constraints, 6) && x.r.constraints_error == m::SketchConstraintsError::unknown_statement &&
               x.r.points_error == m::SketchPointsError::none);
     const Run y = run(kMm, "    point a(0, 0)\n    point b(1, 0)\n    distance a b 1 / 0\n");
