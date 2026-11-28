@@ -4,18 +4,20 @@
 //
 // The steps, in order, the first failure ending the call: unknown_part_statement, file_units,
 // collect_params, read_process, collect_setups, collect_ops, the check that a part with no process has
-// an extrude or a revolve first, the check that every op kind has a runner, the check that no op holds a
-// statement its kind does not take, make_stock (only when the part has a process), then each op in file
-// order through run_op. Each collector checks one part of the file and reports its own error with the
-// statement it is in, so BuildResult names the statement a person has to fix; a failing op adds that
-// runner's RunResult.
+// an extrude or a revolve as its first shape op, the check that every op kind has a runner, the check
+// that no op holds a statement its kind does not take, make_stock (only when the part has a process),
+// then each op in file order through run_op. Each collector checks one part of the file and reports its
+// own error with the statement it is in, so BuildResult names the statement a person has to fix; a
+// failing op adds that runner's RunResult.
 //
 // A part with no process statement is allowed (D-015): it starts with no body, and an extrude or a
-// revolve is the op that makes one, so the first op must be an extrude or a revolve. Any other first op
-// has no body to work on and the part is refused with no_process. The check needs the op list, so it
-// sits after collect_setups and collect_ops: those errors name a statement and are the more useful
-// report, and until the ops have been collected nothing says whether the part opens with an extrude or
-// a revolve.
+// revolve is the op that makes one, so the first SHAPE op must be an extrude or a revolve. A sketch is
+// not a shape (D-050) and the outline of the body is written before the extrude that uses it, so
+// sketches are skipped when looking for that first op; a part of sketches only still has no body. Any
+// other first shape op has no body to work on and the part is refused with no_process. The check needs
+// the op list, so it sits after collect_setups and collect_ops: those errors name a statement and are
+// the more useful report, and until the ops have been collected nothing says whether the part opens
+// with an extrude or a revolve.
 //
 // An op kind with no runner is refused before the stock is made, and so is an op that holds a statement
 // its kind does not take: a file that cannot be built fully is refused before any work, rather than
@@ -69,6 +71,7 @@
 #include "cad/model/run_ops.hpp"
 #include "cad/model/run_pocket.hpp"
 #include "cad/model/run_revolve.hpp"
+#include "cad/model/run_sketch.hpp"
 #include "cad/model/run_slot.hpp"
 #include "cad/model/setups.hpp"
 #include "cad/model/units.hpp"
@@ -82,8 +85,8 @@ enum class BuildError : std::uint8_t {
   units,        // file_units failed (units = its error, stmt = its stmt)
   params,       // collect_params failed (params = its error, stmt = its stmt, expr = its eval.at)
   process,      // read_process failed (process = its error, stmt and expr = its stmt and expr)
-  no_process,   // the part has no process statement and its first op is not an extrude or a revolve
-                // (stmt = part)
+  no_process,   // the part has no process statement and its first shape op is not an extrude or a
+                // revolve; sketches before it do not count (stmt = part)
   setups,       // collect_setups failed (setups = its error, stmt = its stmt)
   ops,          // collect_ops failed (ops = its error, stmt = its stmt)
   unsupported,  // an op kind with no runner yet (op = its index, stmt = its statement)
@@ -115,16 +118,17 @@ struct BuildResult {
 };
 
 // True for the op kinds with a runner: face_mill, pocket, hole, extrude, contour, revolve,
-// edge_break, slot, chamfer and fillet. False for every other kind.
+// edge_break, slot, chamfer, fillet and sketch. False for every other kind.
 inline bool has_runner(OpKind k) noexcept {
   return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole ||
          k == OpKind::extrude || k == OpKind::contour || k == OpKind::revolve ||
          k == OpKind::edge_break || k == OpKind::slot || k == OpKind::chamfer ||
-         k == OpKind::fillet;
+         k == OpKind::fillet || k == OpKind::sketch;
 }
 
 // The runner for op.kind: run_face_mill, run_pocket, run_hole, run_extrude, run_contour, run_revolve,
-// run_edge_break, run_slot, run_chamfer or run_fillet, with the same arguments, returning its result.
+// run_edge_break, run_slot, run_chamfer, run_fillet or run_sketch, with the same arguments, returning
+// its result.
 // Precondition: has_runner(op.kind) (anything else is given to run_hole).
 inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& op) {
   switch (op.kind) {
@@ -146,6 +150,8 @@ inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& 
       return run_chamfer(state, ctx, op);
     case OpKind::fillet:
       return run_fillet(state, ctx, op);
+    case OpKind::sketch:
+      return run_sketch(state, ctx, op);
     default:
       return run_hole(state, ctx, op);
   }
@@ -205,14 +211,19 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
     out.stmt = os.stmt;
     return out;
   }
-  // 5b. a part with no process starts with no body, so its first op must be the extrude or revolve
-  // that makes it. Decided here because only the op list says whether it does: a setups or ops error
-  // is the more specific report and comes first.
-  if (!pr.present &&
-      (os.ops.empty() || (os.ops[0].kind != OpKind::extrude && os.ops[0].kind != OpKind::revolve))) {
-    out.error = BuildError::no_process;
-    out.stmt = part;
-    return out;
+  // 5b. a part with no process starts with no body, so its first SHAPE op must be the extrude or
+  // revolve that makes it; a sketch is not a shape, and the outline of the body is written before the
+  // extrude that uses it, so sketches are skipped here. Decided here because only the op list says
+  // whether it does: a setups or ops error is the more specific report and comes first.
+  if (!pr.present) {
+    std::size_t first = 0;
+    while (first < os.ops.size() && !is_shape_op(os.ops[first].kind)) ++first;
+    if (first == os.ops.size() ||
+        (os.ops[first].kind != OpKind::extrude && os.ops[first].kind != OpKind::revolve)) {
+      out.error = BuildError::no_process;
+      out.stmt = part;
+      return out;
+    }
   }
   // 6. every op must have a runner before any work is done
   for (std::size_t i = 0; i < os.ops.size(); ++i) {
