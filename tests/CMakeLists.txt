@@ -1269,3 +1269,4 @@ cad_add_test(model_profile_sketch SOURCES unit/model/profile_sketch_test.cpp REQ
 cad_add_test(model_build_sketch_profile SOURCES unit/model/build_sketch_profile_test.cpp REQUIRES src/cad/model/profile_sketch.hpp agent-notes/T-376.md agent-notes/T-378.md agent-notes/T-379.md)
 cad_add_test(cli_check_sketch SOURCES unit/cli/check_sketch_test.cpp REQUIRES src/cad/cli/check_sketch.hpp agent-notes/T-380.md)
 cad_add_test(cli_check_sketch_cmd SOURCES unit/cli/check_sketch_cmd_test.cpp REQUIRES agent-notes/T-381.md)
+cad_add_test(model_build_sketch_contour_revolve SOURCES unit/model/build_sketch_contour_revolve_test.cpp REQUIRES src/cad/model/profile_sketch.hpp agent-notes/T-378.md agent-notes/T-382.md)
