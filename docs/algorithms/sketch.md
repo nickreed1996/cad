@@ -125,7 +125,10 @@ polygon profile itself refuses (a self-crossing outline, too few sides).
 4. The statement readers (`model`): T-371 the points and lines of an `op sketch` block
    (`model/sketch_points.hpp`; a point must be written above the line that uses it), T-372 the constraints
    (`model/sketch_constraints.hpp`; any other statement in the block is refused).
-5. The op kind `sketch` in the op table and the build (it runs the solver and keeps the solved points).
+5. T-373: one sketch block read and solved, `solve_sketch` (`model/sketch_solved.hpp`): the solved points,
+   the lines and the free coordinates, or the first error. Then the op kind `sketch` in the op table and
+   the build: the build runs solve_sketch to report a sketch's errors and changes nothing in the part;
+   an op that uses the sketch solves it again from the tree (cheap, and the same bits).
 6. `profile sketch(<name>)` in the profile reader; the closed loop as a polygon.
 7. `cad check`: the under-constrained warning with the list of free coordinates.
 Then, each on its own: parallel / perpendicular / angle / equal; arcs, `tangent`, `radius`.
