@@ -375,3 +375,4 @@ T-374,2026-11-28,S,1,pass,none,4010,sketch as an op kind: its statements and no 
 T-373,2026-11-28,S,1,pass,none,3448,solve_sketch joins the readers the solver and the free coordinates; one round
 T-375,2026-11-28,S,1,pass,none,2582,Runner of op sketch with the build numbers (D-052); one round; ran alone with the full pool
 T-377,2026-11-28,S,1,pass,none,3570,sketch_loop walks the lines of a sketch into one closed loop; one round
+T-376,2026-11-28,S,1,pass,none,4901,op sketch in the build: runner error names and sketches before the first extrude (D-052); one round
