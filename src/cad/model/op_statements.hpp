@@ -24,6 +24,7 @@
 //   revolve:   axis, profile, was
 //   edge_break: setup, edge, size, was
 //   chamfer:   edge, size, was
+//   fillet:    edge, radius, was
 //   slot:      setup, start, end, width, depth, was
 //   any other kind: any keyword
 // `was "old_name"` is the rename record `cad mv` writes into an op (docs/algorithms/rename.md); no
@@ -32,6 +33,9 @@
 // A revolve takes no `angle`: this version of the op turns a full circle (D-021).
 // A chamfer takes no `setup`: the op says what shape the part has, not how it is made (D-033), and a
 // setup statement in it would look checked and is not.
+// A fillet takes no `setup` either: a neutral op has no setup (D-048), so one in its block is refused
+// before any op runs and nobody can believe a setup is being checked. Its size is a `radius`; `size` is
+// the chamfer's word and would be a silent no-op here.
 // A kind with no runner is not limited: the build refuses the whole op, so nothing about its
 // statements is known and nothing is called unknown.
 //
@@ -128,6 +132,13 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
     case OpKind::chamfer: {
       static constexpr std::string_view kChamfer[] = {"edge", "size", "was"};
       for (std::string_view known : kChamfer) {
+        if (known == keyword) return true;
+      }
+      return false;
+    }
+    case OpKind::fillet: {
+      static constexpr std::string_view kFillet[] = {"edge", "radius", "was"};
+      for (std::string_view known : kFillet) {
         if (known == keyword) return true;
       }
       return false;

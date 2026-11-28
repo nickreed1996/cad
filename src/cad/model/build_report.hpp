@@ -179,6 +179,52 @@ inline std::string_view edge_break_error_name(std::uint8_t e) noexcept {
   }
 }
 
+// The name of a fillet op's error value: 0 "none"; 1 "not_edge" — the edge statement's argument is not
+// `a & b`; 2 "unknown_face" — a side is not the name of a face; 3 "same_face" — both sides name the
+// same face; 4 "no_edge" — the two faces do not meet; 5 "many_edges" — they meet in more than one edge;
+// 6 "bad_edge" — the edge is not a straight edge; 7 "bad_radius" — the radius is not greater than the
+// tolerance; 8 "not_planes" — the edge's two faces are not two plane faces; 9 "not_square" — the two
+// faces are not at a right angle; 10 "concave" — an inside corner; 11 "bad_corner" — an end of the edge
+// is not a plain corner square to the edge; 12 "too_big" — the radius would use up an end edge;
+// 13 "blocked" — another face is in the material the fillet removes. "unknown" for any other value.
+// The values are fixed: a name added later takes the next value and no older value changes.
+// It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
+// value is an enumerator of.
+inline std::string_view fillet_error_name(std::uint8_t e) noexcept {
+  switch (e) {
+    case 0:
+      return "none";
+    case 1:
+      return "not_edge";
+    case 2:
+      return "unknown_face";
+    case 3:
+      return "same_face";
+    case 4:
+      return "no_edge";
+    case 5:
+      return "many_edges";
+    case 6:
+      return "bad_edge";
+    case 7:
+      return "bad_radius";
+    case 8:
+      return "not_planes";
+    case 9:
+      return "not_square";
+    case 10:
+      return "concave";
+    case 11:
+      return "bad_corner";
+    case 12:
+      return "too_big";
+    case 13:
+      return "blocked";
+    default:
+      return "unknown";
+  }
+}
+
 // The name of a slot op's error value: 0 "none"; 1 "no_length" — the `start` and `end` points are the
 // same point, which is a hole, not a slot; 2 "skew" — the slot runs along neither profile axis, which is
 // not built yet. "unknown" for any other value.
@@ -207,7 +253,8 @@ inline std::string_view slot_error_name(std::uint8_t e) noexcept {
 //       r.op_error, "pocket" the PocketError name of r.op_error, "extrude" the ExtrudeError name of
 //       r.op_error, "contour" the contour_error_name of r.op_error, "revolve" the revolve_error_name of
 //       r.op_error, "edge_break" the edge_break_error_name of r.op_error, "slot" the slot_error_name of
-//       r.op_error, "chamfer" the edge_break_error_name of r.op_error, any other kind empty;
+//       r.op_error, "chamfer" the edge_break_error_name of r.op_error, "fillet" the fillet_error_name of
+//       r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -240,6 +287,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(revolve_error_name(r.op_error));
       if (kind == "edge_break" || kind == "chamfer")
         return std::string(edge_break_error_name(r.op_error));
+      if (kind == "fillet")
+        return std::string(fillet_error_name(r.op_error));
       if (kind == "slot")
         return std::string(slot_error_name(r.op_error));
       return {};
