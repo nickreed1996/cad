@@ -42,6 +42,13 @@
 // later. A caller that wants a nested block's ops asks for that block by its statement id; statements
 // inside it stay unlooked at there too.
 //
+// Why `sketch` is one of these kinds although it makes no shape (D-050): `op sketch "outline" { ... }`
+// holds points, lines and constraints in two dimensions with no plane, and changes nothing in the part by
+// itself. Being an op gives it a name, a place in the file's order and a rename record like every other
+// op, which is how another op refers to it — `profile sketch(outline)`. It is neither process-native nor
+// one of the process-neutral shape ops (is_shape_op), so SPEC §4.1.1's "no process assigned" warning does
+// not apply to it (D-050 point 6).
+//
 // Cost: O(n^2) base-name comparisons for n ops (n is small: the ops of one part), plus one length
 // scan and at most two bound parses per op. Reads its inputs only — it allocates only the result — so
 // it is safe to call concurrently on shared read-only trees.
@@ -58,10 +65,12 @@
 
 namespace cad::model {
 
-// The op types of SPEC §4.1, in its order: the six process-native ones, then the process-neutral ones.
+// The op types of SPEC §4.1, in its order: the six process-native ones, then the process-neutral shape
+// ones, then sketch, which is an op but makes no shape (D-050).
 enum class OpKind : std::uint8_t {
   face_mill, pocket, contour, slot, hole, edge_break,                      // process-native
   extrude, revolve, sweep, loft, shell, fillet, chamfer, boolean, mirror,  // process-neutral
+  sketch,                                                                  // not a shape (D-050)
 };
 
 // The kind spelled `name` (exactly the enumerator's spelling, case-sensitive): true and kind set, or
@@ -79,7 +88,7 @@ inline bool op_kind(std::string_view name, OpKind& kind) noexcept {
       {"sweep", OpKind::sweep},           {"loft", OpKind::loft},
       {"shell", OpKind::shell},           {"fillet", OpKind::fillet},
       {"chamfer", OpKind::chamfer},       {"boolean", OpKind::boolean},
-      {"mirror", OpKind::mirror},
+      {"mirror", OpKind::mirror},         {"sketch", OpKind::sketch},
   };
   for (const Spelling& s : kSpellings) {
     if (s.text == name) {
@@ -108,6 +117,7 @@ inline std::string_view op_kind_name(OpKind k) noexcept {
     case OpKind::chamfer: return "chamfer";
     case OpKind::boolean: return "boolean";
     case OpKind::mirror: return "mirror";
+    case OpKind::sketch: return "sketch";
   }
   return "face_mill";
 }
@@ -115,6 +125,11 @@ inline std::string_view op_kind_name(OpKind k) noexcept {
 // True for face_mill .. edge_break (process-native, SPEC §4.1), false for the others.
 inline bool is_process_native(OpKind k) noexcept {
   return k <= OpKind::edge_break;
+}
+
+// False for sketch, true for every other kind.
+inline bool is_shape_op(OpKind k) noexcept {
+  return k != OpKind::sketch;
 }
 
 // One op. name is the base name (without the range). pattern is true when the name had a range; first

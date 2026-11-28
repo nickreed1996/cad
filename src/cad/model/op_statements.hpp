@@ -26,6 +26,7 @@
 //   chamfer:   edge, size, was
 //   fillet:    edge, radius, was
 //   slot:      setup, start, end, width, depth, was
+//   sketch:    point, line, fix, coincident, horizontal, vertical, distance, was
 //   any other kind: any keyword
 // `was "old_name"` is the rename record `cad mv` writes into an op (docs/algorithms/rename.md); no
 // runner reads it — the naming commands do — but it belongs in every op, so every kind takes it.
@@ -38,6 +39,10 @@
 // the chamfer's word and would be a silent no-op here.
 // A kind with no runner is not limited: the build refuses the whole op, so nothing about its
 // statements is known and nothing is called unknown.
+// A sketch takes its own statements and nothing else, even though it has no runner yet: `setup`, `depth`
+// and `profile` in a sketch are refused before anything runs, so nobody believes a sketch is cut
+// somewhere. `parallel`, `perpendicular`, `angle`, `equal` and arcs join this list when a reader for each
+// exists; until then they are refused, not ignored — a constraint nobody applies would look applied.
 //
 // Each kind gets its own list rather than sharing one, because a keyword means something to one op
 // and nothing to another — `skip` to a hole, `corner_radius` to a pocket — and a statement this op
@@ -139,6 +144,14 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
     case OpKind::fillet: {
       static constexpr std::string_view kFillet[] = {"edge", "radius", "was"};
       for (std::string_view known : kFillet) {
+        if (known == keyword) return true;
+      }
+      return false;
+    }
+    case OpKind::sketch: {
+      static constexpr std::string_view kSketch[] = {"point", "line",  "fix",    "coincident",
+                                                     "horizontal", "vertical", "distance", "was"};
+      for (std::string_view known : kSketch) {
         if (known == keyword) return true;
       }
       return false;
