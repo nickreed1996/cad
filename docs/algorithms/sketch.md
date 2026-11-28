@@ -40,8 +40,9 @@ under-constrained sketch. The solved positions are build output, never written b
 - Constraints, one statement each:
   `fix <p>` (stays where drawn), `coincident <p> <q>`, `horizontal <p> <q>` or `horizontal <line>`,
   `vertical` likewise, `distance <p> <q> <length>` or `distance <line> <length>`.
-  Later, each with its own task: `parallel`, `perpendicular`, `angle`, `equal`, arcs with `tangent` and
-  `radius`.
+  Between two lines (D-054): `parallel <line> <line>`, `perpendicular <line> <line>`,
+  `equal <line> <line>` (same length), `angle <line> <line> <angle>` (counter-clockwise from the first
+  to the second, strictly between 0 and 180 degrees, modulo 180). Later: arcs with `tangent` and `radius`.
 - A sketch has no plane and makes no geometry. It is 2D, in the profile coordinates of whichever op
   uses it (`profile sketch(<name>)`), exactly like an inline `polygon`.
 - The profile of a sketch is its lines taken as one closed loop: every point used by exactly two lines.
@@ -59,6 +60,13 @@ written; a solved sketch has every residual at 0.
 | horizontal p q | v_q − v_p | −1, +1 |
 | vertical p q | u_q − u_p | −1, +1 |
 | distance p q d | (dx² + dy² − d²) / (2d), dx = u_q − u_p, dy = v_q − v_p | −dx/d, −dy/d, +dx/d, +dy/d |
+| parallel L1 L2 | (dx1·dy2 − dy1·dx2) / L | see D-054; entries of the form d/L |
+| perpendicular L1 L2 | (dx1·dx2 + dy1·dy2) / L | |
+| equal L1 L2 | (dx1² + dy1² − dx2² − dy2²) / (2L) | |
+| angle L1 L2 θ | ((c·dx1 − s·dy1)·dy2 − (s·dx1 + c·dy1)·dx2) / L, c = cos θ, s = sin θ | |
+
+For the line kinds, (dx_i, dy_i) runs from line i's first point to its second, and L is the mean of
+the two lines' drawn lengths, fixed when the statement is read, so the residual is a length (D-054).
 
 Why the distance residual is not `sqrt(dx² + dy²) − d`: the square root has no derivative when the two
 points coincide, which is exactly where a roughly drawn sketch may start. The form above is smooth
@@ -135,4 +143,6 @@ polygon profile itself refuses (a self-crossing outline, too few sides).
    points are the polygon). Then each op that reads a polygon profile calls `read_polygon_or_sketch`.
 7. `cad check`: the under-constrained warning with the list of free coordinates (D-053): T-380 the lines
    (`cli/check_sketch.hpp`), then `cad check` prints them.
-Then, each on its own: parallel / perpendicular / angle / equal; arcs, `tangent`, `radius`.
+8. The line kinds (D-054): T-383 their residuals and derivatives (`sketch/constraints.hpp`), then the
+   reader of the four statements, then their SketchError numbers and names in the build's messages.
+Then: arcs, `tangent`, `radius`.
