@@ -1262,6 +1262,7 @@ cad_add_test(model_sketch_points SOURCES unit/model/sketch_points_test.cpp REQUI
 cad_add_test(model_sketch_arc_points SOURCES unit/model/sketch_arc_points_test.cpp REQUIRES src/cad/model/sketch_points.hpp agent-notes/T-386.md)
 cad_add_test(model_sketch_constraints SOURCES unit/model/sketch_constraints_test.cpp REQUIRES src/cad/model/sketch_constraints.hpp src/cad/model/sketch_points.hpp agent-notes/T-372.md)
 cad_add_test(model_sketch_arc_constraints SOURCES unit/model/sketch_arc_constraints_test.cpp REQUIRES src/cad/model/sketch_constraints.hpp src/cad/model/sketch_points.hpp agent-notes/T-384.md agent-notes/T-386.md agent-notes/T-387.md)
+cad_add_test(model_sketch_tangent SOURCES unit/model/sketch_tangent_test.cpp REQUIRES src/cad/model/sketch_constraints.hpp src/cad/model/sketch_solved.hpp agent-notes/T-384.md agent-notes/T-386.md agent-notes/T-387.md agent-notes/T-388.md)
 cad_add_test(model_sketch_solved SOURCES unit/model/sketch_solved_test.cpp REQUIRES src/cad/model/sketch_solved.hpp src/cad/model/sketch_constraints.hpp src/cad/model/sketch_points.hpp agent-notes/T-373.md)
 cad_add_test(model_op_kind_sketch SOURCES unit/model/op_kind_sketch_test.cpp REQUIRES agent-notes/T-374.md)
 cad_add_test(model_run_sketch SOURCES unit/model/run_sketch_test.cpp REQUIRES src/cad/model/run_sketch.hpp src/cad/model/sketch_solved.hpp agent-notes/T-374.md agent-notes/T-375.md)
