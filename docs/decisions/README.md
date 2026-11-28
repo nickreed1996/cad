@@ -61,6 +61,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-053](D-053-under-constrained-warning.md) | `cad check` prints one `warn op sketch "<name>": under-constrained: N degree(s) of freedom: a.u, ...` line per such sketch; not a check, status unchanged | Accepted |
 | [D-054](D-054-line-constraints.md) | `parallel`, `perpendicular`, `equal`, `angle` name two lines; residuals divided by the mean drawn length L so each is a length; angle counter-clockwise, modulo 180, strictly between 0 and 180 degrees | Accepted |
 | [D-055](D-055-sketch-arcs.md) | `arc <from> <to> <center>` runs anticlockwise and is an element `e<k>` like a line; its own residual, `radius` and `tangent` are rows of the existing kinds; a profile with an arc is refused until the ring path exists | Accepted |
+| [D-056](D-056-sketch-arc-outline.md) | A sketch outline with arcs becomes a Ring through `outline_ring(edges, tol)` (direction, radii, crossing test); extrude and contour build its prism, pocket cuts it when its arcs are convex; revolve still refuses arcs | Accepted |
 
 ## Template
 ```

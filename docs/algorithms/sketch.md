@@ -161,5 +161,8 @@ polygon profile itself refuses (a self-crossing outline, too few sides).
    (the arc's own row and `not_a_line`; then `radius` and `tangent`); the loop (a loop of two points
    is enough when an element is an arc); `sketch_arc` refused where a profile is read; the build's
    statement list and error names.
-10. Then the ring of a sketch with arcs (center, radius and angles of each arc as the walk passes it),
-   a ring constructor with a crossing test for lines and arcs, and the profile ops cutting that ring.
+10. The outline of a sketch with arcs (D-056): the intersection points of two segments, a segment and
+   an arc, two arcs (geom); `outline_ring(edges, tol)`, first without and then with the crossing test
+   (geom); `read_sketch_outline` (model); the prism and its roles for `op extrude` and `op contour`;
+   the pocket for a ring whose arcs are all anticlockwise. A clockwise arc in a pocket and an arc in
+   a revolve stay refused.
