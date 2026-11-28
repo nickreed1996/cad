@@ -368,3 +368,4 @@ T-365,2026-11-27,S,1,pass,none,3970,The runner of op fillet (D-048); one round
 T-368,2026-11-27,S,1,pass,none,4937,Sketch constraint residuals and derivatives (D-050); one round
 T-366,2026-11-28,S,1,pass,none,4317,op fillet in the build (D-048); one round; STEP read back exact
 T-370,2026-11-28,S,2,pass,other,6876,Sketch free columns; round 1 added noexcept to an allocating function and an extra include
+T-369,2026-11-28,S,2,pass,timeout,8270,Sketch solver; round 1 code complete but timed out before the notes; round 2 notes only
