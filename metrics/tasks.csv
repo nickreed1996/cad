@@ -377,3 +377,4 @@ T-375,2026-11-28,S,1,pass,none,2582,Runner of op sketch with the build numbers (
 T-377,2026-11-28,S,1,pass,none,3570,sketch_loop walks the lines of a sketch into one closed loop; one round
 T-376,2026-11-28,S,1,pass,none,4901,op sketch in the build: runner error names and sketches before the first extrude (D-052); one round
 T-380,2026-11-28,S,1,pass,none,4160,Under-constrained warning lines of a part sketches (D-053); one round
+T-378,2026-11-28,S,2,pass,timeout,7815,Code complete in round 1; a notes-only second round finished it
