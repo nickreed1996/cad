@@ -106,7 +106,7 @@ bool refused(const Built& b, std::uint8_t e, std::uint32_t line, std::string_vie
 CAD_TEST(statements_of_a_sketch) {
   for (const char* k : {"parallel", "perpendicular", "equal", "angle", "point", "line", "fix", "distance", "was"})
     CAD_CHECK(m::op_takes(m::OpKind::sketch, k));
-  for (const char* k : {"tangent", "arc", "radius", "Parallel", "angles", "equals", "symmetric", ""})
+  for (const char* k : {"Parallel", "angles", "equals", "symmetric", ""})
     CAD_CHECK(!m::op_takes(m::OpKind::sketch, k));
   // The words are a sketch's own: an op with a list of its own does not take them.
   for (const m::OpKind o : {m::OpKind::pocket, m::OpKind::hole, m::OpKind::fillet, m::OpKind::slot})
@@ -139,7 +139,7 @@ CAD_TEST(the_numbers_and_names) {
             m::detail::sketch_error_name(23) == "bad_angle" && m::detail::sketch_error_name(24) == "zero_lines");
   CAD_CHECK(m::detail::sketch_error_name(18) == "not_positive" && m::detail::sketch_error_name(20) == "bad_tolerance" &&
             m::detail::sketch_error_name(21) == "not_converged" && m::detail::sketch_error_name(16) == "length_eval");
-  for (const int gap : {8, 9, 10, 25, 26, 100, 255})
+  for (const int gap : {8, 9, 10, 29, 30, 100, 255})
     CAD_CHECK(m::detail::sketch_error_name(static_cast<std::uint8_t>(gap)) == "unknown");
 }
 

@@ -146,9 +146,9 @@ CAD_TEST(what_stops_the_build) {
     CAD_CHECK(m::build_message(b.tree, b.r) == "unknown statement in this op: setup");
     CAD_CHECK(b.r.state.body.faces.empty());
   }
-  {  // A constraint with no reader yet is such a statement.
-    const Built b = build(block(sk("s", "    tangent e1 e2\n")));
-    CAD_CHECK(b.parsed && b.r.error == m::BuildError::statement && b.tree.statements[b.r.stmt].keyword == "tangent");
+  {  // A constraint with no reader is such a statement.
+    const Built b = build(block(sk("s", "    symmetric e1 e2\n")));
+    CAD_CHECK(b.parsed && b.r.error == m::BuildError::statement && b.tree.statements[b.r.stmt].keyword == "symmetric");
   }
   {  // The runner's refusals, by name.
     const Built p = build(block("  op sketch \"s\" {\n    point a(0, 0)\n    point a(1, 1)\n  }\n"));
