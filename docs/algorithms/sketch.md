@@ -42,7 +42,13 @@ under-constrained sketch. The solved positions are build output, never written b
   `vertical` likewise, `distance <p> <q> <length>` or `distance <line> <length>`.
   Between two lines (D-054): `parallel <line> <line>`, `perpendicular <line> <line>`,
   `equal <line> <line>` (same length), `angle <line> <line> <angle>` (counter-clockwise from the first
-  to the second, strictly between 0 and 180 degrees, modulo 180). Later: arcs with `tangent` and `radius`.
+  to the second, strictly between 0 and 180 degrees, modulo 180).
+- `arc <from> <to> <center>` (D-055): an arc anticlockwise about the center from its first point to its
+  second (`arc b a m` is the other arc). Lines and arcs are the sketch's elements and share the
+  numbering: the k-th `line` or `arc` statement is `e<k>`. A statement that needs a line refuses an arc
+  (`not_a_line`). The center is a construction point, not on the outline.
+- `radius <arc> <length>` and `tangent <element> <element>` (D-055; at least one an arc, sharing exactly
+  one end).
 - A sketch has no plane and makes no geometry. It is 2D, in the profile coordinates of whichever op
   uses it (`profile sketch(<name>)`), exactly like an inline `polygon`.
 - The profile of a sketch is its lines taken as one closed loop: every point used by exactly two lines.
@@ -64,6 +70,11 @@ written; a solved sketch has every residual at 0.
 | perpendicular L1 L2 | (dx1·dx2 + dy1·dy2) / L | |
 | equal L1 L2 | (dx1² + dy1² − dx2² − dy2²) / (2L) | |
 | angle L1 L2 θ | ((c·dx1 − s·dy1)·dy2 − (s·dx1 + c·dy1)·dx2) / L, c = cos θ, s = sin θ | |
+
+| arc A from p to q about c (implied) | `equal` between c→p and c→q, L = mean drawn radius | as `equal` |
+| radius A r | `distance` c p r | as `distance` |
+| tangent line p→q, arc about c at P | `perpendicular` between p→q and c→P | as `perpendicular` |
+| tangent arcs about c1, c2 at P | `parallel` between c1→P and c2→P | as `parallel` |
 
 For the line kinds, (dx_i, dy_i) runs from line i's first point to its second, and L is the mean of
 the two lines' drawn lengths, fixed when the statement is read, so the residual is a length (D-054).
@@ -145,4 +156,10 @@ polygon profile itself refuses (a self-crossing outline, too few sides).
    (`cli/check_sketch.hpp`), then `cad check` prints them.
 8. The line kinds (D-054): T-383 their residuals and derivatives (`sketch/constraints.hpp`), then the
    reader of the four statements, then their SketchError numbers and names in the build's messages.
-Then: arcs, `tangent`, `radius`.
+9. Arcs (D-055), every constraint a row of an existing kind, so `sketch/` is unchanged: T-386 the
+   `arc` statement read into the element list (`model/sketch_points.hpp`); then the constraint reader
+   (the arc's own row and `not_a_line`; then `radius` and `tangent`); the loop (a loop of two points
+   is enough when an element is an arc); `sketch_arc` refused where a profile is read; the build's
+   statement list and error names.
+10. Then the ring of a sketch with arcs (center, radius and angles of each arc as the walk passes it),
+   a ring constructor with a crossing test for lines and arcs, and the profile ops cutting that ring.
