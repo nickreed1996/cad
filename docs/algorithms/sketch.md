@@ -133,5 +133,6 @@ polygon profile itself refuses (a self-crossing outline, too few sides).
    T-377: the lines as one closed loop, `sketch_loop` (`model/sketch_loop.hpp`). T-378: `profile sketch(<name>)` read as a polygon
    (`model/profile_sketch.hpp`: the sketch is found by name above the op, solved, walked; its loop's solved
    points are the polygon). Then each op that reads a polygon profile calls `read_polygon_or_sketch`.
-7. `cad check`: the under-constrained warning with the list of free coordinates.
+7. `cad check`: the under-constrained warning with the list of free coordinates (D-053): T-380 the lines
+   (`cli/check_sketch.hpp`), then `cad check` prints them.
 Then, each on its own: parallel / perpendicular / angle / equal; arcs, `tangent`, `radius`.

@@ -225,6 +225,66 @@ inline std::string_view fillet_error_name(std::uint8_t e) noexcept {
   }
 }
 
+// The name of a sketch op's error value: 0 "none"; 1 "point_form" — a statement of the block is
+// neither `point <name>(<u>, <v>)` nor `line <name> <name>`; 2 "reserved_name" — a point named like a
+// line (e1, e2, ...); 3 "duplicate_point" — a second point with the same name; 4 "point_eval" — a
+// coordinate did not evaluate; 5 "point_not_length" — a coordinate is not a finite length;
+// 6 "line_unknown_point" — a line names no point written above it; 7 "line_same_point" — a line from a
+// point to itself; 11 "unknown_statement" — a statement that is not a statement of a sketch;
+// 12 "constraint_form" — wrong arguments for the constraint; 13 "unknown_point" — a constraint names no
+// point; 14 "unknown_line" — a constraint names no line; 15 "same_point" — a constraint names the same
+// point twice; 16 "length_eval" — a distance did not evaluate; 17 "not_length" — a distance is not a
+// length; 18 "not_positive" — a distance is not finite and greater than 0; 20 "bad_tolerance" — the
+// body tolerance is not usable; 21 "not_converged" — the constraints cannot all be met. "unknown" for
+// any other value.
+// The values are fixed: a name added later takes the next value and no older value changes.
+// The gaps (8, 9, 10, 19) are there because the values are the points reader's numbers (1 to 7), the
+// constraints reader's plus 10 (11 to 18), then 20 and 21 for the solve.
+// It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
+// value is an enumerator of.
+inline std::string_view sketch_error_name(std::uint8_t e) noexcept {
+  switch (e) {
+    case 0:
+      return "none";
+    case 1:
+      return "point_form";
+    case 2:
+      return "reserved_name";
+    case 3:
+      return "duplicate_point";
+    case 4:
+      return "point_eval";
+    case 5:
+      return "point_not_length";
+    case 6:
+      return "line_unknown_point";
+    case 7:
+      return "line_same_point";
+    case 11:
+      return "unknown_statement";
+    case 12:
+      return "constraint_form";
+    case 13:
+      return "unknown_point";
+    case 14:
+      return "unknown_line";
+    case 15:
+      return "same_point";
+    case 16:
+      return "length_eval";
+    case 17:
+      return "not_length";
+    case 18:
+      return "not_positive";
+    case 20:
+      return "bad_tolerance";
+    case 21:
+      return "not_converged";
+    default:
+      return "unknown";
+  }
+}
+
 // The name of a slot op's error value: 0 "none"; 1 "no_length" — the `start` and `end` points are the
 // same point, which is a hole, not a slot; 2 "skew" — the slot runs along neither profile axis, which is
 // not built yet. "unknown" for any other value.
@@ -254,7 +314,7 @@ inline std::string_view slot_error_name(std::uint8_t e) noexcept {
 //       r.op_error, "contour" the contour_error_name of r.op_error, "revolve" the revolve_error_name of
 //       r.op_error, "edge_break" the edge_break_error_name of r.op_error, "slot" the slot_error_name of
 //       r.op_error, "chamfer" the edge_break_error_name of r.op_error, "fillet" the fillet_error_name of
-//       r.op_error, any other kind empty;
+//       r.op_error, "sketch" the sketch_error_name of r.op_error, any other kind empty;
 //   count, none: empty.
 // r.op_error is an integer, so only the kind says which enum its value is an enumerator of.
 inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
@@ -289,6 +349,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
         return std::string(edge_break_error_name(r.op_error));
       if (kind == "fillet")
         return std::string(fillet_error_name(r.op_error));
+      if (kind == "sketch")
+        return std::string(sketch_error_name(r.op_error));
       if (kind == "slot")
         return std::string(slot_error_name(r.op_error));
       return {};
@@ -307,7 +369,8 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 //   params:      "param: " + error_name(r.params)
 //   process:     "process: " + error_name(r.process)
 //   no_process:  "no process: the part needs `process mill_3axis { stock block(x, y, z) }`, or an
-//                `op extrude` or `op revolve` as its first op"
+//                `op extrude` or `op revolve` as its first op" (the first op of the part that makes a
+//                shape: sketches before it do not count)
 //   setups:      "setup: " + error_name(r.setups)
 //   ops:         "op: " + error_name(r.ops)
 //   unsupported: "op " + the op's kind + " cannot be built yet"
