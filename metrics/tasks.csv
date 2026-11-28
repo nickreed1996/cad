@@ -372,3 +372,4 @@ T-369,2026-11-28,S,2,pass,timeout,8270,Sketch solver; round 1 code complete but 
 T-371,2026-11-28,S,1,pass,none,4162,Reader of a sketch block points and lines (D-051); one round
 T-372,2026-11-28,S,1,pass,none,3740,Reader of a sketch block constraints; one round; ran alone with the full pool
 T-374,2026-11-28,S,1,pass,none,4010,sketch as an op kind: its statements and no process warning (D-050); one round
+T-373,2026-11-28,S,1,pass,none,3448,solve_sketch joins the readers the solver and the free coordinates; one round
