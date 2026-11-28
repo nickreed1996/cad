@@ -25,10 +25,10 @@
 // dependent constraint row reduces to zero and gives no pivot, so redundant constraints do not hide a
 // degree of freedom.
 //
-// Reproducibility (D-004): the loops and expressions below are the formula, written as given in
-// tasks/T-370.md. Do not reassociate or "simplify" one; the same input must give the same list on
-// every build. The pivot rule is strictly greater magnitude scanned from rank upwards, so on a tie
-// the lower row index is kept.
+// Reproducibility (D-004): the loops and expressions in free_columns are the formula — see
+// docs/algorithms/sketch.md, section "Degrees of freedom". Do not reassociate or "simplify" one; the
+// same input must give the same list on every build. The pivot rule is strictly greater magnitude
+// scanned from rank upwards, so on a tie the lower row index is kept.
 //
 // Tolerances (AGENTS.md rule 4): min_pivot is the caller's, never a hidden constant. The entries of a
 // sketch's J are pure numbers of order 1, so it is a pure number; the same test that rejects a small
@@ -44,7 +44,6 @@
 #include <cmath>
 #include <cstddef>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace cad::sketch {
@@ -63,7 +62,7 @@ namespace cad::sketch {
 //     is untouched. The NaN checks are written so a NaN in min_pivot or an entry is refused.
 // Cost: O(m n min(m, n)) arithmetic, O(m n) storage for the copy. Thread-safe: writes only free.
 inline bool free_columns(std::span<const double> jac, std::size_t m, std::size_t n, double min_pivot,
-                         std::vector<std::size_t>& free) noexcept {
+                         std::vector<std::size_t>& free) {
   if (jac.size() != m * n) {
     return false;
   }
@@ -97,7 +96,9 @@ inline bool free_columns(std::span<const double> jac, std::size_t m, std::size_t
     }
     if (p != rank) {
       for (std::size_t k = j; k < n; ++k) {
-        std::swap(a[p * n + k], a[rank * n + k]);
+        const double t = a[p * n + k];
+        a[p * n + k] = a[rank * n + k];
+        a[rank * n + k] = t;
       }
     }
     for (std::size_t i = rank + 1; i < m; ++i) {
