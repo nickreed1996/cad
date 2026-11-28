@@ -374,3 +374,4 @@ T-372,2026-11-28,S,1,pass,none,3740,Reader of a sketch block constraints; one ro
 T-374,2026-11-28,S,1,pass,none,4010,sketch as an op kind: its statements and no process warning (D-050); one round
 T-373,2026-11-28,S,1,pass,none,3448,solve_sketch joins the readers the solver and the free coordinates; one round
 T-375,2026-11-28,S,1,pass,none,2582,Runner of op sketch with the build numbers (D-052); one round; ran alone with the full pool
+T-377,2026-11-28,S,1,pass,none,3570,sketch_loop walks the lines of a sketch into one closed loop; one round
