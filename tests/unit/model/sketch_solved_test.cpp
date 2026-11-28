@@ -142,6 +142,17 @@ CAD_TEST(under_constrained) {
     CAD_CHECK(x.r.points[2].mm[0] == 5.0 && x.r.points[2].mm[1] == 5.0);
     CAD_CHECK(x.r.free == std::vector<std::size_t>({1, 2, 3, 4, 5}));
   }
+  {  // The matrix is taken at the SOLVED position. c is 6 from a and 4 from b, which are fixed 10
+     // apart: the two circles touch at (6, 0), and there c can slide up and down to first order, so
+     // c.v (column 5) is free. Where c was drawn, 3 above, nothing looked free.
+    const Run x = run(kMm,
+                      "    point a(0, 0)\n    point b(10, 0)\n    point c(6, 3)\n    fix a\n    fix b\n"
+                      "    distance a c 6\n    distance b c 4\n",
+                      1e-9, 200, 1e-3);
+    CAD_REQUIRE(x.parsed && x.r.error == E::none && x.r.points.size() == 3u);
+    CAD_CHECK(near(x.r.points[2].mm[0], 6.0, 1e-6) && std::fabs(x.r.points[2].mm[1]) < 1e-3);
+    CAD_CHECK(x.r.free == std::vector<std::size_t>({5}));
+  }
   {  // The pivot tolerance is the caller's: `distance a b 40` on a nearly vertical segment has a u
      // derivative of about 1e-4. With min_pivot 1e-6 that ties a.u; with 1e-2 it does not, and a.v is tied.
     const char* const body = "    point a(0, 0)\n    point b(0.004, 40)\n    distance a b 40\n";
