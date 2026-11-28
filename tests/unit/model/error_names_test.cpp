@@ -63,7 +63,11 @@ CAD_TEST(arg_error) {
 }
 
 CAD_TEST(profile_error) {
-  CAD_CHECK(spelled<m::ProfileError>({"none", "missing", "duplicate", "bad_form", "unknown_shape", "bad_args", "not_pair", "eval", "not_length", "not_finite", "not_positive"}));
+  // The first eleven values. T-378 adds the sketch values after them; those, and "unknown" past the
+  // last, are checked in profile_sketch_test.cpp.
+  const std::vector<std::string_view> first = {"none", "missing", "duplicate", "bad_form", "unknown_shape", "bad_args", "not_pair", "eval", "not_length", "not_finite", "not_positive"};
+  for (std::size_t i = 0; i < first.size(); ++i) CAD_CHECK(m::error_name(static_cast<m::ProfileError>(i)) == first[i]);
+  CAD_CHECK(m::error_name(static_cast<m::ProfileError>(255)) == "unknown");
 }
 
 // PatternError: checked in pattern_skip_test.cpp (T-224), with the list that ends in all_skipped.
