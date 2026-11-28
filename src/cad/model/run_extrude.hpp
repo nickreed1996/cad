@@ -1,7 +1,7 @@
 // run_extrude.hpp — the runner of `op extrude`: the first op of a part with no body makes that body
 // (D-015, SPEC §4). It reads plane and offset (read_plane), the profile (read_rect, or read_slot
-// when the profile is not a rect, or read_circle when it is neither, or read_polygon when it is none
-// of those), height and corner_radius (op_length), extrudes the profile points with
+// when the profile is not a rect, or read_circle when it is neither, or read_polygon_or_sketch when it
+// is none of those), height and corner_radius (op_length), extrudes the profile points with
 // extrude_polygon, a rect with corner_radius with extrude_rounded_rect, a polygon with
 // corner_radius with extrude_rounded_polygon, a slot with extrude_slot, or a circle with
 // extrude_circle, and names the faces op.name + "." + role.
@@ -73,13 +73,19 @@
 // one per face of the body in face order, as in the `link` example above. A circle gets the roles
 // extrude_circle returns, one per face of the body in face order: side, start, end, because the
 // cylinder's first face is its wall.
-// A `polygon` profile with arcs is read by none of the four readers; read_polygon reports it as an
-// unknown shape, and profiles with arcs are a later task.
+// `profile sketch(<name>)` is such a polygon profile too: read_polygon_or_sketch answers it with the
+// polygon of the solved sketch of that name, written above this op in the same block (D-050), and
+// everything above applies to that outline as to an inline polygon — corner_radius rounds its convex
+// corners, the sides are numbered along it, and the checks of the polygon builder are its checks. For a
+// sketch the outline runs as its lines are walked from the first line (sketch_loop), so side[1] is the
+// side under the sketch's first line.
+// A `polygon` profile with arcs is read by none of the four readers; read_polygon_or_sketch answers it
+// from read_polygon, which reports an unknown shape, and profiles with arcs are a later task.
 //
 // Cost: read_plane, read_rect (plus read_slot for a profile that is not a rect, plus read_circle for
-// one that is neither, plus read_polygon for one that is none of those), op_length twice, then
-// extrude_polygon's — polygon_ring's O(n^2) crossing test plus make_prism's checks — or, for a rect
-// with corner_radius, extrude_rounded_rect and extrude_ring_roles, or, for a polygon with
+// one that is neither, plus read_polygon_or_sketch for one that is none of those), op_length twice,
+// then extrude_polygon's — polygon_ring's O(n^2) crossing test plus make_prism's checks — or, for a
+// rect with corner_radius, extrude_rounded_rect and extrude_ring_roles, or, for a polygon with
 // corner_radius, extrude_rounded_polygon, or, for a slot, extrude_slot, or, for a circle,
 // extrude_circle.
 //
@@ -101,6 +107,7 @@
 #include "cad/model/profile.hpp"
 #include "cad/model/profile_circle.hpp"
 #include "cad/model/profile_polygon.hpp"
+#include "cad/model/profile_sketch.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/ops/extrude.hpp"
 #include "cad/ops/extrude_circle.hpp"
@@ -120,9 +127,9 @@ namespace cad::model {
 //    remembered and built at step 8. read_slot's error other than none gives RunError::profile with
 //    slot's error, stmt and expr; its unknown_shape means read_circle reads the profile: a circle is
 //    remembered and built at step 7, and circle's error other than none gives RunError::profile with
-//    circle's error, stmt and expr; its unknown_shape means read_polygon reads a polygon: its error
-//    gives RunError::profile. Any other rect error gives RunError::profile with rect's error, stmt
-//    and expr.
+//    circle's error, stmt and expr; its unknown_shape means read_polygon_or_sketch reads a polygon:
+//    its error gives RunError::profile. Any other rect error gives RunError::profile with rect's
+//    error, stmt and expr.
 // 5. op_length of "height": RunError::argument with h's error, stmt and expr.
 // 6. op_length of "corner_radius". missing means there is no corner_radius; step 7 then builds a
 //    circle, step 8 a slot, steps 9 to 11 a rect or a polygon. Any other error than none gives
@@ -200,7 +207,7 @@ inline RunResult run_extrude(PartState& state, const OpContext& ctx, const OpRec
         out.expr = circle.expr;
         return out;
       } else {
-        poly = read_polygon(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
+        poly = read_polygon_or_sketch(ctx, op.stmt);
         if (poly.error != ProfileError::none) {
           out.error = RunError::profile;
           out.profile = poly.error;
