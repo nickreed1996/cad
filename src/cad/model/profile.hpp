@@ -78,6 +78,8 @@
 namespace cad::model {
 
 // Why read_rect failed. none on success.
+// The seven values after not_positive are what read_sketch_polygon gives for a
+// `profile sketch(<name>)` statement (cad/model/profile_sketch.hpp).
 enum class ProfileError : std::uint8_t {
   none,
   missing,        // no profile statement among the op block's direct children (stmt = the op)
@@ -90,6 +92,13 @@ enum class ProfileError : std::uint8_t {
   not_length,     // a component is neither a plain number nor a length (expr = the component)
   not_finite,     // a center component in mm is not finite (expr = the component)
   not_positive,   // a size component in mm is not finite and > 0 (expr = the component)
+  unknown_sketch,    // sketch(<name>): no sketch of that name is written above the op (expr = the name)
+  sketch_failed,     // the sketch itself is refused or does not solve (expr = the name)
+  sketch_empty,      // the sketch has no lines (expr = the name)
+  sketch_open,       // a point of the sketch is on one line only (expr = the name)
+  sketch_branching,  // a point of the sketch is on more than two lines (expr = the name)
+  sketch_split,      // the sketch's lines make more than one loop (expr = the name)
+  sketch_too_few,    // the sketch's loop has fewer than three points (expr = the name)
 };
 
 // On success error == none, center and size the rectangle's values in mm (index 0 the first component

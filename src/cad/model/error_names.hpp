@@ -111,7 +111,14 @@ inline std::string_view error_name(ProfileError e) noexcept {
                                     "eval",
                                     "not_length",
                                     "not_finite",
-                                    "not_positive"};
+                                    "not_positive",
+                                    "unknown_sketch",
+                                    "sketch_failed",
+                                    "sketch_empty",
+                                    "sketch_open",
+                                    "sketch_branching",
+                                    "sketch_split",
+                                    "sketch_too_few"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
