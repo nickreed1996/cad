@@ -1259,3 +1259,4 @@ cad_add_test(sketch_constraints SOURCES unit/sketch/constraints_test.cpp REQUIRE
 cad_add_test(sketch_solve SOURCES unit/sketch/solve_test.cpp REQUIRES src/cad/sketch/solve.hpp src/cad/sketch/constraints.hpp agent-notes/T-369.md)
 cad_add_test(sketch_dof SOURCES unit/sketch/dof_test.cpp REQUIRES src/cad/sketch/dof.hpp agent-notes/T-370.md)
 cad_add_test(model_sketch_points SOURCES unit/model/sketch_points_test.cpp REQUIRES src/cad/model/sketch_points.hpp agent-notes/T-371.md)
+cad_add_test(model_sketch_constraints SOURCES unit/model/sketch_constraints_test.cpp REQUIRES src/cad/model/sketch_constraints.hpp src/cad/model/sketch_points.hpp agent-notes/T-372.md)
