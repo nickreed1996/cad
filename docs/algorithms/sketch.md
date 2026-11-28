@@ -129,6 +129,8 @@ polygon profile itself refuses (a self-crossing outline, too few sides).
    the lines and the free coordinates, or the first error. Then the op kind `sketch` in the op table and
    the build: the build runs solve_sketch to report a sketch's errors and changes nothing in the part;
    an op that uses the sketch solves it again from the tree (cheap, and the same bits).
-6. `profile sketch(<name>)` in the profile reader; the closed loop as a polygon.
+6. T-375 and T-376: the runner `run_sketch` with the build's numbers (D-052) and the build wired to it.
+   T-377: the lines as one closed loop, `sketch_loop` (`model/sketch_loop.hpp`). Then `profile sketch(<name>)`
+   in the profile reader: the loop's solved points as a polygon.
 7. `cad check`: the under-constrained warning with the list of free coordinates.
 Then, each on its own: parallel / perpendicular / angle / equal; arcs, `tangent`, `radius`.

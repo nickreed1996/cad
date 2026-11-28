@@ -1264,3 +1264,4 @@ cad_add_test(model_sketch_solved SOURCES unit/model/sketch_solved_test.cpp REQUI
 cad_add_test(model_op_kind_sketch SOURCES unit/model/op_kind_sketch_test.cpp REQUIRES agent-notes/T-374.md)
 cad_add_test(model_run_sketch SOURCES unit/model/run_sketch_test.cpp REQUIRES src/cad/model/run_sketch.hpp src/cad/model/sketch_solved.hpp agent-notes/T-374.md agent-notes/T-375.md)
 cad_add_test(model_build_sketch SOURCES unit/model/build_sketch_test.cpp REQUIRES src/cad/model/run_sketch.hpp agent-notes/T-375.md agent-notes/T-376.md)
+cad_add_test(model_sketch_loop SOURCES unit/model/sketch_loop_test.cpp REQUIRES src/cad/model/sketch_loop.hpp agent-notes/T-377.md)
