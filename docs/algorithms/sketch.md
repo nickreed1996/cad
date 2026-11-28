@@ -13,10 +13,10 @@ under-constrained sketch. The solved positions are build output, never written b
 ## The file form (D-050)
 
     op sketch "outline" {
-      point a (0, 0)
-      point b (38, 1)          # drawn roughly; the constraints say exactly
-      point c (41, 29)
-      point d (0, 30)
+      point a(0, 0)
+      point b(38, 1)          # drawn roughly; the constraints say exactly
+      point c(41, 29)
+      point d(0, 30)
       line a b                 # e1
       line b c                 # e2
       line c d                 # e3
@@ -30,8 +30,11 @@ under-constrained sketch. The solved positions are build output, never written b
     }
     op pocket "window" { setup top; profile sketch(outline); depth 5 }
 
-- `point <name> (<u>, <v>)`: a named point and where it was drawn, in the file's length unit. The drawn
+- `point <name>(<u>, <v>)`: a named point and where it was drawn, in the file's length unit. The drawn
   position is the solver's starting point and nothing more.
+  It is written without a space, `a(0, 0)`: the grammar reads a name followed by `(` as a call, so that
+  is what the point statement's one argument is, and `cad fmt` prints it that way (D-051).
+  A point may not be named like a line (`e` followed by digits only).
 - `line <p> <q>`: a segment between two points. Lines are named `e1`, `e2`, ... in file order
   (SPEC §4.2.1); a constraint may name a line where it needs two points.
 - Constraints, one statement each:
@@ -110,16 +113,17 @@ distance, either point's motion along the line could be called free. File order 
 reproducible, and adding a constraint on a listed coordinate always removes a degree of freedom.
 
 ## What is refused, by name
-Reading: an unknown point or line name, a name used twice, a statement of the wrong form, a distance
+Reading: an unknown point or line name, a name used twice, a point named like a line, a statement of the wrong form, a distance
 that is not positive. Solving: `not_converged` (with the constraint and its residual). Using as a
 profile: `open` (a point used by one line), `branching` (by more than two), `empty`, and whatever the
 polygon profile itself refuses (a self-crossing outline, too few sides).
 
 ## Tasks, in order
 1. T-368: residuals and their matrix of derivatives for the five constraint kinds (`sketch/constraints.hpp`).
-2. The damped solver over them (`sketch/solve.hpp`).
-3. Degrees of freedom: the rank and the free columns (`sketch/dof.hpp`).
-4. The statement reader: an `op sketch` block to points, lines and constraints (`model`).
+2. T-369: the damped solver over them (`sketch/solve.hpp`).
+3. T-370: degrees of freedom, the free columns (`sketch/dof.hpp`).
+4. The statement readers (`model`): T-371 the points and lines of an `op sketch` block
+   (`model/sketch_points.hpp`; a point must be written above the line that uses it), then the constraints.
 5. The op kind `sketch` in the op table and the build (it runs the solver and keeps the solved points).
 6. `profile sketch(<name>)` in the profile reader; the closed loop as a polygon.
 7. `cad check`: the under-constrained warning with the list of free coordinates.

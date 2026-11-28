@@ -1,6 +1,6 @@
 # D-050: a sketch is an op of named points, lines between them and one constraint per statement
 
-Date: 2026-11-27. Decided by the supervisor (Nick 2026-11-23: open design questions are the
+Date: 2026-11-27. Amended by D-051 (the point is written `a(0, 0)`). Decided by the supervisor (Nick 2026-11-23: open design questions are the
 supervisor's to decide and record). Design note: docs/algorithms/sketch.md.
 
 ## Question
@@ -12,15 +12,15 @@ constraints, and how is a sketch used?
 1. Form:
 
        op sketch "outline" {
-         point a (0, 0)
-         point b (38, 1)
+         point a(0, 0)
+         point b(38, 1)
          line a b               # e1
          fix a
          horizontal e1
          distance a b 40
        }
 
-   `point <name> (<u>, <v>)` gives a named point and where it was drawn; `line <p> <q>` a segment.
+   `point <name>(<u>, <v>)` gives a named point and where it was drawn; `line <p> <q>` a segment.
    Lines are named `e1`, `e2`, ... in file order (SPEC §4.2.1). Point names are the user's.
 2. First constraints: `fix <p>`, `coincident <p> <q>`, `horizontal`, `vertical` (two points or a
    line), `distance` (two points or a line, then a length). Then parallel, perpendicular, angle,
