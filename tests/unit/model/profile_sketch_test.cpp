@@ -225,7 +225,7 @@ CAD_TEST(the_error_names) {
                          "not_pair",   "eval",       "not_length",     "not_finite",    "not_positive",  "unknown_sketch",
                          "sketch_failed", "sketch_empty", "sketch_open", "sketch_branching", "sketch_split", "sketch_too_few"};
   for (std::size_t i = 0; i < 18; ++i) CAD_CHECK(m::error_name(static_cast<E>(i)) == names[i]);
-  CAD_CHECK(m::error_name(static_cast<E>(18)) == "unknown" && m::error_name(static_cast<E>(255)) == "unknown");
+  CAD_CHECK(m::error_name(static_cast<E>(19)) == "unknown" && m::error_name(static_cast<E>(255)) == "unknown");
   // The values are fixed: the new ones follow not_positive.
   CAD_CHECK(static_cast<int>(E::not_positive) == 10 && static_cast<int>(E::unknown_sketch) == 11);
   CAD_CHECK(static_cast<int>(E::sketch_failed) == 12 && static_cast<int>(E::sketch_empty) == 13);
