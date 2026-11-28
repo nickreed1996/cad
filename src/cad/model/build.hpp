@@ -64,6 +64,7 @@
 #include "cad/model/run_contour.hpp"
 #include "cad/model/run_edge_break.hpp"
 #include "cad/model/run_extrude.hpp"
+#include "cad/model/run_fillet.hpp"
 #include "cad/model/run_hole.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/model/run_pocket.hpp"
@@ -114,16 +115,17 @@ struct BuildResult {
 };
 
 // True for the op kinds with a runner: face_mill, pocket, hole, extrude, contour, revolve,
-// edge_break, slot and chamfer. False for every other kind.
+// edge_break, slot, chamfer and fillet. False for every other kind.
 inline bool has_runner(OpKind k) noexcept {
   return k == OpKind::face_mill || k == OpKind::pocket || k == OpKind::hole ||
          k == OpKind::extrude || k == OpKind::contour || k == OpKind::revolve ||
-         k == OpKind::edge_break || k == OpKind::slot || k == OpKind::chamfer;
+         k == OpKind::edge_break || k == OpKind::slot || k == OpKind::chamfer ||
+         k == OpKind::fillet;
 }
 
 // The runner for op.kind: run_face_mill, run_pocket, run_hole, run_extrude, run_contour, run_revolve,
-// run_edge_break, run_slot or run_chamfer, with the same arguments, returning its result. Precondition:
-// has_runner(op.kind) (anything else is given to run_hole).
+// run_edge_break, run_slot, run_chamfer or run_fillet, with the same arguments, returning its result.
+// Precondition: has_runner(op.kind) (anything else is given to run_hole).
 inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& op) {
   switch (op.kind) {
     case OpKind::face_mill:
@@ -142,6 +144,8 @@ inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& 
       return run_slot(state, ctx, op);
     case OpKind::chamfer:
       return run_chamfer(state, ctx, op);
+    case OpKind::fillet:
+      return run_fillet(state, ctx, op);
     default:
       return run_hole(state, ctx, op);
   }
