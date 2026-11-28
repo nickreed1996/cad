@@ -364,3 +364,4 @@ T-363,2026-11-27,S,1,pass,none,4041,Git form of cad diff reads CAD_ASM (D-047); 
 T-364,2026-11-27,M,1,pass,none,4292,Fillet on a straight edge between square plane faces (D-048); one round
 T-361,2026-11-27,S,1,pass,none,3988,cad export on an assembly file (D-046); one round
 T-367,2026-11-27,S,1,pass,none,3531,cad check warns about ops with no process assigned (D-049); one round
+T-365,2026-11-27,S,1,pass,none,3970,The runner of op fillet (D-048); one round
