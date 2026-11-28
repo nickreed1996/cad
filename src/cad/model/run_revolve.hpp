@@ -1,8 +1,11 @@
 // run_revolve.hpp — the runner of `op revolve` (D-021). It reads a turned profile and builds the
 // solid made by revolving it about an axis. The profile is a polygon of (r, z) points: r
-// the radius, z the position along the axis. The axis runs through the part's origin and z is the
-// part coordinate along it — axis X maps z to the part's x, axis Y to y, axis Z to z — so a profile
-// that starts at z = -15 makes a shaft that starts there.
+// the radius, z the position along the axis. It may also be `profile sketch(<name>)` (D-050): the
+// solved sketch's points are read as the (r, z) points, in the order sketch_loop walks the sketch's
+// lines starting from the first line, and everything that follows — the turn rule, the faces and
+// their names — applies to it as to an inline polygon. The axis runs through the part's origin and
+// z is the part coordinate along it — axis X maps z to the part's x, axis Y to y, axis Z to z — so
+// a profile that starts at z = -15 makes a shaft that starts there.
 //
 //   op revolve "shaft" {
 //     axis Z
@@ -52,6 +55,7 @@
 #include "cad/model/op_list.hpp"
 #include "cad/model/profile.hpp"
 #include "cad/model/profile_polygon.hpp"
+#include "cad/model/profile_sketch.hpp"
 #include "cad/model/profile_turn.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/ops/turned_roles.hpp"
@@ -76,9 +80,10 @@ enum class RevolveError : std::uint8_t {
 };
 
 // Runs `op revolve` on an empty part. Reads the op's axis (X, Y or Z, Z when the op gives none)
-// and its polygon profile of (r, z) points, and writes the solid its profile makes when revolved
-// about the axis through the part's origin into `state`: the solid in state.body and, in
-// state.names, op.name + "." + role for every role of turned_roles, in face order. ctx.tol is the
+// and its profile of (r, z) points — an inline polygon or `sketch(<name>)`, whose solved points are
+// read the same way — and writes the solid its profile makes when revolved about the axis through
+// the part's origin into `state`: the solid in state.body and, in state.names, op.name + "." + role
+// for every role of turned_roles, in face order. ctx.tol is the
 // comparison tolerance passed to turn_sections and to make_turned_solid. Returns RunError::none on
 // success; the first failed check returns with `state` exactly as it was — see the order in the
 // file header. Cost O(points). Reads the context, writes only `state`.
@@ -129,7 +134,7 @@ inline RunResult run_revolve(PartState& state, const OpContext& ctx, const OpRec
     }
   }
 
-  const PolygonResult poly = read_polygon(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
+  const PolygonResult poly = read_polygon_or_sketch(ctx, op.stmt);
   if (poly.error != ProfileError::none) {
     out.error = RunError::profile;
     out.profile = poly.error;
