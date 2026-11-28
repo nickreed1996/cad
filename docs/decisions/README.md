@@ -58,6 +58,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-050](D-050-sketch.md) | A sketch is an op of named points, lines (`e1`, `e2`, ...) and one constraint per statement, used as `profile sketch(<name>)`; damped Gauss-Newton in file order | Accepted |
 | [D-051](D-051-sketch-point-form.md) | A sketch point is written `point a(0, 0)` (a call, as the parser reads it); a point may not be named like a line (`e1`); amends D-050 | Accepted |
 | [D-052](D-052-sketch-in-the-build.md) | The build solves a sketch only to report its errors and changes nothing; tolerance = body tolerance x 1e-3, 100 steps, pivot 1e-6; one list of error numbers | Accepted |
+| [D-053](D-053-under-constrained-warning.md) | `cad check` prints one `warn op sketch "<name>": under-constrained: N degree(s) of freedom: a.u, ...` line per such sketch; not a check, status unchanged | Accepted |
 
 ## Template
 ```
