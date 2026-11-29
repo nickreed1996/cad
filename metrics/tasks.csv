@@ -383,3 +383,4 @@ T-383,2026-11-28,S,1,pass,none,6603,Four line residuals and derivatives done in 
 T-379,2026-11-28,S,2,pass,timeout,8719,Code and comments in round 1; a notes-only second round finished it
 T-382,2026-11-28,S,1,pass,none,3739,Contour and revolve take sketch profiles; one round
 T-386,2026-11-28,S,1,pass,none,3931,The arc statement read into the element list; one round
+T-384,2026-11-28,S,1,pass,none,6396,Reader of the four line constraints in one round; timed out just after its notes
