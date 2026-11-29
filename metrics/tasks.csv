@@ -395,3 +395,4 @@ T-393,2026-11-29,S,1,pass,none,6721,outline_ring without the crossing test; one 
 T-391,2026-11-29,S,1,pass,none,5821,The build takes arc and radius and tangent; one round
 T-394,2026-11-29,S,1,pass,none,6727,outline_ring refuses crossings of lines and arcs; one round; killed at the limit after its notes
 T-395,2026-11-29,S,2,pass,timeout,10045,Code complete in round 1; a notes-only second round finished it and fixed one comment
+T-396,2026-11-29,S,1,pass,none,6602,extrude_outline; one round; timed out after its notes; stale D-shape line from the task file fixed at merge

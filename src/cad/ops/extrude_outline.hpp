@@ -32,8 +32,8 @@
 // A clockwise arc in an anticlockwise ring -- a dent, where material is lost -- gets a reversed
 // cylinder face; make_ring_prism already marks it (D-020).
 //
-// A ring of 2 edges (a D shape) is refused by make_ring_prism today (RingPrismError::bad_ring);
-// lifting that is its own task, and this function only passes the reason on.
+// A ring of 2 edges (a D shape: a line and an arc, or two arcs) is built: make_ring_prism takes two
+// edges when one is an arc (T-397) and refuses two lines, a reason this function only passes on.
 //
 // Face order: end (at offset + height, facing +axis), start (in the profile plane, facing -axis),
 // then the side over ring edge i for i = 0 .. n - 1 -- one face per outline edge.
