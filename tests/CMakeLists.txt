@@ -1061,6 +1061,7 @@ cad_add_test(model_run_extrude_rounded_polygon SOURCES unit/model/run_extrude_ro
 cad_add_test(geom_meet2 SOURCES unit/geom/meet2_test.cpp REQUIRES src/cad/geom/meet2.hpp agent-notes/T-392.md)
 cad_add_test(geom_outline_ring SOURCES unit/geom/outline_ring_test.cpp REQUIRES src/cad/geom/outline_ring.hpp agent-notes/T-393.md)
 cad_add_test(geom_outline_ring_crossing SOURCES unit/geom/outline_ring_crossing_test.cpp REQUIRES src/cad/geom/outline_ring.hpp src/cad/geom/meet2.hpp agent-notes/T-392.md agent-notes/T-393.md agent-notes/T-394.md)
+cad_add_test(ops_extrude_outline SOURCES unit/ops/extrude_outline_test.cpp REQUIRES src/cad/ops/extrude_outline.hpp src/cad/geom/outline_ring.hpp agent-notes/T-393.md agent-notes/T-396.md)
 cad_add_test(geom_arc_extent SOURCES unit/geom/arc_extent_test.cpp
              REQUIRES src/cad/geom/arc_extent.hpp src/cad/geom/bounds.hpp agent-notes/T-258.md)
 cad_add_test(ops_recess_arc_box SOURCES unit/ops/recess_arc_box_test.cpp
