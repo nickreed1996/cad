@@ -10,9 +10,6 @@ as SPEC §8 requires for the hard parts.
 Nick's instruction (2026-11-12): use `=` for parameters (D-010) and keep going until the whole SPEC
 is done.
 
-## Stopped 2026-11-28 at Nick's request
-No agent is running. The queue, all written and tested against a scratch reference and mutants, in an order that respects their dependencies: T-385, T-387, T-389, T-393 are ready now; then T-388 (after T-387), T-390 (after T-387, T-389), T-394 (after T-393), T-391 (after T-385 to T-390), T-395 (after T-388 to T-390, T-393). Resume by launching two of the ready ones.
-
 ## Where things stand (2026-11-12)
 - M0, M1, M4 done. M2 nearly done (analytic surfaces and curves, closed-form intersections).
 - M3: B-rep layout, validity checks (T1–T8, G1–G4), Euler operators and their inverses done; naming
