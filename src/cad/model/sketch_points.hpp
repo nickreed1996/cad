@@ -1,9 +1,9 @@
-// sketch_points.hpp — collect_sketch_points(): the `point` and `line` statements of one block of a
-// parsed sketch op (SPEC §4.2, D-050, D-051, docs/algorithms/sketch.md). The block's constraints are
-// read by another function; nothing here solves anything.
+// sketch_points.hpp — collect_sketch_points(): the `point`, `line` and `arc` statements of one block
+// of a parsed sketch op (SPEC §4.2, D-050, D-051, D-055, docs/algorithms/sketch.md). The block's
+// constraints are read by another function; nothing here solves anything.
 //
-// A sketch names points with a drawn position, joins some pairs of them with lines, and constrains
-// the result:
+// A sketch names points with a drawn position, joins some pairs of them with lines and arcs, and
+// constrains the result:
 //
 //     op sketch "outline" {
 //       point a(0, 0)
@@ -14,13 +14,23 @@
 //     }
 //     -> points: a at (0, 0) mm, b at (38, 1) mm; lines: {0, 1}
 //
-// The two forms this reads are `point <name>(<u>, <v>)` and `line <name> <name>`, neither with a
-// value or a block, and the k-th line is the edge the file calls e<k + 1>. Why a point is written as
-// a call: D-051 makes a name followed by `(` a call in this grammar with or without a space, so
-// `point a(0, 0)` is one argument — the Call a(0, 0) whose callee is the Name a — and `cad fmt`
-// prints it that way. A statement with one of these two keywords that is spelled otherwise is an
-// error, not a statement to skip: a point nobody reads would look like a point that is there. Any
-// other keyword is skipped, and a nested block is not searched.
+// The three forms this reads are `point <name>(<u>, <v>)`, `line <name> <name>` and
+// `arc <from> <to> <center>`, none with a value or a block, and the k-th line or arc is the element
+// the file calls e<k + 1>: an arc is an element like a line and shares that numbering whatever mix of
+// the two the block holds (D-055, SPEC §4.2.1). Why a point is written as a call: D-051 makes a name
+// followed by `(` a call in this grammar with or without a space, so `point a(0, 0)` is one argument —
+// the Call a(0, 0) whose callee is the Name a — and `cad fmt` prints it that way. A statement with one
+// of these three keywords that is spelled otherwise is an error, not a statement to skip: a point
+// nobody reads would look like a point that is there. Any other keyword is skipped, and a nested
+// block is not searched.
+//
+// An arc goes into the same list as the lines with its flag set and the index of its center. Why the
+// two ends come first, as for a line: code that only needs an element's ends reads p and q for both,
+// and the center is last. The arc runs anticlockwise about the center from its first point to its
+// second, so the three names say which of the two arcs is meant (`arc b a m` is the other one). The
+// positions are not checked here beyond the names: they are only where the solver starts (D-050). The
+// three points must be different — an arc from a point to itself would be a full circle or nothing,
+// and an end on the center has no radius.
 //
 // Units: a coordinate is read like every other length. A plain number is in the file's unit, so it is
 // multiplied by `file_factor`; a number that carries a unit is already millimetres and `file_factor`
@@ -71,13 +81,16 @@ struct SketchPoint {
   cad::lang::StmtId stmt = 0;          // its `point` statement
 };
 
-// One `line` statement: the two points it joins, by index into the points in file order.
+// One `line` or `arc` statement: the two points it joins, by index into the points in file order.
 struct SketchLine {
   std::size_t p = 0;          // index into points: the first point written
   std::size_t q = 0;          // the second
-  cad::lang::StmtId stmt = 0; // its `line` statement
+  cad::lang::StmtId stmt = 0; // its `line` or `arc` statement
+  bool arc = false;           // true for an `arc` statement: an arc from p to q, anticlockwise about c
+  std::size_t c = 0;          // arc only: index into points of the center; 0 and unused for a line
 };
-// lines[k] is the line named e<k + 1>: the first line is e1 (D-050).
+// lines[k] is the line or arc named e<k + 1>: the first is e1, and arcs share the lines' numbering
+// and their order in the file (D-050, D-055).
 
 // Why collect_sketch_points stopped. none on success.
 enum class SketchPointsError : std::uint8_t {
@@ -97,7 +110,7 @@ enum class SketchPointsError : std::uint8_t {
 struct SketchPointsResult {
   SketchPointsError error = SketchPointsError::none;
   std::vector<SketchPoint> points;  // in file order; empty on error
-  std::vector<SketchLine> lines;    // in file order; empty on error
+  std::vector<SketchLine> lines;    // lines and arcs, in file order; empty on error
   cad::lang::StmtId stmt = 0;       // the statement at fault; 0 when error is none
   cad::lang::ExprId expr = 0;       // the expression at fault, see the steps; 0 when none
   EvalResult eval{};                // evaluate's result for error == eval; default otherwise
@@ -113,11 +126,11 @@ inline bool is_line_name(std::string_view name) noexcept {
   return true;
 }
 
-// The `point` and `line` statements of block `block` (a statement id of `tree`; normally the block of
-// an `op sketch` statement), with `params` the parameters visible to a coordinate and `file_factor`
-// the factor of the file's units statement (see as_length). For each id of
+// The `point`, `line` and `arc` statements of block `block` (a statement id of `tree`; normally the
+// block of an `op sketch` statement), with `params` the parameters visible to a coordinate and
+// `file_factor` the factor of the file's units statement (see as_length). For each id of
 // tree.statements[block].body, in order (direct children only), with s = tree.statements[same id]:
-// a statement whose keyword is neither exactly "point" nor exactly "line" is skipped.
+// a statement whose keyword is none of exactly "point", exactly "line" or exactly "arc" is skipped.
 // keyword "point":
 //   1. bad_form with expr 0 unless s has exactly one argument, no value and no block.
 //   2. With c = tree.exprs[s.args[0]]: bad_form with expr = s.args[0] unless c is a call with exactly
@@ -138,6 +151,14 @@ inline bool is_line_name(std::string_view name) noexcept {
 //      looked at.
 //   3. same_point with expr = s.args[1] if both arguments are the same point.
 //   4. append SketchLine{p, q, id}.
+// keyword "arc":
+//   1. bad_form with expr 0 unless s has exactly three arguments, no value and no block.
+//   2. For k = 0, 1, 2 in order, with a = tree.exprs[s.args[k]]: bad_form with expr = s.args[k]
+//      unless a is a Name, and unknown_point with expr = s.args[k] when no point already read has
+//      that name. Each argument is done completely before the next is looked at.
+//   3. same_point with expr = s.args[1] if the second point is the first; then same_point with
+//      expr = s.args[2] if the third point is the first or the second.
+//   4. append SketchLine{from, to, id, true, center}: p the first point, q the second, c the third.
 // The first failure stops the walk: error, stmt and expr are set, eval is evaluate's result for
 // error == eval and the default otherwise, and points and lines are cleared, so a call gives one
 // error and no sketch rather than half one. After a walk with no failure, error is none, stmt and
@@ -202,7 +223,37 @@ inline SketchPointsResult collect_sketch_points(const cad::lang::SyntaxTree& tre
       out.points.push_back(SketchPoint{name, coord, id});
       continue;
     }
-    if (s.keyword != "line") continue;
+    if (s.keyword != "line" && s.keyword != "arc") continue;
+    if (s.keyword == "arc") {
+      // 1: three arguments, no value, no block.
+      if (s.args.size() != 3 || s.has_value || s.has_block) {
+        return fail(SketchPointsError::bad_form, id, 0);
+      }
+      // 2: the two ends and the center, each resolved before the next is looked at.
+      std::array<std::size_t, 3> aidx{0, 0, 0};
+      for (std::size_t k = 0; k < aidx.size(); ++k) {
+        const cad::lang::ExprId e = s.args[k];
+        const cad::lang::Expr& arg = tree.exprs[e];
+        if (arg.kind != cad::lang::ExprKind::Name) return fail(SketchPointsError::bad_form, id, e);
+        bool found = false;
+        for (std::size_t i = 0; i < out.points.size(); ++i) {
+          if (out.points[i].name == arg.text) {
+            aidx[k] = i;
+            found = true;
+            break;
+          }
+        }
+        if (!found) return fail(SketchPointsError::unknown_point, id, e);
+      }
+      // 3: three different points.
+      if (aidx[0] == aidx[1]) return fail(SketchPointsError::same_point, id, s.args[1]);
+      if (aidx[2] == aidx[0] || aidx[2] == aidx[1]) {
+        return fail(SketchPointsError::same_point, id, s.args[2]);
+      }
+      // 4: keep it.
+      out.lines.push_back(SketchLine{aidx[0], aidx[1], id, true, aidx[2]});
+      continue;
+    }
     // 1: two arguments, no value, no block.
     if (s.args.size() != 2 || s.has_value || s.has_block) {
       return fail(SketchPointsError::bad_form, id, 0);
