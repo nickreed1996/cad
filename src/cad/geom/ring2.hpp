@@ -87,6 +87,9 @@ enum class RingError : std::uint8_t {
   degenerate,  // polygon: a corner that does not turn (a repeated point, a straight corner, a fold
                // back), or an area that is zero or not finite
   crossing,    // polygon: two edges that are not neighbours touch or cross
+  bad_tolerance,  // outline: the tolerance is not finite and > 0
+  bad_arc,        // outline: an arc whose ends are not at one radius from its center within the
+                  // tolerance, or whose radius is not greater than the tolerance
 };
 
 // On success error == none and ring holds the edges; on failure ring has no edges.
