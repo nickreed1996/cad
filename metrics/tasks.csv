@@ -385,3 +385,4 @@ T-382,2026-11-28,S,1,pass,none,3739,Contour and revolve take sketch profiles; on
 T-386,2026-11-28,S,1,pass,none,3931,The arc statement read into the element list; one round
 T-384,2026-11-28,S,1,pass,none,6396,Reader of the four line constraints in one round; timed out just after its notes
 T-392,2026-11-28,S,1,pass,none,3357,Segment-circle and circle-circle meeting points from fixed formulas; one round
+T-385,2026-11-28,S,1,pass,none,4095,The build takes the four line constraints; one round; notes wrongly said op sketch has no runner
