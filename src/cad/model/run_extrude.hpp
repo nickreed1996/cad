@@ -114,11 +114,12 @@
 // from read_polygon, which reports an unknown shape.
 //
 // Cost: read_plane, read_rect (plus read_slot for a profile that is not a rect, plus read_circle for
-// one that is neither, plus read_polygon_or_sketch for one that is none of those), op_length twice,
-// then extrude_polygon's — polygon_ring's O(n^2) crossing test plus make_prism's checks — or, for a
-// rect with corner_radius, extrude_rounded_rect and extrude_ring_roles, or, for a polygon with
+// one that is neither, plus read_polygon_or_sketch for one that is none of those, plus
+// read_sketch_outline once for a sketch whose loop holds an arc), op_length twice, then
+// extrude_polygon's — polygon_ring's O(n^2) crossing test plus make_prism's checks — or, for a rect
+// with corner_radius, extrude_rounded_rect and extrude_ring_roles, or, for a polygon with
 // corner_radius, extrude_rounded_polygon, or, for a slot, extrude_slot, or, for a circle,
-// extrude_circle.
+// extrude_circle, or, for an outline built from such a sketch, extrude_outline.
 //
 // Thread safety: reads *ctx.tree, ctx.params, ctx.file_factor, ctx.tol and op, and writes only the
 // PartState it is given, so two builds of different parts may run in parallel.
@@ -160,15 +161,17 @@ namespace cad::model {
 //    slot's error, stmt and expr; its unknown_shape means read_circle reads the profile: a circle is
 //    remembered and built at step 7, and circle's error other than none gives RunError::profile with
 //    circle's error, stmt and expr; its unknown_shape means read_polygon_or_sketch reads a polygon:
-//    its error gives RunError::profile. Any other rect error gives RunError::profile with rect's
-//    error, stmt and expr.
+//    its error gives RunError::profile; its sketch_arc means the sketch's loop holds an arc, so
+//    read_sketch_outline reads the same sketch: an outline is remembered and built at step 6a, and
+//    outline's error other than none gives RunError::profile with outline's error, stmt and expr.
+//    Any other rect error gives RunError::profile with rect's error, stmt and expr.
 // 5. op_length of "height": RunError::argument with h's error, stmt and expr.
 // 6. op_length of "corner_radius". missing means there is no corner_radius; step 7 then builds a
 //    circle, step 8 a slot, steps 9 to 11 a rect or a polygon. Any other error than none gives
 //    RunError::argument with cr's error, stmt and expr (corner_radius 0 is not_positive at its
 //    statement, a statement written twice duplicate, one with no value bad_form). On a slot or a
 //    circle profile an error-free corner_radius gives RunError::argument with arg = bad_form and
-//    stmt = cr's statement. On any other profile an error-free corner_radius runs
+//    stmt = cr's statement. On a rect or a polygon profile an error-free corner_radius runs
 //    extrude_rounded_rect with the rect, cr.mm, pl.axis, pl.offset, the height in mm and ctx.tol on
 //    a rect profile, or extrude_rounded_polygon with the polygon's points and the same four values
 //    on a polygon profile: a failure is RunError::op with op_error = its error as an integer and
@@ -176,6 +179,13 @@ namespace cad::model {
 //    as ExtrudeError::ring), on success the names are op.name + "." + role for every role of
 //    extrude_ring_roles (rect) or the result's roles (polygon), the body moves in and steps 9 to 11
 //    are not run.
+// 6a. an outline profile (the sketch_arc of step 4). Runs before step 7. An error-free
+//     corner_radius gives RunError::profile with profile = sketch_arc, stmt = poly.stmt and
+//     expr = poly.expr. Otherwise extrude_outline with outline.edges, pl.axis, pl.offset, the height
+//     in mm and ctx.tol: a failure is RunError::op with op_error = its error as an integer and
+//     stmt = the op (an outline that crosses itself arrives as ExtrudeError::ring); on success the
+//     names are op.name + "." + role for every role of the result, the body moves in, and no later
+//     step runs.
 // 7. a circle profile: extrude_circle with the circle's center and diameter, pl.axis, pl.offset, the
 //    height in mm and ctx.tol. A failure is RunError::op with op_error = its error as an integer and
 //    stmt = the op; on success the names are op.name + "." + role for every role the result returns,
