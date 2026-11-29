@@ -232,6 +232,7 @@ cad_add_test(geom_polygon_ring SOURCES unit/geom/polygon_ring_test.cpp
                       src/cad/mesh/curved_mesh.hpp agent-notes/T-217.md)
 cad_add_test(ops_ring_error_names SOURCES unit/ops/ring_error_names_test.cpp
              REQUIRES src/cad/ops/error_names.hpp src/cad/geom/polygon_ring.hpp agent-notes/T-217.md)
+cad_add_test(ops_ring_error_names_outline SOURCES unit/ops/ring_error_names_outline_test.cpp REQUIRES src/cad/geom/outline_ring.hpp agent-notes/T-393.md agent-notes/T-402.md)
 cad_add_test(geom_slot_ring SOURCES unit/geom/slot_ring_test.cpp
              REQUIRES src/cad/geom/slot_ring.hpp src/cad/geom/ring2.hpp src/cad/ops/recess.hpp
                       src/cad/mesh/curved_mesh.hpp agent-notes/T-210.md)
