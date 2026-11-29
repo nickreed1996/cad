@@ -1,5 +1,6 @@
-// profile_sketch.hpp — read_sketch_polygon(): the `profile sketch(<name>)` statement of one op
-// block, given as the polygon that the named sketch's closed loop describes (T-378).
+// profile_sketch.hpp — read_sketch_polygon() and read_sketch_outline(): the `profile sketch(<name>)`
+// statement of one op block, given as the polygon (T-378) or the outline of lines and arcs (D-056
+// point 1) that the named sketch's closed loop describes. Both start from one helper, walk_sketch.
 //
 // A sketch is used by another op as its profile (D-050):
 //
@@ -31,22 +32,34 @@
 // Why each way of not being one closed loop has its own value: RunResult carries one ProfileError and
 // nothing else about a profile, so the name is what says what to fix.
 //
-// Why a loop holding an arc is refused as sketch_arc: a PolygonResult holds corners only, so an arc
-// passed on as its two ends would be cut as a straight chord, a different part with no error. Refusing
-// by name is the honest answer until the ring of a sketch with arcs and the ops that cut it exist
-// (D-055 point 9). The check sits after the loop's, because the loop's errors say what is wrong with
-// the sketch itself while sketch_arc says what this reader cannot do yet.
+// Why a loop holding an arc is refused as sketch_arc by read_sketch_polygon: a PolygonResult holds
+// corners only, so an arc passed on as its two ends would be cut as a straight chord, a different part
+// with no error (D-055 point 9). read_sketch_outline is the reader that takes arcs, as edges carrying a
+// center and the turn as walked; the ops that read polygons keep refusing until they are taught the
+// outline. The check sits after the loop's, because the loop's errors say what is wrong with the
+// sketch itself while sketch_arc says what this reader cannot do yet.
 //
-// Why nothing here looks at the outline itself: whether it crosses itself or can be cut is the
-// polygon builder's business, as for `profile polygon(...)`.
+// Why an arc's turn is the walk's rather than the statement's (D-056 point 1): an arc always runs
+// anticlockwise about its center from its first point to its second (D-055), but the loop may pass the
+// same element from either end, and which way round decides whether the outline takes that arc the way
+// the sketch wrote it or backwards. The direction the loop walks it is the only one the ring needs.
+//
+// Why steps 1 to 7 of the polygon reader live in walk_sketch: both readers must find, solve and walk a
+// sketch the same way and report the same errors at the same statement and expression, and two copies
+// of those steps would drift apart.
+//
+// Why nothing here looks at the outline itself: read_sketch_polygon leaves the polygon to the builder
+// that follows it, as `profile polygon(...)` does, and read_sketch_outline leaves its edges to
+// cad/geom/outline_ring.hpp, which does its own checks on them.
 //
 // Why read_polygon_or_sketch exists: so that an op that reads a polygon profile takes a sketch by
 // changing one call.
 //
-// The steps of read_sketch_polygon are written above it. Cost: one find_arg, one walk of the block
-// holding the op, one solve_op_sketch and one sketch_loop. Reads its inputs only, so it is safe to
-// call concurrently on shared read-only trees; the only allocation is the result's own vector. No
-// tolerance: nothing here compares two doubles for equality.
+// The steps of walk_sketch and the two readers are written above each of them. Cost: one find_arg, one
+// walk of the block holding the op, one solve_op_sketch and one sketch_loop, plus O(loop points) for
+// the result. Reads its inputs only, so it is safe to call concurrently on shared read-only trees; the
+// only allocation is the result's own vector. No tolerance: nothing here compares two doubles for
+// equality.
 #pragma once
 
 #include <array>
@@ -55,6 +68,7 @@
 #include <utility>
 #include <vector>
 
+#include "cad/geom/outline_ring.hpp"
 #include "cad/lang/ast.hpp"
 #include "cad/lang/parser.hpp"
 #include "cad/model/op_args.hpp"
@@ -83,16 +97,24 @@ inline bool is_sketch_profile(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
   return callee.kind == cad::lang::ExprKind::Name && callee.text == "sketch";
 }
 
-// The op's `profile sketch(<name>)` — the closed loop of the sketch written above the op in the same
-// block under that name, as a polygon of the loop's solved points in millimetres.
-// Inputs: ctx the run context (ctx.tree the parsed file, ctx.params the parameters visible to the
-// sketch's expressions, ctx.file_factor file_units' factor, ctx.setups and ctx.tol what
-// solve_op_sketch takes) and op the using op block's statement id.
-// On success error == none, points the loop's solved points in loop order (at least 3), stmt the
-// profile statement, expr 0 and eval default. On failure points is empty, stmt is the profile
-// statement (the op for missing, the second profile statement for duplicate) and expr is the node
-// each ProfileError names. Steps, the first failure ending the call (tree = *ctx.tree, c the
-// argument's Call node, whose children are {callee, arg0, ...}):
+// What walk_sketch found. On success error == none, stmt the profile statement, expr the sketch's
+// name, solved the solved sketch and loop its closed loop; on failure error, stmt and expr say what to
+// fix, and solved and loop are unspecified — a step 6 failure leaves solved holding what
+// solve_op_sketch returned, a step 7 failure loop holding what sketch_loop returned — so callers must
+// not read them.
+struct SketchWalk {
+  ProfileError error = ProfileError::none;
+  cad::lang::StmtId stmt = 0;  // the profile statement (the op for missing, the second profile
+                               // statement for duplicate), as read_sketch_polygon's stmt
+  cad::lang::ExprId expr = 0;  // the node at fault; on success the sketch's name (name_expr), so a
+                               // caller that refuses the loop can name the sketch
+  SolvedSketch solved;         // on success, the sketch as solve_op_sketch gave it
+  SketchLoop loop;             // on success, its closed loop as sketch_loop gave it
+};
+
+// The first seven steps of read_sketch_polygon, shared with read_sketch_outline so the two readers
+// cannot drift apart. Inputs: ctx and op as for read_sketch_polygon. Steps, the first failure ending
+// the call (tree = *ctx.tree, c the argument's Call node, whose children are {callee, arg0, ...}):
 //   1. a = find_arg(tree, op, "profile"); duplicate for ArgError::duplicate, else missing, with
 //      a.stmt. From here on stmt = a.stmt in every result.
 //   2. With s = tree.statements[a.stmt]: bad_form (expr 0) unless s.args.size() == 1, !s.has_value,
@@ -107,18 +129,13 @@ inline bool is_sketch_profile(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 //      String with text == name. None, or no block holds the op: unknown_sketch, expr = name_expr.
 //   6. solved = solve_op_sketch(ctx, the sketch's statement id): sketch_failed, expr = name_expr,
 //      for any SolvedSketchError.
-//   7. lp = sketch_loop(solved.points.size(), solved.lines): sketch_empty, sketch_open,
+//   7. loop = sketch_loop(solved.points.size(), solved.lines): sketch_empty, sketch_open,
 //      sketch_branching, sketch_split or sketch_too_few for the SketchLoopError of the same name,
 //      expr = name_expr.
-//   8. sketch_arc (expr = name_expr) if any k of lp.edges has solved.lines[k].arc: a loop holding an
-//      arc cannot be a polygon yet (D-055 point 9). After step 7 so the loop's own errors come first.
-//   9. points = solved.points[i].mm for each i of lp.points, in that order.
-// Precondition: op and every id reachable from it index the tree's vectors (the parser guarantees
-// it), and ctx is as OpContext documents. Not checked.
-// Cost: one find_arg, one walk of the block holding the op, one solve_op_sketch and one sketch_loop.
-// Reads its inputs only.
-inline PolygonResult read_sketch_polygon(const OpContext& ctx, cad::lang::StmtId op) {
-  PolygonResult out;
+// On success error == none and expr = name_expr. Precondition and cost: as read_sketch_polygon. Reads
+// its inputs only.
+inline SketchWalk walk_sketch(const OpContext& ctx, cad::lang::StmtId op) {
+  SketchWalk out;
   const cad::lang::SyntaxTree& tree = *ctx.tree;
   // 1. the profile statement
   const ArgStmt a = find_arg(tree, op, "profile");
@@ -192,17 +209,17 @@ inline PolygonResult read_sketch_polygon(const OpContext& ctx, cad::lang::StmtId
     return out;
   }
   // 6
-  const SolvedSketch solved = solve_op_sketch(ctx, sketch);
-  if (solved.error != SolvedSketchError::none) {
+  out.solved = solve_op_sketch(ctx, sketch);
+  if (out.solved.error != SolvedSketchError::none) {
     out.error = ProfileError::sketch_failed;
     out.expr = name_expr;
     return out;
   }
   // 7
-  const SketchLoop lp = sketch_loop(solved.points.size(), solved.lines);
-  if (lp.error != SketchLoopError::none) {
+  out.loop = sketch_loop(out.solved.points.size(), out.solved.lines);
+  if (out.loop.error != SketchLoopError::none) {
     ProfileError e = ProfileError::none;
-    switch (lp.error) {
+    switch (out.loop.error) {
     case SketchLoopError::none:
       break;
     case SketchLoopError::empty:
@@ -225,19 +242,103 @@ inline PolygonResult read_sketch_polygon(const OpContext& ctx, cad::lang::StmtId
     out.expr = name_expr;
     return out;
   }
-  // 8
-  for (const std::size_t k : lp.edges) {
-    if (solved.lines[k].arc) {
+  out.expr = name_expr;
+  return out;
+}
+
+// The op's `profile sketch(<name>)` — the closed loop of the sketch written above the op in the same
+// block under that name, as a polygon of the loop's solved points in millimetres.
+// Inputs: ctx the run context (ctx.tree the parsed file, ctx.params the parameters visible to the
+// sketch's expressions, ctx.file_factor file_units' factor, ctx.setups and ctx.tol what
+// solve_op_sketch takes) and op the using op block's statement id.
+// On success error == none, points the loop's solved points in loop order (at least 3), stmt the
+// profile statement, expr 0 and eval default. On failure points is empty, stmt is the profile
+// statement (the op for missing, the second profile statement for duplicate) and expr is the node
+// each ProfileError names. Steps, the first failure ending the call:
+//   1. w = walk_sketch(ctx, op) — its steps 1 to 7, quoted above that function: the profile
+//      statement, its form, the name, the sketch it names, its solve and its closed loop. error, stmt
+//      and expr are copied from w and the call ends on any error.
+//   2. sketch_arc (expr = w.expr) if any k of w.loop.edges has w.solved.lines[k].arc: a loop holding
+//      an arc cannot be a polygon yet (D-055 point 9). After the loop's steps so those come first.
+//   3. expr = 0 and points = w.solved.points[i].mm for each i of w.loop.points, in that order.
+// Precondition: op and every id reachable from it index the tree's vectors (the parser guarantees
+// it), and ctx is as OpContext documents. Not checked.
+// Cost: as walk_sketch, plus O(loop points). Reads its inputs only.
+inline PolygonResult read_sketch_polygon(const OpContext& ctx, cad::lang::StmtId op) {
+  PolygonResult out;
+  const SketchWalk w = walk_sketch(ctx, op);
+  out.error = w.error;
+  out.stmt = w.stmt;
+  out.expr = w.expr;
+  if (w.error != ProfileError::none) return out;
+  // 2
+  for (const std::size_t k : w.loop.edges) {
+    if (w.solved.lines[k].arc) {
       out.error = ProfileError::sketch_arc;
-      out.expr = name_expr;
+      out.expr = w.expr;
       return out;
     }
   }
-  // 9
+  // 3
+  out.expr = 0;
   std::vector<std::array<double, 2>> points;
-  points.reserve(lp.points.size());
-  for (const std::size_t i : lp.points) points.push_back(solved.points[i].mm);
+  points.reserve(w.loop.points.size());
+  for (const std::size_t i : w.loop.points) points.push_back(w.solved.points[i].mm);
   out.points = std::move(points);
+  return out;
+}
+
+// The result of read_sketch_outline. On success error == none, edges the outline's edges in loop
+// order, stmt the profile statement and expr 0; on failure error, stmt and expr say what to fix and
+// edges is empty.
+struct OutlineResult {
+  ProfileError error = ProfileError::none;
+  std::vector<cad::geom::OutlineEdge> edges;  // in loop order; empty on error
+  cad::lang::StmtId stmt = 0;                 // the profile statement (as for PolygonResult)
+  cad::lang::ExprId expr = 0;                 // the node at fault; 0 on success
+};
+
+// The op's `profile sketch(<name>)` as the outline of lines and arcs that its closed loop describes:
+// the edges a ring of the sketch is built from, arc and all. Unlike a PolygonResult this carries an
+// arc's center and the way the loop passes it, which a polygon's corners cannot (D-056 point 1).
+// Inputs: ctx and op as for read_sketch_polygon.
+// Steps: w = walk_sketch(ctx, op) (its steps 1 to 7; error, stmt and expr are copied from w and the
+// call ends on any error, with no edges — an arc is not one of them). Otherwise expr = 0 and for
+// k = 0 .. w.loop.points.size() - 1, with el = w.solved.lines[w.loop.edges[k]], one edge:
+//   - start = the solved point w.solved.points[w.loop.points[k]].mm, as {mm[0], mm[1]};
+//   - a line: arc false, center and ccw left at their defaults;
+//   - an arc: arc true, center = the solved point w.solved.points[el.c].mm, and
+//     ccw = (el.p == w.loop.points[k]): the walk passes the arc from its first point to its second,
+//     which is the arc's own anticlockwise direction (D-055); otherwise it passes it backwards,
+//     clockwise.
+// So edge k runs from start to edge k + 1's start (the last back to the first), and nothing here
+// checks that it does, that the edges cross, or which way round the outline goes — that is
+// cad/geom/outline_ring.hpp's. An outline of lines only is fine: every edge is a line, at the
+// polygon's points. Nothing is compared with a tolerance.
+// Precondition: as read_sketch_polygon. Cost: as walk_sketch, plus O(loop points). Reads its inputs
+// only.
+inline OutlineResult read_sketch_outline(const OpContext& ctx, cad::lang::StmtId op) {
+  OutlineResult out;
+  const SketchWalk w = walk_sketch(ctx, op);
+  out.error = w.error;
+  out.stmt = w.stmt;
+  out.expr = w.expr;
+  if (w.error != ProfileError::none) return out;
+  out.expr = 0;
+  out.edges.reserve(w.loop.points.size());
+  for (std::size_t k = 0; k < w.loop.points.size(); ++k) {
+    const SketchLine& el = w.solved.lines[w.loop.edges[k]];
+    const std::array<double, 2>& mm = w.solved.points[w.loop.points[k]].mm;
+    cad::geom::OutlineEdge e;
+    e.start = {mm[0], mm[1]};
+    if (el.arc) {
+      const std::array<double, 2>& cm = w.solved.points[el.c].mm;
+      e.arc = true;
+      e.center = {cm[0], cm[1]};
+      e.ccw = (el.p == w.loop.points[k]);
+    }
+    out.edges.push_back(e);
+  }
   return out;
 }
 
