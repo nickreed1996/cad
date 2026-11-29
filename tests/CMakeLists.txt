@@ -1285,3 +1285,4 @@ cad_add_test(sketch_line_constraints SOURCES unit/sketch/line_constraints_test.c
 cad_add_test(model_sketch_line_constraints SOURCES unit/model/sketch_line_constraints_reader_test.cpp REQUIRES agent-notes/T-383.md agent-notes/T-384.md)
 cad_add_test(model_build_sketch_lines SOURCES unit/model/build_sketch_lines_test.cpp REQUIRES agent-notes/T-379.md agent-notes/T-383.md agent-notes/T-384.md agent-notes/T-385.md)
 cad_add_test(model_build_sketch_arcs SOURCES unit/model/build_sketch_arcs_test.cpp REQUIRES src/cad/model/profile_sketch.hpp agent-notes/T-379.md agent-notes/T-385.md agent-notes/T-386.md agent-notes/T-387.md agent-notes/T-388.md agent-notes/T-389.md agent-notes/T-390.md agent-notes/T-391.md)
+cad_add_test(model_build_sketch_extrude_arcs SOURCES unit/model/build_sketch_extrude_arcs_test.cpp REQUIRES src/cad/ops/extrude_outline.hpp agent-notes/T-391.md agent-notes/T-394.md agent-notes/T-395.md agent-notes/T-396.md agent-notes/T-398.md)
