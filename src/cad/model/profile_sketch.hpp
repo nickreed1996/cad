@@ -48,6 +48,10 @@
 // sketch the same way and report the same errors at the same statement and expression, and two copies
 // of those steps would drift apart.
 //
+// Why step 5 is its own function, find_op_sketch: the rule it applies — a sketch named in an op is the
+// `op sketch "<name>"` written above it in the same block — is D-057 point 1, which the curve of a
+// pattern follows too, so both readers call the one function.
+//
 // Why nothing here looks at the outline itself: read_sketch_polygon leaves the polygon to the builder
 // that follows it, as `profile polygon(...)` does, and read_sketch_outline leaves its edges to
 // cad/geom/outline_ring.hpp, which does its own checks on them.
@@ -65,6 +69,7 @@
 #include <array>
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -112,6 +117,58 @@ struct SketchWalk {
   SketchLoop loop;             // on success, its closed loop as sketch_loop gave it
 };
 
+// What find_op_sketch found: found, and on success stmt the statement of the sketch it found. stmt is
+// 0 when not found.
+struct SketchFind {
+  bool found = false;
+  cad::lang::StmtId stmt = 0;  // the sketch's `op sketch` statement when found; else 0
+};
+
+// The `op sketch "<name>"` that an op uses: D-057 point 1 — the curve of a pattern and the profile of
+// an op name a sketch by the same rule, so the rule lives here rather than in each reader.
+// Inputs: tree the parsed file, op the using op's statement id and name the sketch's name.
+// Steps:
+//   1. the block that holds op: the first statement b of tree.statements, in order, whose body holds
+//      op. None: not found.
+//   2. in that block's body, in order, up to (not including) op itself: the first statement o with
+//      o.keyword == "op", o.args.size() == 2, args[0] a Name with text "sketch" and args[1] a String
+//      with text == name. That one is found, stmt = its id. None before op: not found.
+// Only the block holding op is searched (step 1 stops at the first block that holds it): a sketch of
+// another part is not this part's. Above the op only, because a sketch is solved where it is written
+// and an op can use only what the file has already said (D-050). The first match wins; two sketches
+// of one name are the op list's error (unique op names), not this function's.
+// Returns {false, 0} when there is no such statement, {true, its id} when there is.
+// Cost: O(statements + block length). Reads its inputs only.
+inline SketchFind find_op_sketch(const cad::lang::SyntaxTree& tree, cad::lang::StmtId op,
+                                 std::string_view name) {
+  SketchFind out;
+  for (const cad::lang::Statement& b : tree.statements) {
+    const std::vector<cad::lang::StmtId>& body = b.body;
+    bool holds = false;
+    for (const cad::lang::StmtId id : body) {
+      if (id == op) {
+        holds = true;
+        break;
+      }
+    }
+    if (!holds) continue;
+    for (const cad::lang::StmtId id : body) {
+      if (id == op) break;
+      const cad::lang::Statement& o = tree.statements[id];
+      if (o.keyword != "op" || o.args.size() != 2u) continue;
+      const cad::lang::Expr& kind = tree.exprs[o.args[0]];
+      if (kind.kind != cad::lang::ExprKind::Name || kind.text != "sketch") continue;
+      if (tree.exprs[o.args[1]].kind != cad::lang::ExprKind::String) continue;
+      if (tree.exprs[o.args[1]].text != name) continue;
+      out.found = true;
+      out.stmt = id;
+      break;
+    }
+    break;
+  }
+  return out;
+}
+
 // The first seven steps of read_sketch_polygon, shared with read_sketch_outline so the two readers
 // cannot drift apart. Inputs: ctx and op as for read_sketch_polygon. Steps, the first failure ending
 // the call (tree = *ctx.tree, c the argument's Call node, whose children are {callee, arg0, ...}):
@@ -123,10 +180,8 @@ struct SketchWalk {
 //   4. bad_args (expr = s.args[0]) unless the call has exactly one argument
 //      (c.children.size() == 2), that argument has no name (c.arg_names[0] is empty) and it is a
 //      Name. name is that Name's text and name_expr = c.children[1].
-//   5. The sketch: the first statement b of tree.statements whose body contains op is the block that
-//      holds the op; walking b's body in order and stopping at op, the sketch is a statement before
-//      it with keyword "op", exactly two arguments, args[0] a Name with text "sketch" and args[1] a
-//      String with text == name. None, or no block holds the op: unknown_sketch, expr = name_expr.
+//   5. sf = find_op_sketch(tree, op, name), quoted above that function: the sketch written above the
+//      op in the block that holds the op. !sf.found: unknown_sketch, expr = name_expr.
 //   6. solved = solve_op_sketch(ctx, the sketch's statement id): sketch_failed, expr = name_expr,
 //      for any SolvedSketchError.
 //   7. loop = sketch_loop(solved.points.size(), solved.lines): sketch_empty, sketch_open,
@@ -177,39 +232,14 @@ inline SketchWalk walk_sketch(const OpContext& ctx, cad::lang::StmtId op) {
   }
   const std::string name(tree.exprs[name_expr].text);
   // 5
-  bool found = false;
-  cad::lang::StmtId sketch = 0;
-  for (const cad::lang::Statement& b : tree.statements) {
-    const std::vector<cad::lang::StmtId>& body = b.body;
-    bool holds = false;
-    for (const cad::lang::StmtId id : body) {
-      if (id == op) {
-        holds = true;
-        break;
-      }
-    }
-    if (!holds) continue;
-    for (const cad::lang::StmtId id : body) {
-      if (id == op) break;
-      const cad::lang::Statement& o = tree.statements[id];
-      if (o.keyword != "op" || o.args.size() != 2u) continue;
-      const cad::lang::Expr& kind = tree.exprs[o.args[0]];
-      if (kind.kind != cad::lang::ExprKind::Name || kind.text != "sketch") continue;
-      if (tree.exprs[o.args[1]].kind != cad::lang::ExprKind::String) continue;
-      if (tree.exprs[o.args[1]].text != name) continue;
-      sketch = id;
-      found = true;
-      break;
-    }
-    break;
-  }
-  if (!found) {
+  const SketchFind sf = find_op_sketch(tree, op, name);
+  if (!sf.found) {
     out.error = ProfileError::unknown_sketch;
     out.expr = name_expr;
     return out;
   }
   // 6
-  out.solved = solve_op_sketch(ctx, sketch);
+  out.solved = solve_op_sketch(ctx, sf.stmt);
   if (out.solved.error != SolvedSketchError::none) {
     out.error = ProfileError::sketch_failed;
     out.expr = name_expr;
