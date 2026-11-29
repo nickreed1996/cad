@@ -28,7 +28,7 @@
 //
 // The build dispatches on OpKind::pocket and calls this once per op; that build task comes later.
 //
-// Five paths. The profile shape decides first: the four readers are asked in turn — read_rect answers
+// Six paths. The profile shape decides first: the four readers are asked in turn — read_rect answers
 // unknown_shape for a profile that is not a rect, read_circle then takes the statement and answers
 // unknown_shape for a profile that is not a circle, then read_slot and then read_polygon_or_sketch
 // each answer unknown_shape the same way for a shape that is not their own — and a shape none of them
@@ -37,7 +37,10 @@
 // whose outline is the points the file lists — or, for `profile sketch(<name>)`, the outline of the
 // sketch named there (see below) — cut by polygon_pocket, or by rounded_polygon_pocket when the op has
 // a corner_radius statement; a `rect` is cut by one of two methods, and
-// corner_radius decides which. Without corner_radius the pocket has square corners:
+// corner_radius decides which. A sixth path opens when the sketch's loop holds an arc: the profile
+// reader answers sketch_arc, read_sketch_outline reads the loop's edges of lines and arcs instead,
+// and outline_pocket cuts them and polygon_roles names the faces the cut makes (see below).
+// Without corner_radius the pocket has square corners:
 // pocket (T-125) subtracts a box tool with the planar boolean, and its result is named like any
 // boolean op — carry_names and split_names through
 // name_boolean_result (run_ops.hpp). With corner_radius the two corner walls of each corner are
@@ -74,12 +77,23 @@
 // under the file's edge from point k to point k + 1, the closing edge last, and the numbers follow the
 // file whichever way round its points are listed and whichever side of the part is cut.
 //
-// Why `profile sketch(<name>)` needs no path of its own: read_polygon_or_sketch answers it with the
-// polygon of the solved sketch of that name, written above this op in the same block (D-050), and
-// everything above applies to that outline as to an inline polygon — corner_radius rounds it, the walls
-// are numbered along it, and the checks of the polygon builder are its checks. For a sketch the outline
-// runs as its lines are walked from the first line (sketch_loop), so wall[1] is the wall under the
-// sketch's first line.
+// Why `profile sketch(<name>)` needs no path of its own while its loop holds no arc:
+// read_polygon_or_sketch answers it with the polygon of the solved sketch of that name, written above
+// this op in the same block (D-050), and everything above applies to that outline as to an inline
+// polygon — corner_radius rounds it, the walls are numbered along it, and the checks of the polygon
+// builder are its checks. For a sketch the outline runs as its lines are walked from the first line
+// (sketch_loop), so wall[1] is the wall under the sketch's first line.
+//
+// Why a loop that holds an arc goes to outline_pocket: a polygon's corners cannot carry an arc, so
+// read_polygon_or_sketch answers sketch_arc and read_sketch_outline reads the loop's edges instead —
+// every line and arc, with each arc's center and the way the loop passes it (D-056 point 1). Such a
+// pocket is the recess of that outline when every arc bulges out of the pocket: floor `floor`, and the
+// walls wall[k] along the loop, a plane under a line and a cylinder under an arc, wall[k] under the
+// loop's k-th edge (D-056 point 5). corner_radius with such a profile is refused as sketch_arc, not
+// ignored: this op has no fillet between a line and an arc yet. An arc that turns into the pocket is
+// outline_pocket's own refusal, clockwise_arc, reported at the op. The polygon reader stays first, so a
+// sketch of lines only stays the polygon it was — the same names and the same corner_radius as the
+// inline polygon listing the same points — and only sketch_arc sends the op to the outline.
 //
 // Why `corner_radius 0` is an error rather than a way to write square corners: op_length accepts only
 // a finite length > 0, so there is one way to say square corners — leave the statement out. Only a
@@ -144,6 +158,7 @@
 #include "cad/model/profile_sketch.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/ops/face_mill.hpp"
+#include "cad/ops/outline_pocket.hpp"
 #include "cad/ops/pocket.hpp"
 #include "cad/ops/polygon_pocket.hpp"
 #include "cad/ops/recess_op.hpp"
@@ -256,13 +271,27 @@ inline RunResult run_pocket(PartState& state, const OpContext& ctx, const OpReco
   CircleResult circle;
   RectResult slot;
   PolygonResult poly;
+  OutlineResult outline;
+  bool is_outline = false;
   if (rect.error == ProfileError::unknown_shape) {
     circle = read_circle(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
     if (circle.error == ProfileError::unknown_shape) {
       slot = read_slot(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
       if (slot.error == ProfileError::unknown_shape) {
         poly = read_polygon_or_sketch(ctx, op.stmt);
-        if (poly.error != ProfileError::none) {
+        if (poly.error == ProfileError::sketch_arc) {
+          // The sketch's loop holds an arc: the polygon reader cannot take it, the outline
+          // reader can. Its failure, if any, is reported the way the polygon's was.
+          outline = read_sketch_outline(ctx, op.stmt);
+          if (outline.error != ProfileError::none) {
+            out.error = RunError::profile;
+            out.profile = outline.error;
+            out.stmt = outline.stmt;
+            out.expr = outline.expr;
+            return out;
+          }
+          is_outline = true;
+        } else if (poly.error != ProfileError::none) {
           out.error = RunError::profile;
           out.profile = poly.error;
           out.stmt = poly.stmt;
@@ -330,6 +359,15 @@ inline RunResult run_pocket(PartState& state, const OpContext& ctx, const OpReco
     out.expr = 0;
     return out;
   }
+  // 4c. an outline's profile is the sketch's loop; this op has no fillet between a line and an arc,
+  // so a corner_radius that read has nothing to round. The refusal is the profile reader's own.
+  if (is_outline && cr.error == ArgError::none) {
+    out.error = RunError::profile;
+    out.profile = ProfileError::sketch_arc;
+    out.stmt = poly.stmt;
+    out.expr = poly.expr;
+    return out;
+  }
   // 5. the access direction of the op's setup.
   const cad::math::Vec3 access = ctx.setups[s.index].access;
   if (is_circle) {
@@ -370,6 +408,26 @@ inline RunResult run_pocket(PartState& state, const OpContext& ctx, const OpReco
     std::vector<std::string> names =
         recess_names(state.names, op.name, cad::ops::slot_roles(rs.body, rs.topo));
     state.body = std::move(rs.body);
+    state.names = std::move(names);
+    return out;
+  }
+  if (is_outline) {
+    // 5e. the outline: the recess of the sketch's loop, arc and all. The walls are numbered by the
+    // loop's edge order as a polygon's are, wall[k] under the loop's k-th edge, whether that wall is a
+    // plane or a cylinder. An arc that turns into the pocket is the recess op's own refusal.
+    const cad::ops::RecessOpResult ro =
+        cad::ops::outline_pocket(state.body, access,
+                                 std::span<const cad::geom::OutlineEdge>(outline.edges), d.mm,
+                                 ctx.tol);
+    if (ro.error != cad::ops::RecessOpError::none) {
+      out.error = RunError::recess;
+      out.op_error = static_cast<std::uint8_t>(ro.error);
+      out.stmt = op.stmt;
+      return out;
+    }
+    std::vector<std::string> names = recess_names(
+        state.names, op.name, cad::ops::polygon_roles(ro.body, ro.topo, ro.reversed));
+    state.body = std::move(ro.body);
     state.names = std::move(names);
     return out;
   }
