@@ -152,7 +152,8 @@ inline bool op_takes(OpKind kind, std::string_view keyword) noexcept {
     case OpKind::sketch: {
       static constexpr std::string_view kSketch[] = {
           "point", "line", "fix", "coincident", "horizontal", "vertical",
-          "distance", "was", "parallel", "perpendicular", "equal", "angle"};
+          "distance", "was", "parallel", "perpendicular", "equal", "angle",
+          "arc", "radius", "tangent"};
       for (std::string_view known : kSketch) {
         if (known == keyword) return true;
       }
