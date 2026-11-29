@@ -99,6 +99,7 @@ enum class ProfileError : std::uint8_t {
   sketch_branching,  // a point of the sketch is on more than two lines (expr = the name)
   sketch_split,      // the sketch's lines make more than one loop (expr = the name)
   sketch_too_few,    // the sketch's loop has fewer than three points (expr = the name)
+  sketch_arc,        // the sketch's loop holds an arc, which this profile cannot be yet (expr = the name)
 };
 
 // On success error == none, center and size the rectangle's values in mm (index 0 the first component
