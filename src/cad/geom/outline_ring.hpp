@@ -23,8 +23,10 @@
 //   6 bad_arc: an arc whose start is not further than tol from its center, or whose ends are not at
 //     one radius within tol (r0 = |start - center|, r1 = |end - center|; bad_arc unless
 //     r0 > tol and |r0 - r1| <= tol).
-//   7 (the crossing test goes here in a later task, once T-392's meeting points exist).
-//   8 the edges, by detail::outline_edges below.
+//   7 the edges, by detail::outline_edges below.
+//   8 crossing: detail::ring_crosses finds two edges meeting anywhere except at the vertex two
+//     neighbours share. The ring is tested in input order, before any reversal; the geometry is the
+//     same either way.
 //   9 degenerate: ring_area of the ring is not finite, or is neither positive nor negative.
 //  10 with area > 0 the ring is the result (reversed false); with area < 0 the outline runs clockwise
 //     and the reversed edge list is built and turned into the ring (reversed true).
@@ -32,6 +34,12 @@
 // Why (for the documentation): D-056 — the Ring must be anticlockwise and the faces are named by the
 // file's edges, so the caller needs to know whether the outline was turned round. polygon_ring's rule
 // (first point stays first) is kept so the two constructors agree.
+//
+// Why the crossing check (D-056 point 3): a ring that crosses itself is not a profile, and the recess
+// and prism code would make a body that is not valid. polygon_ring refuses it for lines; this is the
+// same rule for arcs, and — as there — any meeting that is not the shared vertex is a crossing, even a
+// touch. A neighbour pair is excused because a line tangent to an arc (a slot's side) meets it at the
+// shared vertex and nowhere else.
 //
 // The radius is the start's distance from the center, and the start points are stored rather than
 // computed from the center and an angle, so neighbouring edges share their vertex bit for bit
@@ -41,8 +49,9 @@
 // put t0 in [0, 2 pi) as ring2.hpp requires. Lengths are compared with the caller's tol (AGENTS.md
 // rule 4); the straight-corner test between two lines stays exact, as in polygon_ring.
 //
-// Cost: O(n) for the checks and the ring, plus the O(edges) of ring_area. Pure, holds no state and is
-// safe to call from several threads at once.
+// Cost: O(n) for the checks and the ring, O(n^2) for the crossing test (sketches have tens of edges),
+// plus the O(edges) of ring_area. Pure, holds no state and is safe to call from several threads at
+// once.
 #pragma once
 
 #include <cmath>
@@ -51,6 +60,8 @@
 #include <span>
 #include <vector>
 
+#include "cad/geom/arc_extent.hpp"
+#include "cad/geom/meet2.hpp"
 #include "cad/geom/polygon_ring.hpp"
 #include "cad/geom/ring2.hpp"
 #include "cad/math/point2.hpp"
@@ -126,6 +137,108 @@ inline Ring outline_edges(std::span<const OutlineEdge> e) {
   return ring;
 }
 
+// Are the two points no further than tol apart: with dx = p.x - q.x and dy = p.y - q.y, whether
+// sqrt(dx * dx + dy * dy) <= tol. tol is the caller's length tolerance, in sketch units. A point whose
+// coordinate is not finite gives false, since neither comparison holds.
+inline bool near(cad::math::Point2 p, cad::math::Point2 q, double tol) {
+  const double dx = p.x - q.x;
+  const double dy = p.y - q.y;
+  return std::sqrt(dx * dx + dy * dy) <= tol;
+}
+
+// Is the point p on the ring arc A, whichever way round A runs? The angle is atan2 of p about A's
+// center; on_arc wants an anticlockwise range, so a clockwise arc (t1 < t0) has its ends swapped.
+// on_arc errs wide by 1e-9 rad, so a point level with one of A's ends counts as on it. A point whose
+// coordinates are not finite gives false.
+inline bool on_ring_arc(const RingEdge& A, cad::math::Point2 p) {
+  const double s = std::atan2(p.y - A.center.y, p.x - A.center.x);
+  return A.t1 > A.t0 ? on_arc(s, A.t0, A.t1) : on_arc(s, A.t1, A.t0);
+}
+
+// Is p on the arc A away from both of A's ends: on_ring_arc, and not within tol of A.start nor of
+// `end` (A's own end point, which the caller has already). tol is the caller's length tolerance. Used
+// for two arcs of one circle, where an overlap is only excused at a shared vertex.
+inline bool inside_arc(const RingEdge& A, cad::math::Point2 end, cad::math::Point2 p, double tol) {
+  if (near(p, A.start, tol) || near(p, end, tol)) {
+    return false;
+  }
+  return on_ring_arc(A, p);
+}
+
+// Does the ring's outline meet itself anywhere other than at the vertex two neighbours share
+// (D-056 point 3)? For every pair of edges i < j, with A = edge i, B = edge j, an edge's end being the
+// next edge's start, two kinds of meeting are excused: `next` when j == i + 1 (A's end is B's start)
+// and `wrap` when i == 0 and j == n - 1 (A's start is B's end; with n == 2 both hold), so a point is
+// excused when it is within tol of A's end in the first case or of A.start in the second. Two lines
+// that are not neighbours are tested with detail::segments_touch, which counts a touch as a meeting;
+// neighbours are skipped, since two lines that turn meet only at their shared vertex (step 5 of
+// outline_ring refused a corner that does not turn). A line and an arc use segment_circle, two arcs
+// circle_circle: any meeting point of the carriers that is on both edges and not excused gives true.
+// Two arcs of one circle have no isolated meeting points; there, one of the two ends and the middle
+// of each arc lying inside the other (inside_arc) is an overlap, and overlap happens exactly when one
+// of those points lies inside the other arc. Returns false when no pair meets.
+//
+// A line tangent to an arc at the shared vertex (a slot's side) is found by segment_circle within tol
+// and excused there. Cost: O(n^2) pairs, O(1) each. Pure.
+inline bool ring_crosses(const Ring& ring, double tol) {
+  const std::size_t n = ring.edges.size();
+  for (std::size_t i = 0; i + 1 < n; ++i) {
+    for (std::size_t j = i + 1; j < n; ++j) {
+      const RingEdge& A = ring.edges[i];
+      const RingEdge& B = ring.edges[j];
+      const cad::math::Point2 aend = ring.edges[(i + 1) % n].start;
+      const cad::math::Point2 bend = ring.edges[(j + 1) % n].start;
+      const bool next = (j == i + 1);
+      const bool wrap = (i == 0 && j == n - 1);
+      const auto shared = [&](cad::math::Point2 p) {
+        return (next && near(p, aend, tol)) || (wrap && near(p, A.start, tol));
+      };
+      if (!A.arc && !B.arc) {
+        if (next || wrap) {
+          continue;
+        }
+        if (segments_touch(A.start, aend, B.start, bend)) {
+          return true;
+        }
+        continue;
+      }
+      if (A.arc != B.arc) {
+        const RingEdge& L = A.arc ? B : A;
+        const RingEdge& C = A.arc ? A : B;
+        const cad::math::Point2 lend = A.arc ? bend : aend;
+        const Meet2 m = segment_circle(L.start, lend, C.center, C.radius, tol);
+        for (std::size_t k = 0; k < m.count; ++k) {
+          if (on_ring_arc(C, m.p[k]) && !shared(m.p[k])) {
+            return true;
+          }
+        }
+        continue;
+      }
+      const Meet2 m = circle_circle(A.center, A.radius, B.center, B.radius, tol);
+      if (m.same_circle) {
+        const double am = (A.t0 + A.t1) / 2.0;
+        const cad::math::Point2 amid{A.center.x + A.radius * std::cos(am),
+                                     A.center.y + A.radius * std::sin(am)};
+        const double bm = (B.t0 + B.t1) / 2.0;
+        const cad::math::Point2 bmid{B.center.x + B.radius * std::cos(bm),
+                                     B.center.y + B.radius * std::sin(bm)};
+        if (inside_arc(A, aend, B.start, tol) || inside_arc(A, aend, bend, tol) ||
+            inside_arc(A, aend, bmid, tol) || inside_arc(B, bend, A.start, tol) ||
+            inside_arc(B, bend, aend, tol) || inside_arc(B, bend, amid, tol)) {
+          return true;
+        }
+        continue;
+      }
+      for (std::size_t k = 0; k < m.count; ++k) {
+        if (on_ring_arc(A, m.p[k]) && on_ring_arc(B, m.p[k]) && !shared(m.p[k])) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 }  // namespace detail
 
 // The closed profile of an outline: e are the edges in loop order, each running from its start to the
@@ -136,9 +249,10 @@ inline Ring outline_edges(std::span<const OutlineEdge> e) {
 // > 0, too_few for fewer than 2 edges or for 2 edges with no arc, bad_point for a start or an arc's
 // center coordinate that is not finite, degenerate for an edge whose chord is no longer than tol, a
 // corner between two lines that does not turn, or an area that is zero or not finite, bad_arc for an
-// arc whose ends are not at one radius from its center within tol, or a radius no greater than tol.
-// The file header lists the checks in the order they end the call and does not yet test whether two
-// edges cross. Cost: O(n). Pure.
+// arc whose ends are not at one radius from its center within tol, or a radius no greater than tol,
+// or crossing for two edges that meet anywhere other than at the vertex two neighbours share.
+// The file header lists the checks in the order they end the call. Cost: O(n^2) for the crossing
+// test, O(n) for the rest. Pure.
 inline OutlineRing outline_ring(std::span<const OutlineEdge> e, double tol) {
   OutlineRing out;
   if (!std::isfinite(tol) || !(tol > 0.0)) {
@@ -203,8 +317,12 @@ inline OutlineRing outline_ring(std::span<const OutlineEdge> e, double tol) {
       return out;
     }
   }
-  // The crossing test goes here in a later task: it needs the meeting points of T-392.
   out.ring = detail::outline_edges(e);
+  if (detail::ring_crosses(out.ring, tol)) {
+    out.ring.edges.clear();
+    out.error = RingError::crossing;
+    return out;
+  }
   const double area = ring_area(out.ring);
   if (!std::isfinite(area) || (!(area > 0.0) && !(area < 0.0))) {
     out.ring.edges.clear();
