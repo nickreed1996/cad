@@ -94,6 +94,11 @@ endif()
 if(USAGE_BOM_MASS)
   string(REPLACE "cad bom [--] FILE" "cad bom [--mass] [--] FILE" usage "${usage}")
 endif()
+# With `cad render` (T-412) the usage gains its last line; tests/CMakeLists.txt passes USAGE_RENDER
+# once that task's notes exist.
+if(USAGE_RENDER)
+  string(APPEND usage "       cad render [-o OUT.png] [--view iso|top|front|right] [--size N] [--] FILE\n")
+endif()
 # With `cad diff --asm` (T-353) the diff usage line names the option; tests/CMakeLists.txt passes
 # USAGE_DIFF_ASM once that task's notes exist.
 if(USAGE_DIFF_ASM)
