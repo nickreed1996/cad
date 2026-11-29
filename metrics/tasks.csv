@@ -387,3 +387,4 @@ T-384,2026-11-28,S,1,pass,none,6396,Reader of the four line constraints in one r
 T-392,2026-11-28,S,1,pass,none,3357,Segment-circle and circle-circle meeting points from fixed formulas; one round
 T-385,2026-11-28,S,1,pass,none,4095,The build takes the four line constraints; one round; notes wrongly said op sketch has no runner
 T-387,2026-11-28,S,1,pass,none,5906,The arc row as an equal of its two radii and not_a_line; one round
+T-389,2026-11-28,S,1,pass,none,3848,A two-point loop with an arc passes too_few; one round
