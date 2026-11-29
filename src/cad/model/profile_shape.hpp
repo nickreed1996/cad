@@ -19,12 +19,14 @@
 //   slot             center, size
 //   circle           center, diameter
 //
-// The readers are asked in a fixed order: rect, slot, circle, polygon. A reader answers
+// The readers are asked in a fixed order: rect, slot, circle, polygon or sketch. A reader answers
 // ProfileError::unknown_shape when the profile is another shape, and that alone moves on to the
 // next reader; any other answer is the failure, so a `slot(...)` with a bad size is reported by
 // the slot reader rather than surfacing as "unknown shape" from the polygon reader after it.
-// The polygon reader is last, so its unknown_shape is a failure like any other: no reader is
-// left to ask.
+// The last reader is read_polygon_or_sketch, which answers for `profile polygon(...)` and for
+// `profile sketch(<name>)`: the latter gives kind polygon, or rounded_polygon when the op gives a
+// corner_radius, with the points of the solved sketch of that name written above the op (D-050).
+// It is last, so its unknown_shape is a failure like any other: no reader is left to ask.
 //
 // corner_radius is refused on a slot and a circle. A slot's ends and a circle are round by
 // definition, so the statement has nothing to round, and ignoring it would hide a mistake.
@@ -46,6 +48,7 @@
 #include "cad/model/profile.hpp"
 #include "cad/model/profile_circle.hpp"
 #include "cad/model/profile_polygon.hpp"
+#include "cad/model/profile_sketch.hpp"
 #include "cad/model/run_ops.hpp"
 
 namespace cad::model {
@@ -144,7 +147,7 @@ inline ProfileShape read_profile_shape(const OpContext& ctx, const OpRecord& op)
     }
   }
   if (!found) {
-    PolygonResult p = read_polygon(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
+    PolygonResult p = read_polygon_or_sketch(ctx, op.stmt);
     if (p.error != ProfileError::none) {
       return fail_profile(p.error, p.stmt, p.expr);
     }
