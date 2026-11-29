@@ -17,6 +17,7 @@
 //   rounded_polygon extrude_rounded_polygon(points, radius, ...)                the result's roles
 //   slot            extrude_slot(center, size, ...)                             the result's roles
 //   circle          extrude_circle(center, diameter, ...)                       the result's roles
+//   outline         extrude_outline(edges, ...)                                 the result's roles
 //
 // The kind alone picks the builder and only that kind's fields are read: a record whose `radius`
 // decided would let a stale field change the shape, so a rect with a leftover radius is a rect.
@@ -36,6 +37,7 @@
 #include "cad/model/profile_shape.hpp"
 #include "cad/ops/extrude.hpp"
 #include "cad/ops/extrude_circle.hpp"
+#include "cad/ops/extrude_outline.hpp"
 #include "cad/ops/extrude_rect.hpp"
 #include "cad/ops/extrude_roles.hpp"
 #include "cad/ops/extrude_rounded_polygon.hpp"
@@ -104,6 +106,12 @@ inline ProfileSolid profile_solid(const ProfileShape& s, std::uint8_t axis, doub
   }
   case ProfileKind::circle: {
     auto res = cad::ops::extrude_circle(s.center, s.diameter, axis, offset, height, tol);
+    if (res.error != ExtrudeError::none)
+      return ProfileSolid{res.error, cad::topo::Body{}, {}};
+    return ProfileSolid{ExtrudeError::none, std::move(res.body), std::move(res.roles)};
+  }
+  case ProfileKind::outline: {
+    auto res = cad::ops::extrude_outline(s.edges, axis, offset, height, tol);
     if (res.error != ExtrudeError::none)
       return ProfileSolid{res.error, cad::topo::Body{}, {}};
     return ProfileSolid{ExtrudeError::none, std::move(res.body), std::move(res.roles)};
