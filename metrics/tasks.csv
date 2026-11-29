@@ -397,3 +397,4 @@ T-394,2026-11-29,S,1,pass,none,6727,outline_ring refuses crossings of lines and 
 T-395,2026-11-29,S,2,pass,timeout,10045,Code complete in round 1; a notes-only second round finished it and fixed one comment
 T-396,2026-11-29,S,1,pass,none,6602,extrude_outline; one round; timed out after its notes; stale D-shape line from the task file fixed at merge
 T-400,2026-11-29,S,1,pass,none,6612,outline_pocket; one round; timed out with the test results line unwritten so filled in at merge
+T-402,2026-11-29,S,1,pass,none,4966,RingError names bad_tolerance and bad_arc; one round; a review script race fixed meanwhile
