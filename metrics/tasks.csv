@@ -390,3 +390,4 @@ T-387,2026-11-28,S,1,pass,none,5906,The arc row as an equal of its two radii and
 T-389,2026-11-28,S,1,pass,none,3848,A two-point loop with an arc passes too_few; one round
 T-390,2026-11-28,S,1,pass,none,5183,sketch_arc where a polygon profile is read; one round
 T-388,2026-11-29,S,2,pass,timeout,9005,Code complete in round 1; a notes-only second round finished it
+T-397,2026-11-29,S,1,pass,none,5558,make_ring_prism takes two edges with an arc; one round
