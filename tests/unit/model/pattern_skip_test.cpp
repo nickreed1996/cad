@@ -76,12 +76,12 @@ bool fails(std::string_view src, l::StmtId op, PatternError e, l::StmtId stmt, s
   return r.expr != 0u && r.expr < t.exprs.size() && t.exprs[r.expr].line == 5u && t.exprs[r.expr].column == col;
 }
 
-// True when error_name(E(i)) == want[i] for every i, and the names past the end are "unknown".
+// True when error_name(E(i)) == want[i] for every i, and a value far past the end is "unknown". (The
+// value right after all_skipped is not pinned: D-057's along_curve values follow it, T-406.)
 bool spelled(const std::vector<std::string_view>& want) {
   for (std::size_t i = 0; i < want.size(); ++i)
     if (m::error_name(static_cast<PatternError>(i)) != want[i]) return false;
-  return m::error_name(static_cast<PatternError>(want.size())) == "unknown" &&
-         m::error_name(static_cast<PatternError>(255)) == "unknown";
+  return m::error_name(static_cast<PatternError>(255)) == "unknown";
 }
 
 }  // namespace
