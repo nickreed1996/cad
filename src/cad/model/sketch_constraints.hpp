@@ -40,8 +40,21 @@
 //     keyword        kind       p        q        s        t        a
 //     "arc"          equal      center   from     center   to       mean drawn radius
 //
+// The two statements of D-055 that touch elements name two elements, never points, and only `radius`
+// takes a length. With an element's center c (an arc only) and its two ends p and q, and P the one
+// end the two named elements share:
+//
+//     keyword        kind            p        q       s       t         a
+//     "radius"       distance        c        p       0       0         the length
+//     "tangent"      perpendicular   p        q       c       P         mean drawn
+//     "tangent"      parallel        c        P       c       P         mean drawn
+//
+// `radius` takes the arc's own center and first end; `tangent` is the perpendicular row for a line
+// and an arc — the line's own ends first, whichever of the two was named first — and the parallel row
+// for two arcs, about each center.
+//
 // "point", "line" and "was" are skipped; any other keyword is an error. A statement with one of the
-// nine keywords above that is spelled otherwise is an error too, never a statement to skip. An `arc`
+// eleven keywords above that is spelled otherwise is an error too, never a statement to skip. An `arc`
 // statement is never skipped: it adds the row in the table above.
 //
 // Why each rule.
@@ -70,6 +83,18 @@
 //     a is the mean of the two drawn radii, so the row is a length like the others, and both radii
 //     drawn as zero gives no length at all (zero_lines) while one zero radius is fine, as for
 //     `equal`. The row is attributed to the arc statement, so a sketch that does not solve can name it.
+//   * D-055 point 5: the radius of an arc is the distance from its center to an end; the arc's own row
+//     (T-387) carries the other end along.
+//   * D-055 point 6: a line touches a circle where it is perpendicular to the radius there; two
+//     circles touch where their centers and the point are on one line. Both are D-054 rows, so the
+//     solver needs nothing new, and either way of touching (smoothly or turning back, outside or
+//     inside) satisfies the row: the drawing picks the branch, as for `angle`.
+//   * Exactly one shared end: with none the elements do not meet; with two (a line and an arc between
+//     the same two points) the point is ambiguous (not_touching).
+//   * A line from the center to P is the radius itself: the row would be the same segment twice, which
+//     the solver refuses (same_line). Two arcs about one center are one circle: the row would be zero
+//     whatever the points do (same_center).
+//   * The L of a tangent row is the mean of the two drawn lengths, which makes it a length (D-054).
 //   * The angle of `angle` runs counter-clockwise from the first line to the second, modulo 180
 //     degrees, so the open range (0, 180deg) says every angle once and 0 is `parallel`. A plain
 //     number is refused because the file's unit is a length unit, never an angle (as for `rotate` in
@@ -137,6 +162,10 @@ enum class SketchConstraintsError : std::uint8_t {
   bad_angle,         // 11 the angle in radians is not > 0 and < pi (expr = it)
   zero_lines,        // 12 both lines are drawn with zero length (expr 0)
   not_a_line,        // 13  an arc where a line is needed (expr = the arc's name)
+  not_an_arc,        // 14  a line where an arc is needed; for tangent, neither element is an arc
+                     //     (expr = the line's name; for tangent the second name)
+  not_touching,      // 15  the two elements of a tangent do not share exactly one end (expr = the second)
+  same_center,       // 16  two arcs of a tangent about the same center point (expr = the second)
 };
 
 // The result of collect_sketch_constraints. On success error == none, constraints and stmts hold one
@@ -174,7 +203,8 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 // file's units statement (see as_length). For each id of tree.statements[block].body, in order, with
 // s = tree.statements[same id] (direct children only):
 //   1. The keyword. "point", "line" and "was" are skipped. "parallel", "perpendicular", "equal" and
-//      "angle" are read by the two-line walk below and never reach steps 2 to 8. An "arc" statement is
+//      "angle" are read by the two-line walk below and never reach steps 2 to 8. "radius" and
+//      "tangent" are read by their own walks below and never reach steps 2 to 8. An "arc" statement is
 //      read here too and never reaches steps 2 to 8: bad_form with expr 0 unless some lines[A] has
 //      lines[A].stmt == the statement's id and lines[A].arc — the first such element, found by its
 //      statement rather than by counting, so the caller's list is what is used. Then, with the drawn
@@ -231,6 +261,39 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 //      hypot = sqrt(dx * dx + dy * dy) — the mean of the two drawn lengths. zero_lines with expr 0
 //      unless that mean is > 0.0.
 //   H. Append the constraint and the statement id.
+// The "radius" walk, for `radius <arc> <length>`, in the order below:
+//   1. bad_form with expr 0 if s has a value or a block, or s.args.size() != 2.
+//   2. With a = tree.exprs[s.args[0]]: bad_form with expr = s.args[0] unless a is a Name and
+//      is_line_name(a.text); with i = sketch_line_index(a.text, lines.size()), unknown_line with
+//      expr = s.args[0] when i == lines.size(), then not_an_arc with expr = s.args[0] unless
+//      lines[i].arc.
+//   3. The length, e = s.args[1], in millimetres exactly as step 7 reads a distance's: eval with
+//      expr = e and eval = r when r = evaluate(tree.exprs, e, params) is an error; not_length with
+//      expr = e when as_length(r.q, file_factor) is an error; not_positive with expr = e when its mm
+//      is not finite or not > 0.
+//   4. The constraint: kind distance, p = lines[i].c, q = lines[i].p, a = the length in mm, b = c = 0,
+//      appended with the statement's id.
+// The "tangent" walk, for `tangent <element> <element>`, in the order below. A name that is not a line
+// name or names no element fails as it does in the two-line walk (bad_form, then unknown_line, both
+// with expr = that name), but an arc is never refused there:
+//   1. bad_form with expr 0 if s has a value or a block, or s.args.size() != 2.
+//   2. For k = 0, then 1, with a = tree.exprs[s.args[k]]: bad_form with expr = s.args[k] unless a is a
+//      Name and is_line_name(a.text); with i_k = sketch_line_index(a.text, lines.size()), unknown_line
+//      with expr = s.args[k] when i_k == lines.size(). The first name is finished before the second is
+//      looked at.
+//   3. same_line with expr = s.args[1] when i_0 == i_1.
+//   4. E0 = lines[i_0], E1 = lines[i_1]. not_an_arc with expr = s.args[1] when neither is an arc.
+//   5. The shared ends: the points of {E0.p, E0.q} that are E1.p or E1.q. Unless there is exactly one:
+//      not_touching with expr = s.args[1]. P = that point. (An arc's center is not one of its ends.)
+//   6. With dist(i, j) = sqrt(dx * dx + dy * dy) over the drawn positions in millimetres:
+//      - one line Ln and one arc A, in either order: when the end of Ln that is not P is A.c,
+//        same_line with expr = s.args[1] — the line is the arc's own radius. Else kind perpendicular,
+//        p = Ln.p, q = Ln.q, s = A.c, t = P (the line first, whichever was named first) and
+//        L = (dist(Ln.p, Ln.q) + dist(A.c, P)) / 2.0.
+//      - two arcs: same_center with expr = s.args[1] when E0.c == E1.c. Else kind parallel, p = E0.c,
+//        q = P, s = E1.c, t = P and L = (dist(E0.c, P) + dist(E1.c, P)) / 2.0.
+//   7. zero_lines with expr 0 unless L > 0.0. a = L; b and c stay 0. Append the constraint and the
+//      statement's id.
 // The first failure stops the walk and returns that error with stmt the id of the statement being
 // read, expr as said above, and both vectors empty. After a walk with no failure error is none,
 // stmt and expr are 0 and eval is default.
@@ -354,6 +417,102 @@ inline SketchConstraintsResult collect_sketch_constraints(
           (std::sqrt(dx1 * dx1 + dy1 * dy1) + std::sqrt(dx2 * dx2 + dy2 * dy2)) / 2.0;
       if (!(mean > 0.0)) return fail(SketchConstraintsError::zero_lines, id, 0);
       con.a = mean;
+      out.constraints.push_back(con);
+      out.stmts.push_back(id);
+      continue;
+    } else if (s.keyword == "radius") {
+      if (s.has_value || s.has_block) return fail(SketchConstraintsError::bad_form, id, 0);
+      if (s.args.size() != 2u) return fail(SketchConstraintsError::bad_form, id, 0);
+      const cad::lang::ExprId rnx = s.args[0];
+      const cad::lang::Expr& rne = tree.exprs[rnx];
+      if (rne.kind != cad::lang::ExprKind::Name || !is_line_name(rne.text)) {
+        return fail(SketchConstraintsError::bad_form, id, rnx);
+      }
+      const std::size_t rli = sketch_line_index(rne.text, lines.size());
+      if (rli == lines.size()) return fail(SketchConstraintsError::unknown_line, id, rnx);
+      if (!lines[rli].arc) return fail(SketchConstraintsError::not_an_arc, id, rnx);
+      const cad::lang::ExprId rlx = s.args[1];
+      const EvalResult rr = evaluate(tree.exprs, rlx, params);
+      if (rr.error != EvalError::none) return fail(SketchConstraintsError::eval, id, rlx, rr);
+      const LengthResult rlen = as_length(rr.q, file_factor);
+      if (rlen.error != LengthError::none) return fail(SketchConstraintsError::not_length, id, rlx);
+      if (!std::isfinite(rlen.mm) || !(rlen.mm > 0.0)) {
+        return fail(SketchConstraintsError::not_positive, id, rlx);
+      }
+      cad::sketch::Constraint con{};
+      con.kind = cad::sketch::ConstraintKind::distance;
+      con.p = static_cast<std::uint32_t>(lines[rli].c);
+      con.q = static_cast<std::uint32_t>(lines[rli].p);
+      con.a = rlen.mm;
+      out.constraints.push_back(con);
+      out.stmts.push_back(id);
+      continue;
+    } else if (s.keyword == "tangent") {
+      if (s.has_value || s.has_block) return fail(SketchConstraintsError::bad_form, id, 0);
+      if (s.args.size() != 2u) return fail(SketchConstraintsError::bad_form, id, 0);
+      std::size_t tli[2] = {0, 0};
+      for (std::size_t k = 0; k < 2u; ++k) {
+        const cad::lang::ExprId tnx = s.args[k];
+        const cad::lang::Expr& tne = tree.exprs[tnx];
+        if (tne.kind != cad::lang::ExprKind::Name || !is_line_name(tne.text)) {
+          return fail(SketchConstraintsError::bad_form, id, tnx);
+        }
+        tli[k] = sketch_line_index(tne.text, lines.size());
+        if (tli[k] == lines.size()) return fail(SketchConstraintsError::unknown_line, id, tnx);
+      }
+      if (tli[0] == tli[1]) return fail(SketchConstraintsError::same_line, id, s.args[1]);
+      const SketchLine& el0 = lines[tli[0]];
+      const SketchLine& el1 = lines[tli[1]];
+      if (!el0.arc && !el1.arc) return fail(SketchConstraintsError::not_an_arc, id, s.args[1]);
+      const std::size_t p0 = static_cast<std::size_t>(el0.p);
+      const std::size_t q0 = static_cast<std::size_t>(el0.q);
+      const std::size_t p1 = static_cast<std::size_t>(el1.p);
+      const std::size_t q1 = static_cast<std::size_t>(el1.q);
+      std::size_t shared = 0;
+      std::size_t joint = 0;
+      for (std::size_t k = 0; k < 2u; ++k) {
+        const std::size_t end = (k == 0u) ? p0 : q0;
+        if (k == 1u && end == p0) continue;
+        if (end != p1 && end != q1) continue;
+        ++shared;
+        joint = end;
+      }
+      if (shared != 1u) return fail(SketchConstraintsError::not_touching, id, s.args[1]);
+      const auto drawn = [&](std::size_t from, std::size_t to) {
+        const double dx = points[to].mm[0] - points[from].mm[0];
+        const double dy = points[to].mm[1] - points[from].mm[1];
+        return std::sqrt(dx * dx + dy * dy);
+      };
+      cad::sketch::Constraint con{};
+      double tlen = 0.0;
+      if (el0.arc != el1.arc) {
+        const SketchLine& tln = el0.arc ? el1 : el0;
+        const SketchLine& tar = el0.arc ? el0 : el1;
+        const std::size_t tlp = static_cast<std::size_t>(tln.p);
+        const std::size_t tlq = static_cast<std::size_t>(tln.q);
+        const std::size_t tac = static_cast<std::size_t>(tar.c);
+        if (((tlp == joint) ? tlq : tlp) == tac) {
+          return fail(SketchConstraintsError::same_line, id, s.args[1]);
+        }
+        con.kind = cad::sketch::ConstraintKind::perpendicular;
+        con.p = static_cast<std::uint32_t>(tln.p);
+        con.q = static_cast<std::uint32_t>(tln.q);
+        con.s = static_cast<std::uint32_t>(tar.c);
+        con.t = static_cast<std::uint32_t>(joint);
+        tlen = (drawn(tlp, tlq) + drawn(tac, joint)) / 2.0;
+      } else {
+        const std::size_t c0 = static_cast<std::size_t>(el0.c);
+        const std::size_t c1 = static_cast<std::size_t>(el1.c);
+        if (c0 == c1) return fail(SketchConstraintsError::same_center, id, s.args[1]);
+        con.kind = cad::sketch::ConstraintKind::parallel;
+        con.p = static_cast<std::uint32_t>(el0.c);
+        con.q = static_cast<std::uint32_t>(joint);
+        con.s = static_cast<std::uint32_t>(el1.c);
+        con.t = static_cast<std::uint32_t>(joint);
+        tlen = (drawn(c0, joint) + drawn(c1, joint)) / 2.0;
+      }
+      if (!(tlen > 0.0)) return fail(SketchConstraintsError::zero_lines, id, 0);
+      con.a = tlen;
       out.constraints.push_back(con);
       out.stmts.push_back(id);
       continue;
