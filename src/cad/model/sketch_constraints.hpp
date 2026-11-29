@@ -34,8 +34,15 @@
 //     "equal"           equal           yes              no
 //     "angle"           angle           yes              yes
 //
+// An `arc <from> <to> <center>` statement (D-055) is not a constraint statement, but it is one row.
+// It is found in the element list by the statement that declares it, not by its arguments:
+//
+//     keyword        kind       p        q        s        t        a
+//     "arc"          equal      center   from     center   to       mean drawn radius
+//
 // "point", "line" and "was" are skipped; any other keyword is an error. A statement with one of the
-// nine keywords above that is spelled otherwise is an error too, never a statement to skip.
+// nine keywords above that is spelled otherwise is an error too, never a statement to skip. An `arc`
+// statement is never skipped: it adds the row in the table above.
 //
 // Why each rule.
 //   * An unknown statement is an error, not skipped: a constraint nobody applies would look applied.
@@ -49,12 +56,20 @@
 //   * A distance must be > 0: zero is `coincident`, and the solver's formula divides by it.
 //   * The four two-line constraints relate lines, so they name lines (D-054). A point name where a
 //     line is needed is a wrong form, just as a line's name where a point is needed is.
+//   * not_a_line: the constraints that may name a line read its direction or its length; an arc has
+//     neither in that sense. It is refused by name so the author sees which element is meant. An
+//     arc's points are points like any other, so the point forms do not check for it.
 //   * Two `line` statements between the same two points are one line for this purpose: the residual
 //     would be zero or meaningless whatever the points do (same_line).
 //   * a is the mean of the two lines' drawn lengths. It makes each residual a length whose
 //     derivatives are of order 1, and it comes from the drawing, which is in the file, so it is
 //     reproducible (D-004). One line drawn as a point is fine as long as the other is not; both drawn
 //     as points gives no length at all (zero_lines).
+//   * D-055: an arc's three points are free; what makes them an arc is that both ends lie on one
+//     circle. That is the `equal` between center→from and center→to, so the solver needs no new kind.
+//     a is the mean of the two drawn radii, so the row is a length like the others, and both radii
+//     drawn as zero gives no length at all (zero_lines) while one zero radius is fine, as for
+//     `equal`. The row is attributed to the arc statement, so a sketch that does not solve can name it.
 //   * The angle of `angle` runs counter-clockwise from the first line to the second, modulo 180
 //     degrees, so the open range (0, 180deg) says every angle once and 0 is `parallel`. A plain
 //     number is refused because the file's unit is a length unit, never an angle (as for `rotate` in
@@ -121,6 +136,7 @@ enum class SketchConstraintsError : std::uint8_t {
   not_angle,         // 10 the angle is not an angle: a plain number or a length (expr = it)
   bad_angle,         // 11 the angle in radians is not > 0 and < pi (expr = it)
   zero_lines,        // 12 both lines are drawn with zero length (expr 0)
+  not_a_line,        // 13  an arc where a line is needed (expr = the arc's name)
 };
 
 // The result of collect_sketch_constraints. On success error == none, constraints and stmts hold one
@@ -158,10 +174,20 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 // file's units statement (see as_length). For each id of tree.statements[block].body, in order, with
 // s = tree.statements[same id] (direct children only):
 //   1. The keyword. "point", "line" and "was" are skipped. "parallel", "perpendicular", "equal" and
-//      "angle" are read by the two-line walk below and never reach steps 2 to 8. Otherwise the
-//      keyword decides the kind and how many point names it takes, with a line allowed in place of two
-//      names for horizontal, vertical and distance, and a trailing length for distance only (see the
-//      table in the file header); any other keyword: unknown_statement with expr 0.
+//      "angle" are read by the two-line walk below and never reach steps 2 to 8. An "arc" statement is
+//      read here too and never reaches steps 2 to 8: bad_form with expr 0 unless some lines[A] has
+//      lines[A].stmt == the statement's id and lines[A].arc — the first such element, found by its
+//      statement rather than by counting, so the caller's list is what is used. Then, with the drawn
+//      positions in millimetres, ux = points[A.p].mm[0] - points[A.c].mm[0],
+//      uy = points[A.p].mm[1] - points[A.c].mm[1], wx = points[A.q].mm[0] - points[A.c].mm[0] and
+//      wy = points[A.q].mm[1] - points[A.c].mm[1]: zero_lines with expr 0 unless
+//      (sqrt(ux * ux + uy * uy) + sqrt(wx * wx + wy * wy)) / 2.0 > 0.0; that mean is a. The
+//      constraint is kind equal, p = A.c, q = A.p, s = A.c, t = A.q, a = that mean, b = c = 0,
+//      appended with the statement's id. The arc's form is not checked again here
+//      (collect_sketch_points did). Otherwise the keyword decides the kind and how many point names it
+//      takes, with a line allowed in place of two names for horizontal, vertical and distance, and a
+//      trailing length for distance only (see the table in the file header); any other keyword:
+//      unknown_statement with expr 0.
 //   2. bad_form with expr 0 if s has a value or a block.
 //   3. The number of arguments decides the form. With extra = 1 for distance, else 0:
 //        s.args.size() == (point names) + extra: the POINT form;
@@ -174,7 +200,8 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 //      index: same_point with expr = s.args[1]. p = the first index, q = the second.
 //   5. LINE form. With a = tree.exprs[s.args[0]]: bad_form with expr = s.args[0] unless a is a Name
 //      and is_line_name(a.text); with i = sketch_line_index(a.text, lines.size()), unknown_line with
-//      expr = s.args[0] when i == lines.size(). p = lines[i].p, q = lines[i].q.
+//      expr = s.args[0] when i == lines.size(), then not_a_line with expr = s.args[0] when
+//      lines[i].arc. p = lines[i].p, q = lines[i].q.
 //   6. The constraint: the kind, p and q from step 4 or 5, a = 0, b = 0. For fixed: q = 0,
 //      a = points[p].mm[0], b = points[p].mm[1] — the point stays where it was drawn.
 //   7. The length (distance only), e = the last argument, in millimetres: eval with expr = e and
@@ -189,8 +216,9 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 //   B. bad_form with expr 0 unless s.args.size() is 3 for "angle" and 2 for the other three.
 //   C. For k = 0, then 1, with a = tree.exprs[s.args[k]]: bad_form with expr = s.args[k] unless a is a
 //      Name and is_line_name(a.text); with i_k = sketch_line_index(a.text, lines.size()), unknown_line
-//      with expr = s.args[k] when i_k == lines.size(). The first line is resolved before the second is
-//      looked at. L1 = lines[i_0], L2 = lines[i_1].
+//      with expr = s.args[k] when i_k == lines.size(), then not_a_line with expr = s.args[k] when
+//      lines[i_k].arc. The first line is resolved before the second is looked at, so an arc named
+//      twice is not_a_line, not same_line. L1 = lines[i_0], L2 = lines[i_1].
 //   D. same_line with expr = s.args[1] when L1.p == L2.p and L1.q == L2.q, or L1.p == L2.q and
 //      L1.q == L2.p.
 //   E. The constraint: the kind from the keyword, p = L1.p, q = L1.q, s = L2.p, t = L2.q.
@@ -207,7 +235,7 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 // read, expr as said above, and both vectors empty. After a walk with no failure error is none,
 // stmt and expr are 0 and eval is default.
 // Precondition: block < tree.statements.size(), and every lines[i].p and lines[i].q is an index into
-// points. Neither is checked here.
+// points, as is every lines[i].c when lines[i].arc. None is checked here.
 // Cost: O(statements × points). Reads its inputs only.
 inline SketchConstraintsResult collect_sketch_constraints(
     const cad::lang::SyntaxTree& tree, cad::lang::StmtId block, std::span<const SketchPoint> points,
@@ -221,6 +249,36 @@ inline SketchConstraintsResult collect_sketch_constraints(
   for (const cad::lang::StmtId id : tree.statements[block].body) {
     const cad::lang::Statement& s = tree.statements[id];
     if (s.keyword == "point" || s.keyword == "line" || s.keyword == "was") continue;
+    if (s.keyword == "arc") {
+      // The arc statement is not a constraint statement, but it is one row: both ends lie on one
+      // circle about the center, which is D-054's `equal` between center→from and center→to.
+      std::size_t ea = lines.size();
+      for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (lines[i].stmt == id && lines[i].arc) {
+          ea = i;
+          break;
+        }
+      }
+      if (ea == lines.size()) return fail(SketchConstraintsError::bad_form, id, 0);
+      const SketchLine& al = lines[ea];
+      const double ux = points[al.p].mm[0] - points[al.c].mm[0];
+      const double uy = points[al.p].mm[1] - points[al.c].mm[1];
+      const double wx = points[al.q].mm[0] - points[al.c].mm[0];
+      const double wy = points[al.q].mm[1] - points[al.c].mm[1];
+      const double radius =
+          (std::sqrt(ux * ux + uy * uy) + std::sqrt(wx * wx + wy * wy)) / 2.0;
+      if (!(radius > 0.0)) return fail(SketchConstraintsError::zero_lines, id, 0);
+      cad::sketch::Constraint con{};
+      con.kind = cad::sketch::ConstraintKind::equal;
+      con.p = static_cast<std::uint32_t>(al.c);
+      con.q = static_cast<std::uint32_t>(al.p);
+      con.s = static_cast<std::uint32_t>(al.c);
+      con.t = static_cast<std::uint32_t>(al.q);
+      con.a = radius;
+      out.constraints.push_back(con);
+      out.stmts.push_back(id);
+      continue;
+    }
     // 1: the keyword decides the kind, how many point names, and whether a line or a length fits.
     cad::sketch::ConstraintKind kind = cad::sketch::ConstraintKind::fixed;
     std::size_t names = 0;
@@ -259,6 +317,7 @@ inline SketchConstraintsResult collect_sketch_constraints(
         }
         li[k] = sketch_line_index(na.text, lines.size());
         if (li[k] == lines.size()) return fail(SketchConstraintsError::unknown_line, id, x);
+        if (lines[li[k]].arc) return fail(SketchConstraintsError::not_a_line, id, x);
       }
       const SketchLine& ln1 = lines[li[0]];
       const SketchLine& ln2 = lines[li[1]];
@@ -347,6 +406,7 @@ inline SketchConstraintsResult collect_sketch_constraints(
       }
       const std::size_t i = sketch_line_index(a.text, lines.size());
       if (i == lines.size()) return fail(SketchConstraintsError::unknown_line, id, e);
+      if (lines[i].arc) return fail(SketchConstraintsError::not_a_line, id, e);
       first = lines[i].p;
       c.p = static_cast<std::uint32_t>(lines[i].p);
       c.q = static_cast<std::uint32_t>(lines[i].q);
