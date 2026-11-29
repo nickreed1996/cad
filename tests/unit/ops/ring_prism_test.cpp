@@ -203,14 +203,15 @@ CAD_TEST(errors) {
   // The height must be finite and more than tol.
   for (const double h : {0.0, -20.0, nan, inf, kTol, 0.5e-6}) CAD_CHECK(fails(o::make_ring_prism(ring, kXY, h, kTol), E::bad_height));
   CAD_CHECK(o::make_ring_prism(ring, kXY, 2e-6, kTol).error == E::none);
-  // Fewer than three ring edges: no ring, a full circle, two edges.
+  // Too few ring edges: no ring, a full circle, two lines (two edges with an arc are a prism since
+  // T-397; ring_prism_two_test.cpp covers them).
   CAD_CHECK(fails(o::make_ring_prism(g::Ring{}, kXY, 20.0, kTol), E::bad_ring));
   const g::Ring circle = g::circle_ring({0.0, 0.0}, 5.0).ring;
   CAD_REQUIRE(circle.edges.size() == 1u);
   CAD_CHECK(fails(o::make_ring_prism(circle, kXY, 20.0, kTol), E::bad_ring));
   {
-    g::Ring two = ring;
-    two.edges.resize(2);
+    CAD_REQUIRE(!ring.edges[0].arc && !ring.edges[2].arc);
+    const g::Ring two{{ring.edges[0], ring.edges[2]}};
     CAD_CHECK(fails(o::make_ring_prism(two, kXY, 20.0, kTol), E::bad_ring));
   }
   // A ring edge that is not a usable edge.

@@ -1038,6 +1038,7 @@ cad_add_test(cli_check_no_process SOURCES unit/cli/check_no_process_test.cpp
 cad_add_test(ops_ring_prism SOURCES unit/ops/ring_prism_test.cpp
              REQUIRES src/cad/ops/ring_prism.hpp src/cad/geom/rounded_polygon_ring.hpp src/cad/mesh/curved_mesh.hpp
                       agent-notes/T-249.md)
+cad_add_test(ops_ring_prism_two SOURCES unit/ops/ring_prism_two_test.cpp REQUIRES agent-notes/T-397.md)
 cad_add_test(check_rules_drill SOURCES unit/check/rules_drill_test.cpp
              REQUIRES src/cad/check/rules.hpp src/cad/check/drill_sizes.hpp agent-notes/T-250.md)
 cad_add_test(ops_extrude_ring_roles SOURCES unit/ops/extrude_ring_roles_test.cpp
@@ -1061,6 +1062,7 @@ cad_add_test(model_run_extrude_rounded_polygon SOURCES unit/model/run_extrude_ro
 cad_add_test(geom_meet2 SOURCES unit/geom/meet2_test.cpp REQUIRES src/cad/geom/meet2.hpp agent-notes/T-392.md)
 cad_add_test(geom_outline_ring SOURCES unit/geom/outline_ring_test.cpp REQUIRES src/cad/geom/outline_ring.hpp agent-notes/T-393.md)
 cad_add_test(geom_outline_ring_crossing SOURCES unit/geom/outline_ring_crossing_test.cpp REQUIRES src/cad/geom/outline_ring.hpp src/cad/geom/meet2.hpp agent-notes/T-392.md agent-notes/T-393.md agent-notes/T-394.md)
+cad_add_test(ops_extrude_outline SOURCES unit/ops/extrude_outline_test.cpp REQUIRES src/cad/ops/extrude_outline.hpp src/cad/geom/outline_ring.hpp agent-notes/T-393.md agent-notes/T-396.md)
 cad_add_test(geom_arc_extent SOURCES unit/geom/arc_extent_test.cpp
              REQUIRES src/cad/geom/arc_extent.hpp src/cad/geom/bounds.hpp agent-notes/T-258.md)
 cad_add_test(ops_recess_arc_box SOURCES unit/ops/recess_arc_box_test.cpp

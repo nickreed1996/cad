@@ -166,5 +166,5 @@ CAD_TEST(other_bases) {
 CAD_TEST(too_few_points) {
   CAD_CHECK(!cad::ops::prism_topology({}, Vec3{0, 0, 1}, kTol).has_value());
   CAD_CHECK(!cad::ops::prism_topology({{0, 0, 0}}, Vec3{0, 0, 1}, kTol).has_value());
-  CAD_CHECK(!cad::ops::prism_topology({{0, 0, 0}, {1, 0, 0}}, Vec3{0, 0, 1}, kTol).has_value());
+  // Two points are a prism since T-397 (a ring of a line and an arc); ring_prism_two_test.cpp covers them.
 }

@@ -2,6 +2,11 @@
 // outline of a profile (SPEC §4.2, D-050, docs/algorithms/sketch.md). Pure bookkeeping on point and
 // line indices: it reads no positions and decides nothing about where the outline lies.
 //
+// The elements may be lines or arcs (D-055). An arc takes part by its two ends, exactly like a line;
+// its center is not an end, so a center no element ends on is ignored like any construction point.
+// "line" below means either kind: the only place the kind is read is step 5, and the center index is
+// read nowhere here.
+//
 // D-050 says the profile of a sketch is its lines taken as one closed loop — every point used by
 // exactly two lines. Given the lines as collect_sketch_points reads them (pairs of point indices),
 // the walk returns the loop's points in walking order and which line each edge of the loop is, or
@@ -27,7 +32,8 @@
 //    - cur = the other end of that line.
 //    (After step 2 every point on a line has exactly two line ends, so `next` always exists.)
 // 4. If a line is still unused: `split`, at = the lowest such line.
-// 5. If the loop has fewer than 3 points: `too_few`.
+// 5. If the loop has fewer than 3 points: `too_few`, unless it has exactly 2 and one of its two
+//    edges is an arc — that one encloses an area and passes (D-055).
 // 6. Otherwise the points and the edges. error none, at 0.
 // On every error points and edges are empty: they are collected in local vectors and moved into the
 // result only in step 6.
@@ -46,8 +52,10 @@
 // - Points no line uses are allowed: a sketch may hold construction points.
 // - Whether the outline crosses itself is not looked at: that needs positions, and the polygon
 //   profile refuses it.
-// - `too_few` is the same line written there and back; it is checked after `split` so that a file
-//   with a second loop hears about that first.
+// - A closed outline needs at least two edges that are not the same segment: two lines between the
+//   same two points enclose nothing, which is `too_few`; a line and an arc, or two arcs, between the
+//   same two points enclose an area, so those two-point loops are not too few (D-055). `too_few` is
+//   checked after `split` so that a file with a second loop hears about that first.
 //
 // Cost: O(lines²) for the walk — sketches have tens of lines. Reads its inputs only, so it is safe
 // to call concurrently on shared read-only inputs.
@@ -71,7 +79,7 @@ enum class SketchLoopError : std::uint8_t {
   open,       // 2  a point is used by exactly one line (at = that point)
   branching,  // 3  a point is used by more than two lines (at = that point)
   split,      // 4  the lines make more than one loop (at = a line not in the first one)
-  too_few,    // 5  the loop has fewer than three points
+  too_few,    // 5  the loop has fewer than three points, or exactly two with no arc among its edges
 };
 
 // The result of sketch_loop. On success error == none, points and edges as described there and at 0.
@@ -89,9 +97,9 @@ struct SketchLoop {
 // sketch holds, including points no line uses, and lines are the lines in file order, lines[k] the
 // edge the file calls e<k + 1>. Result: error none with the loop's points in walking order and
 // edges[k] the line of the edge from points[k] to the next point (the last one back to points[0]);
-// or, for the empty sketch, a point used by one line, a point used by more than two lines, more than
-// one loop or a loop with fewer than three points, the matching error with an empty result and at
-// = the at-fault point or line.
+// or, for the empty sketch, a point used by one line, a point used by more than two lines, more
+// than one loop or a loop of fewer than three points whose two edges are both lines — the matching
+// error with an empty result and at = the at-fault point or line.
 // Precondition (not checked): every lines[k].p and .q is < point_count, and p != q — both are what
 // collect_sketch_points guarantees.
 // Cost: O(lines²). Reads its inputs only.
@@ -157,8 +165,10 @@ inline SketchLoop sketch_loop(std::size_t point_count, std::span<const SketchLin
     }
   }
 
-  // 5: the same line there and back.
-  if (pts.size() < 3u) {
+  // 5: two elements between the same two points, both of them lines — the same segment there and
+  // back. With an arc among them the two points do enclose an area, so that loop passes (D-055).
+  const bool arc_of_two = pts.size() == 2u && (lines[eds[0]].arc || lines[eds[1]].arc);
+  if (pts.size() < 3u && !arc_of_two) {
     out.error = SketchLoopError::too_few;
     return out;
   }
