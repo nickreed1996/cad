@@ -25,8 +25,17 @@
 //     "vertical"     vertical     2             yes                 no
 //     "distance"     distance     2             yes                 yes
 //
+// The four statements that relate two lines (D-054) name two lines, never points, and keep each
+// line's own order of points:
+//
+//     keyword           kind            two line names   then an angle?
+//     "parallel"        parallel        yes              no
+//     "perpendicular"   perpendicular   yes              no
+//     "equal"           equal           yes              no
+//     "angle"           angle           yes              yes
+//
 // "point", "line" and "was" are skipped; any other keyword is an error. A statement with one of the
-// five keywords above that is spelled otherwise is an error too, never a statement to skip.
+// nine keywords above that is spelled otherwise is an error too, never a statement to skip.
 //
 // Why each rule.
 //   * An unknown statement is an error, not skipped: a constraint nobody applies would look applied.
@@ -38,6 +47,21 @@
 //   * `fix` holds the point at its drawn position: that is the one use of the drawn coordinates
 //     beyond being the solver's start.
 //   * A distance must be > 0: zero is `coincident`, and the solver's formula divides by it.
+//   * The four two-line constraints relate lines, so they name lines (D-054). A point name where a
+//     line is needed is a wrong form, just as a line's name where a point is needed is.
+//   * Two `line` statements between the same two points are one line for this purpose: the residual
+//     would be zero or meaningless whatever the points do (same_line).
+//   * a is the mean of the two lines' drawn lengths. It makes each residual a length whose
+//     derivatives are of order 1, and it comes from the drawing, which is in the file, so it is
+//     reproducible (D-004). One line drawn as a point is fine as long as the other is not; both drawn
+//     as points gives no length at all (zero_lines).
+//   * The angle of `angle` runs counter-clockwise from the first line to the second, modulo 180
+//     degrees, so the open range (0, 180deg) says every angle once and 0 is `parallel`. A plain
+//     number is refused because the file's unit is a length unit, never an angle (as for `rotate` in
+//     an assembly).
+//   * cos and sin of the angle are taken here, once, so that the solver's arithmetic stays + - * /
+//     (D-004). cos and sin may differ by one unit in the last place across C libraries, which D-004
+//     accepts.
 //   * D-051: a length starting with a sign joins the name before it (`distance a b -3` is read by
 //     the grammar as `distance a (b - 3)`); it arrives here as two arguments and is refused as
 //     bad_form.
@@ -47,7 +71,8 @@
 //
 // Units: a length is read like every other length — a plain number is in the file's unit and is
 // multiplied by `file_factor`, a number that carries a unit is already millimetres (as_length) — and
-// what reaches the constraint is millimetres.
+// what reaches the constraint is millimetres. An angle must carry an angle unit (`30deg`): evaluate
+// returns radians, and what reaches the constraint is cos and sin of that radian value.
 //
 // What is NOT done here. The `point` and `line` statements are not read (collect_sketch_points);
 // the sketch is not solved, so nothing checks that the constraints can all hold or that the points
@@ -58,8 +83,9 @@
 // might use by accident (D-004).
 //
 // Cost: O(statements × points) — the block's statements walked once, each point name compared with
-// the names passed in, each length evaluated once; it allocates only the result. Reads the tree, the
-// points, the lines and `params`, so it is safe to call concurrently on shared read-only inputs.
+// the names passed in, each length or angle evaluated once; it allocates only the result. Reads the
+// tree, the points, the lines and `params`, so it is safe to call concurrently on shared read-only
+// inputs.
 #pragma once
 
 #include <cmath>
@@ -72,6 +98,7 @@
 
 #include "cad/lang/ast.hpp"
 #include "cad/lang/parser.hpp"
+#include "cad/math/scalar.hpp"
 #include "cad/model/eval.hpp"
 #include "cad/model/sketch_points.hpp"
 #include "cad/model/units.hpp"
@@ -90,6 +117,10 @@ enum class SketchConstraintsError : std::uint8_t {
   eval,              // 6  the length did not evaluate (expr = it, eval = evaluate's result)
   not_length,        // 7  the length is not a length (expr = it)
   not_positive,      // 8  the length in mm is not finite and > 0 (expr = it)
+  same_line,         // 9  the two lines are the same pair of points (expr = the second line's name)
+  not_angle,         // 10 the angle is not an angle: a plain number or a length (expr = it)
+  bad_angle,         // 11 the angle in radians is not > 0 and < pi (expr = it)
+  zero_lines,        // 12 both lines are drawn with zero length (expr 0)
 };
 
 // The result of collect_sketch_constraints. On success error == none, constraints and stmts hold one
@@ -126,10 +157,11 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 // returns them, `params` the parameters visible to a length and `file_factor` the factor of the
 // file's units statement (see as_length). For each id of tree.statements[block].body, in order, with
 // s = tree.statements[same id] (direct children only):
-//   1. The keyword. "point", "line" and "was" are skipped. Otherwise the keyword decides the kind and
-//      how many point names it takes, with a line allowed in place of two names for horizontal,
-//      vertical and distance, and a trailing length for distance only (see the table in the file
-//      header); any other keyword: unknown_statement with expr 0.
+//   1. The keyword. "point", "line" and "was" are skipped. "parallel", "perpendicular", "equal" and
+//      "angle" are read by the two-line walk below and never reach steps 2 to 8. Otherwise the
+//      keyword decides the kind and how many point names it takes, with a line allowed in place of two
+//      names for horizontal, vertical and distance, and a trailing length for distance only (see the
+//      table in the file header); any other keyword: unknown_statement with expr 0.
 //   2. bad_form with expr 0 if s has a value or a block.
 //   3. The number of arguments decides the form. With extra = 1 for distance, else 0:
 //        s.args.size() == (point names) + extra: the POINT form;
@@ -150,6 +182,27 @@ inline std::size_t sketch_line_index(std::string_view name, std::size_t line_cou
 //      as_length(r.q, file_factor) is an error; not_positive with expr = e when its mm is not finite
 //      or not > 0. Then a = that length.
 //   8. Append the constraint and the statement id.
+// The two-line walk, for "parallel", "perpendicular", "equal" and "angle", in the order below (the
+// first failure of A to G stops the walk like the steps above). Fields a constraint does not use stay
+// 0, so b and c are 0 for the three keywords without an angle:
+//   A. bad_form with expr 0 if s has a value or a block.
+//   B. bad_form with expr 0 unless s.args.size() is 3 for "angle" and 2 for the other three.
+//   C. For k = 0, then 1, with a = tree.exprs[s.args[k]]: bad_form with expr = s.args[k] unless a is a
+//      Name and is_line_name(a.text); with i_k = sketch_line_index(a.text, lines.size()), unknown_line
+//      with expr = s.args[k] when i_k == lines.size(). The first line is resolved before the second is
+//      looked at. L1 = lines[i_0], L2 = lines[i_1].
+//   D. same_line with expr = s.args[1] when L1.p == L2.p and L1.q == L2.q, or L1.p == L2.q and
+//      L1.q == L2.p.
+//   E. The constraint: the kind from the keyword, p = L1.p, q = L1.q, s = L2.p, t = L2.q.
+//   F. "angle" only, with e = s.args[2]: eval with expr = e and eval = r when
+//      r = evaluate(tree.exprs, e, params) is an error; not_angle with expr = e unless
+//      r.q.dim == Dim{0, 1}; with th = r.q.value, bad_angle with expr = e unless th > 0.0 and
+//      th < cad::math::kPi (180deg evaluates to the double nearest pi); then b = cos(th), c = sin(th).
+//   G. With dx and dy the difference of the drawn positions in millimetres of the two points of a
+//      line, in that line's own order, a = (hypot of the first + hypot of the second) / 2.0, where
+//      hypot = sqrt(dx * dx + dy * dy) — the mean of the two drawn lengths. zero_lines with expr 0
+//      unless that mean is > 0.0.
+//   H. Append the constraint and the statement id.
 // The first failure stops the walk and returns that error with stmt the id of the statement being
 // read, expr as said above, and both vectors empty. After a walk with no failure error is none,
 // stmt and expr are 0 and eval is default.
@@ -192,6 +245,59 @@ inline SketchConstraintsResult collect_sketch_constraints(
       names = 2;
       line_form_allowed = true;
       wants_length = true;
+    } else if (s.keyword == "parallel" || s.keyword == "perpendicular" || s.keyword == "equal" ||
+               s.keyword == "angle") {
+      const bool angled = (s.keyword == "angle");
+      if (s.has_value || s.has_block) return fail(SketchConstraintsError::bad_form, id, 0);
+      if (s.args.size() != (angled ? 3u : 2u)) return fail(SketchConstraintsError::bad_form, id, 0);
+      std::size_t li[2] = {0, 0};
+      for (std::size_t k = 0; k < 2u; ++k) {
+        const cad::lang::ExprId x = s.args[k];
+        const cad::lang::Expr& na = tree.exprs[x];
+        if (na.kind != cad::lang::ExprKind::Name || !is_line_name(na.text)) {
+          return fail(SketchConstraintsError::bad_form, id, x);
+        }
+        li[k] = sketch_line_index(na.text, lines.size());
+        if (li[k] == lines.size()) return fail(SketchConstraintsError::unknown_line, id, x);
+      }
+      const SketchLine& ln1 = lines[li[0]];
+      const SketchLine& ln2 = lines[li[1]];
+      if ((ln1.p == ln2.p && ln1.q == ln2.q) || (ln1.p == ln2.q && ln1.q == ln2.p)) {
+        return fail(SketchConstraintsError::same_line, id, s.args[1]);
+      }
+      cad::sketch::ConstraintKind lkind = cad::sketch::ConstraintKind::parallel;
+      if (s.keyword == "perpendicular") lkind = cad::sketch::ConstraintKind::perpendicular;
+      else if (s.keyword == "equal") lkind = cad::sketch::ConstraintKind::equal;
+      else if (angled) lkind = cad::sketch::ConstraintKind::angle;
+      cad::sketch::Constraint con{};
+      con.kind = lkind;
+      con.p = static_cast<std::uint32_t>(ln1.p);
+      con.q = static_cast<std::uint32_t>(ln1.q);
+      con.s = static_cast<std::uint32_t>(ln2.p);
+      con.t = static_cast<std::uint32_t>(ln2.q);
+      if (angled) {
+        const cad::lang::ExprId x = s.args[2];
+        const EvalResult r = evaluate(tree.exprs, x, params);
+        if (r.error != EvalError::none) return fail(SketchConstraintsError::eval, id, x, r);
+        if (!(r.q.dim == Dim{0, 1})) return fail(SketchConstraintsError::not_angle, id, x);
+        const double th = r.q.value;
+        if (!(th > 0.0) || !(th < cad::math::kPi)) {
+          return fail(SketchConstraintsError::bad_angle, id, x);
+        }
+        con.b = std::cos(th);
+        con.c = std::sin(th);
+      }
+      const double dx1 = points[ln1.q].mm[0] - points[ln1.p].mm[0];
+      const double dy1 = points[ln1.q].mm[1] - points[ln1.p].mm[1];
+      const double dx2 = points[ln2.q].mm[0] - points[ln2.p].mm[0];
+      const double dy2 = points[ln2.q].mm[1] - points[ln2.p].mm[1];
+      const double mean =
+          (std::sqrt(dx1 * dx1 + dy1 * dy1) + std::sqrt(dx2 * dx2 + dy2 * dy2)) / 2.0;
+      if (!(mean > 0.0)) return fail(SketchConstraintsError::zero_lines, id, 0);
+      con.a = mean;
+      out.constraints.push_back(con);
+      out.stmts.push_back(id);
+      continue;
     } else {
       return fail(SketchConstraintsError::unknown_statement, id, 0);
     }
