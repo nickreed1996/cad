@@ -70,7 +70,8 @@ enum class RingPrismError : std::uint8_t {
   none,           // success
   bad_tolerance,  // tol is not finite and > 0
   bad_height,     // height is not finite and > tol
-  bad_ring,       // fewer than 3 edges, or an edge that cannot be used (see step 3)
+  bad_ring,       // fewer than 2 edges, 2 edges that are both lines, or an edge that cannot be used
+                  // (see step 3)
 };
 
 // The result of one make_ring_prism call. On success error == none and body is the solid; otherwise
@@ -89,9 +90,15 @@ struct RingPrismBuild {
 //
 // Returns the error and, on success, the Body: 2m vertices, 3m edges, m + 2 faces with m =
 // ring.edges.size(), as tabulated at the top of this file. Checks in this order: tol, height, then
-// the ring (m < 3, or an edge with a non-finite start point, or an arc with a non-finite center,
-// radius, t0 or t1, or a radius that is not > 0, or a t1 equal to t0). A line edge's center,
-// radius, t0 and t1 are never read. Not noexcept: the body's vectors may allocate.
+// the ring (m < 2, or m == 2 with neither edge an arc, or an edge with a non-finite start point, or an
+// arc with a non-finite center, radius, t0 or t1, or a radius that is not > 0, or a t1 equal to t0). A
+// line edge's center, radius, t0 and t1 are never read. Not noexcept: the body's vectors may allocate.
+//
+// A ring of two edges is accepted when at least one is an arc: a line and an arc, or two arcs, between
+// the same two points enclose an area (D-056: the D shape and the lens an outline may be). Two lines
+// between two points enclose nothing and are refused; a full circle is one edge and stays
+// cylinder_solid's job. The topology itself does not depend on the edge kinds — prism_topology takes
+// n >= 2 — so this is where the kinds are known and the two lines get refused.
 inline RingPrismBuild make_ring_prism(const cad::geom::Ring& ring, const cad::geom::Plane& base,
                                       double height, double tol) {
   RingPrismBuild out;
@@ -104,7 +111,8 @@ inline RingPrismBuild make_ring_prism(const cad::geom::Ring& ring, const cad::ge
     return out;
   }
   const std::size_t m = ring.edges.size();
-  if (m < 3) {
+  // Two edges need an arc: two lines between the same two points enclose nothing (D-056).
+  if (m < 2 || (m == 2 && !ring.edges[0].arc && !ring.edges[1].arc)) {
     out.error = RingPrismError::bad_ring;
     return out;
   }

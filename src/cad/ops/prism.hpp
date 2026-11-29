@@ -16,7 +16,7 @@
 // in later milestones are derived from those indices, so a change to the order or the number of calls
 // silently renames entities.
 //
-// The sequence, with V/E/F/L after each stage (n >= 3):
+// The sequence, with V/E/F/L after each stage (n >= 2):
 //   stage                                          V    E    F    L
 //   1. mvfs at P0                                   1    0    1    1
 //   2. n-1 mev around the base                      n   n-1    1    1
@@ -34,7 +34,9 @@
 // the base runs anticlockwise seen from the side the height points to.
 //
 // prism_topology is topology only: surfaces and curves are left unassigned (SurfaceKind::none,
-// CurveKind::none). Its precondition is n >= 3, which it checks. That the base is a simple polygon,
+// CurveKind::none). Its precondition is n >= 2, which it checks: n = 2 is the prism over a ring of two
+// edges with an arc (make_ring_prism, D-056) — two points enclose nothing, so make_prism keeps
+// requiring n >= 3. That the base is a simple polygon,
 // anticlockwise seen from +height, and that height is not parallel to it, are unchecked there because
 // the topology does not depend on them; make_prism checks all of them, the simple polygon in step 6b.
 //
@@ -140,17 +142,21 @@ namespace cad::ops {
 //
 // Inputs: the base points in order around the polygon, the height vector (the displacement from a
 // base point to the point above it), and the body's linear tolerance, which every new vertex and edge
-// takes. Returns std::nullopt when n < 3; otherwise a Body with tol = tol, built with the operator
+// takes. Returns std::nullopt when n < 2; otherwise a Body with tol = tol, built with the operator
 // sequence in this file's header: V = 2n, E = 3n, F = n + 2, L = n + 2, one lump and one shell, face 0
 // the top, face 1 the bottom and face 2 + k the side over base edge k -> k+1. Vertex k is at base[k]
 // and vertex n + k at base[k] + height, exactly. Surfaces and curves are left none.
+//
+// n = 2 is allowed for the prism over a ring of two edges with an arc (make_ring_prism): stage 2 makes
+// one mev, stage 3's mef closes the ring with a second edge between the same two vertices. A polygon
+// of two points has no area, so make_prism still refuses n < 3.
 //
 // The Euler operators take their preconditions from the body as built, so every call here succeeds
 // and its result is dereferenced directly. Not noexcept: the body's vectors may allocate.
 inline std::optional<cad::topo::Body> prism_topology(const std::vector<cad::math::Point3>& base,
                                                      cad::math::Vec3 height, double tol) {
   const std::size_t n = base.size();
-  if (n < 3)
+  if (n < 2)
     return std::nullopt;
 
   cad::topo::Body b;
