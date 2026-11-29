@@ -211,7 +211,9 @@ inline std::vector<std::string> slot_roles(const cad::topo::Body& b, const Reces
 // others backwards, so ring edge k is then the file's edge n - 1 - k (ring edge 0 runs from the first
 // point to the last one, which is the file's closing edge, number n). `reversed` is reported by the
 // op that cuts the polygon; nothing is computed from the body here.
-// Precondition: t came from add_recess on b with a polygon ring (every wall a plane).
+// Precondition: t came from add_recess on b with a polygon ring or an outline ring (polygon_pocket or
+// outline_pocket). The walls may be planes or cylinders: no geometry is read here, so wall k is named
+// by the outline's edge it stands on, whatever its kind (D-056).
 inline std::vector<std::string> polygon_roles(const cad::topo::Body& b, const RecessTopology& t,
                                               bool reversed) {
   std::vector<std::string> out(b.faces.size());
