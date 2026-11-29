@@ -394,3 +394,4 @@ T-397,2026-11-29,S,1,pass,none,5558,make_ring_prism takes two edges with an arc;
 T-393,2026-11-29,S,1,pass,none,6721,outline_ring without the crossing test; one round; killed at the limit just after its notes
 T-391,2026-11-29,S,1,pass,none,5821,The build takes arc and radius and tangent; one round
 T-394,2026-11-29,S,1,pass,none,6727,outline_ring refuses crossings of lines and arcs; one round; killed at the limit after its notes
+T-395,2026-11-29,S,2,pass,timeout,10045,Code complete in round 1; a notes-only second round finished it and fixed one comment
