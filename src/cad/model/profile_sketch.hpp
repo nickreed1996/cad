@@ -99,7 +99,9 @@ inline bool is_sketch_profile(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 
 // What walk_sketch found. On success error == none, stmt the profile statement, expr the sketch's
 // name, solved the solved sketch and loop its closed loop; on failure error, stmt and expr say what to
-// fix and solved and loop are empty.
+// fix, and solved and loop are unspecified — a step 6 failure leaves solved holding what
+// solve_op_sketch returned, a step 7 failure loop holding what sketch_loop returned — so callers must
+// not read them.
 struct SketchWalk {
   ProfileError error = ProfileError::none;
   cad::lang::StmtId stmt = 0;  // the profile statement (the op for missing, the second profile
