@@ -1,10 +1,12 @@
 // run_extrude.hpp — the runner of `op extrude`: the first op of a part with no body makes that body
 // (D-015, SPEC §4). It reads plane and offset (read_plane), the profile (read_rect, or read_slot
 // when the profile is not a rect, or read_circle when it is neither, or read_polygon_or_sketch when it
-// is none of those), height and corner_radius (op_length), extrudes the profile points with
+// is none of those, or read_sketch_outline for a sketch whose loop holds an arc), height and
+// corner_radius (op_length), extrudes the profile points with
 // extrude_polygon, a rect with corner_radius with extrude_rounded_rect, a polygon with
-// corner_radius with extrude_rounded_polygon, a slot with extrude_slot, or a circle with
-// extrude_circle, and names the faces op.name + "." + role.
+// corner_radius with extrude_rounded_polygon, a slot with extrude_slot, a circle with
+// extrude_circle, or the outline of a sketch whose loop holds an arc with extrude_outline, and names
+// the faces op.name + "." + role.
 //
 //     op extrude "body" {
 //       plane XZ
@@ -51,6 +53,26 @@
 //
 // builds the cylinder with the faces post.side, post.start, post.end.
 //
+//     op sketch "d" {
+//       point a(0, 0)
+//       point b(40, 0)
+//       point m(20, 0)
+//       line a b
+//       arc b a m
+//       fix a
+//       fix b
+//       fix m
+//     }
+//     op extrude "body" {
+//       plane XY
+//       offset 0
+//       profile sketch(d)
+//       height 10
+//     }
+//
+// builds the prism over the half disc with the faces body.end, body.start, body.side[1] — the plane
+// under the sketch's line a b — and body.side[2] — the cylinder under its arc b a m.
+//
 // The statements are read in a fixed order — plane, profile, height, corner_radius — never in the
 // order they happen to appear in the file. Only the first failure is reported, so the order in the
 // file must not change which failure a given file reports.
@@ -79,8 +101,17 @@
 // corners, the sides are numbered along it, and the checks of the polygon builder are its checks. For a
 // sketch the outline runs as its lines are walked from the first line (sketch_loop), so side[1] is the
 // side under the sketch's first line.
+// A sketch whose loop holds an arc is not a polygon: read_polygon_or_sketch answers it with
+// ProfileError::sketch_arc, and the op then reads the same sketch with read_sketch_outline and builds
+// its edges with extrude_outline (D-056 point 4) — the prism over the outline, named end, start and
+// side[k] for the face over the loop's k-th edge, a plane under a line and a cylinder under an arc.
+// corner_radius with such a profile is refused with ProfileError::sketch_arc at the profile statement,
+// naming the sketch: a corner between a line and an arc is a fillet no ring constructor makes yet, and
+// ignoring the statement would build a different part with no error. A sketch of lines only stays a
+// polygon, so its names and its corner_radius are as above. Pocket, contour and revolve read their
+// profile with read_polygon_or_sketch too and still refuse a loop that holds an arc.
 // A `polygon` profile with arcs is read by none of the four readers; read_polygon_or_sketch answers it
-// from read_polygon, which reports an unknown shape, and profiles with arcs are a later task.
+// from read_polygon, which reports an unknown shape.
 //
 // Cost: read_plane, read_rect (plus read_slot for a profile that is not a rect, plus read_circle for
 // one that is neither, plus read_polygon_or_sketch for one that is none of those), op_length twice,
@@ -111,6 +142,7 @@
 #include "cad/model/run_ops.hpp"
 #include "cad/ops/extrude.hpp"
 #include "cad/ops/extrude_circle.hpp"
+#include "cad/ops/extrude_outline.hpp"
 #include "cad/ops/extrude_rect.hpp"
 #include "cad/ops/extrude_roles.hpp"
 #include "cad/ops/extrude_rounded_polygon.hpp"
@@ -186,6 +218,8 @@ inline RunResult run_extrude(PartState& state, const OpContext& ctx, const OpRec
   bool is_slot = false;
   CircleResult circle;
   bool is_circle = false;
+  OutlineResult outline;
+  bool is_outline = false;
   if (rect.error == ProfileError::unknown_shape) {
     slot = read_slot(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
     if (slot.error == ProfileError::none) {
@@ -208,7 +242,18 @@ inline RunResult run_extrude(PartState& state, const OpContext& ctx, const OpRec
         return out;
       } else {
         poly = read_polygon_or_sketch(ctx, op.stmt);
-        if (poly.error != ProfileError::none) {
+        if (poly.error == ProfileError::sketch_arc) {
+          // The loop holds an arc, so it is not a polygon; the outline is what gets built.
+          outline = read_sketch_outline(ctx, op.stmt);
+          if (outline.error != ProfileError::none) {
+            out.error = RunError::profile;
+            out.profile = outline.error;
+            out.stmt = outline.stmt;
+            out.expr = outline.expr;
+            return out;
+          }
+          is_outline = true;
+        } else if (poly.error != ProfileError::none) {
           out.error = RunError::profile;
           out.profile = poly.error;
           out.stmt = poly.stmt;
@@ -238,6 +283,31 @@ inline RunResult run_extrude(PartState& state, const OpContext& ctx, const OpRec
     out.arg = cr.error;
     out.stmt = cr.stmt;
     out.expr = cr.expr;
+    return out;
+  }
+  if (is_outline) {
+    if (cr.error == ArgError::none) {
+      out.error = RunError::profile;
+      out.profile = ProfileError::sketch_arc;
+      out.stmt = poly.stmt;
+      out.expr = poly.expr;
+      return out;
+    }
+    cad::ops::ExtrudeOutlineResult eo =
+        cad::ops::extrude_outline(outline.edges, pl.axis, pl.offset, h.mm, ctx.tol);
+    if (eo.error != cad::ops::ExtrudeError::none) {
+      out.error = RunError::op;
+      out.op_error = static_cast<std::uint8_t>(eo.error);
+      out.stmt = op.stmt;
+      return out;
+    }
+    std::vector<std::string> outline_names;
+    outline_names.reserve(eo.roles.size());
+    for (const std::string& role : eo.roles) {
+      outline_names.push_back(op.name + "." + role);
+    }
+    state.body = std::move(eo.body);
+    state.names = std::move(outline_names);
     return out;
   }
   if (is_circle) {
