@@ -99,6 +99,14 @@ enum class SketchError : std::uint8_t {
   bad_angle = 23,
   // Both lines of a constraint are drawn with zero length.
   zero_lines = 24,
+  // An arc where a line is needed.
+  not_a_line = 25,
+  // A line where an arc is needed, or a tangent between two lines.
+  not_an_arc = 26,
+  // The two elements of a tangent do not share exactly one end.
+  not_touching = 27,
+  // A tangent between two arcs about the same center.
+  same_center = 28,
 };
 
 // solve_sketch on the block at `op_stmt` with the build's numbers: the tolerance is ctx.tol scaled by
@@ -111,9 +119,10 @@ inline SolvedSketch solve_op_sketch(const OpContext& ctx, cad::lang::StmtId op_s
 
 // The SketchError number of a solved sketch's error: 0 for none, the number of s.points_error (1 to
 // 7) for a points error, for a constraints error 10 plus the number of s.constraints_error (11 to 19)
-// through same_line and 12 plus that number (22 to 24) from not_angle on — the reader's 10 to 12 cannot
-// take 20 and 21, which are the solve's — 20 for bad_input, 21 for not_converged. Only the field the
-// error names is looked at; the others hold whatever solve_sketch left in them.
+// through same_line and 12 plus that number (22 to 28) from not_angle on — the reader's 10 to 12 cannot
+// take 20 and 21, which are the solve's, and its 13 to 16 are 25 to 28 by the same 12 plus v rule —
+// 20 for bad_input, 21 for not_converged. Only the field the error names is looked at; the others hold
+// whatever solve_sketch left in them.
 inline std::uint8_t sketch_error_value(const SolvedSketch& s) noexcept {
   switch (s.error) {
   case SolvedSketchError::none:

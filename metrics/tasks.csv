@@ -392,3 +392,4 @@ T-390,2026-11-28,S,1,pass,none,5183,sketch_arc where a polygon profile is read; 
 T-388,2026-11-29,S,2,pass,timeout,9005,Code complete in round 1; a notes-only second round finished it
 T-397,2026-11-29,S,1,pass,none,5558,make_ring_prism takes two edges with an arc; one round
 T-393,2026-11-29,S,1,pass,none,6721,outline_ring without the crossing test; one round; killed at the limit just after its notes
+T-391,2026-11-29,S,1,pass,none,5821,The build takes arc and radius and tangent; one round

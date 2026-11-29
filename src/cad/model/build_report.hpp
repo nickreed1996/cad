@@ -239,12 +239,15 @@ inline std::string_view fillet_error_name(std::uint8_t e) noexcept {
 // than 0; 19 "same_line" — a constraint names the same line twice; 20 "bad_tolerance" — the body
 // tolerance is not usable; 21 "not_converged" — the constraints cannot all be met; 22 "not_angle" — an
 // angle is not an angle; 23 "bad_angle" — an angle is not strictly between 0 and 180 degrees;
-// 24 "zero_lines" — both lines of a constraint are drawn with zero length. "unknown" for any other
+// 24 "zero_lines" — both lines of a constraint are drawn with zero length; 25 "not_a_line" — an arc
+// where a line is needed; 26 "not_an_arc" — a line where an arc is needed, or a tangent between two
+// lines; 27 "not_touching" — the two elements of a tangent do not share exactly one end;
+// 28 "same_center" — a tangent between two arcs about the same center. "unknown" for any other
 // value.
 // The values are fixed: a name added later takes a free value and no older value changes.
 // The gaps (8, 9 and 10) are there because the values are the points reader's numbers (1 to 7), the
 // constraints reader's plus 10 (11 to 19), then 20 and 21 for the solve; the constraints reader's 10 to
-// 12 take 22 to 24 because 20 and 21 were already taken.
+// 16 take 22 to 28 because 20 and 21 were already taken.
 // It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
 // value is an enumerator of.
 inline std::string_view sketch_error_name(std::uint8_t e) noexcept {
@@ -293,6 +296,14 @@ inline std::string_view sketch_error_name(std::uint8_t e) noexcept {
       return "bad_angle";
     case 24:
       return "zero_lines";
+    case 25:
+      return "not_a_line";
+    case 26:
+      return "not_an_arc";
+    case 27:
+      return "not_touching";
+    case 28:
+      return "same_center";
     default:
       return "unknown";
   }
