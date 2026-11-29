@@ -403,3 +403,4 @@ T-398,2026-11-29,S,3,pass,timeout;timeout,12612,Code complete in round 1; round 
 T-401,2026-11-29,S,1,pass,none,6601,op pocket of a sketch with arcs; one round; timed out with the test results unwritten so filled in at merge
 T-403,2026-11-29,S,1,pass,none,5084,path_points; one round
 T-404,2026-11-29,S,1,pass,none,5043,sketch_path; one round
+T-405,2026-11-29,S,1,pass,none,4992,find_op_sketch moved out of walk_sketch; one round
