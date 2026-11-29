@@ -66,5 +66,11 @@ CAD_TEST(placement_error) {
 }
 
 CAD_TEST(recess_op_error) {
-  CAD_CHECK(spelled<o::RecessOpError>({"none", "bad_tolerance", "bad_depth", "bad_access", "ring", "no_vertices", "no_face", "skew_face", "placement", "build"}));
+  {  // RecessOpError grows with outline_pocket (T-400, clockwise_arc after build), so only its first ten
+     // values and a far value are pinned here; outline_pocket_test.cpp pins the rest.
+    const std::vector<std::string_view> want = {"none", "bad_tolerance", "bad_depth", "bad_access", "ring",
+                                                "no_vertices", "no_face", "skew_face", "placement", "build"};
+    for (std::size_t i = 0; i < want.size(); ++i) CAD_CHECK(o::error_name(static_cast<o::RecessOpError>(i)) == want[i]);
+    CAD_CHECK(o::error_name(static_cast<o::RecessOpError>(255)) == "unknown");
+  }
 }
