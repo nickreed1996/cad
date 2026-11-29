@@ -6,7 +6,8 @@
 // - the reader's four new refusals get their SketchError numbers (25 to 28) and names;
 // - a slot drawn with arcs, tangents and a radius solves in the build and changes nothing in the part;
 // - the new refusals and a contradiction stop the build at the sketch, by name;
-// - a pocket that uses the slot is refused at its profile as sketch_arc (D-055 point 9).
+// - a pocket that uses the slot with a corner_radius is refused at its profile as sketch_arc (D-055
+//   point 9, D-056).
 #include "cad/model/build.hpp"
 #include "cad_test.hpp"
 
@@ -146,7 +147,9 @@ CAD_TEST(refused_by_name) {
 }
 
 CAD_TEST(a_pocket_of_the_slot_is_refused) {
-  const Built b = build(block(slot(kSlotRule) + "  op pocket \"win\" {\n    setup top\n    profile sketch(s)\n    depth 5\n  }\n"));
+  // With corner_radius: the pocket of the slot itself is T-401's, and a corner_radius stays refused
+  // with arcs (D-056), so this holds before and after it.
+  const Built b = build(block(slot(kSlotRule) + "  op pocket \"win\" {\n    setup top\n    profile sketch(s)\n    depth 5\n    corner_radius 2\n  }\n"));
   CAD_CHECK(b.parsed && b.r.error == m::BuildError::op && b.r.op == 1u && b.r.run.error == m::RunError::profile &&
             b.r.run.profile == m::ProfileError::sketch_arc && b.tree.statements[b.r.run.stmt].keyword == "profile" &&
             m::build_message(b.tree, b.r) == "op \"win\": profile: sketch_arc");
