@@ -108,6 +108,7 @@ enum class RecessOpError : std::uint8_t {
   skew_face,      // that face's x direction is not exactly along a profile axis
   placement,      // check_recess refused (placement = its result)
   build,          // add_recess failed (build = its error); not expected after the checks
+  clockwise_arc,  // outline_pocket: the anticlockwise ring has a clockwise arc (a bump into the pocket)
 };
 
 // On success error == none, body the body after the cut, face the face cut into, topo the entities

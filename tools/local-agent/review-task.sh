@@ -41,7 +41,8 @@ else
     tout="$(cd "$WT" && ctest --preset "$p" -LE pending --timeout 300 2>&1)" || fail=1
     echo "$tout" | grep -E 'Failed|tests passed|\*\*\*' | head -40
     for n in $names; do
-      if echo "$tout" | grep -qE "Test +#[0-9]+: $n \.+ +Passed"; then echo "task test $n: passed"
+      # A here-string, not a pipe: with pipefail, grep -q quitting early can SIGPIPE echo (T-402).
+      if grep -qE "Test +#[0-9]+: $n \.+ +Passed" <<<"$tout"; then echo "task test $n: passed"
       else echo "task test $n: NOT RUN OR FAILED"; fail=1; fi
     done
   done
