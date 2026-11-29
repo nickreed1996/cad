@@ -401,3 +401,4 @@ T-402,2026-11-29,S,1,pass,none,4966,RingError names bad_tolerance and bad_arc; o
 T-399,2026-11-29,S,2,pass,timeout,9407,Code complete in round 1; a notes-only second round finished it
 T-398,2026-11-29,S,3,pass,timeout;timeout,12612,Code complete in round 1; round 2 the step list and cost paragraph; round 3 only the notes
 T-401,2026-11-29,S,1,pass,none,6601,op pocket of a sketch with arcs; one round; timed out with the test results unwritten so filled in at merge
+T-403,2026-11-29,S,1,pass,none,5084,path_points; one round
