@@ -31,6 +31,12 @@
 // Why each way of not being one closed loop has its own value: RunResult carries one ProfileError and
 // nothing else about a profile, so the name is what says what to fix.
 //
+// Why a loop holding an arc is refused as sketch_arc: a PolygonResult holds corners only, so an arc
+// passed on as its two ends would be cut as a straight chord, a different part with no error. Refusing
+// by name is the honest answer until the ring of a sketch with arcs and the ops that cut it exist
+// (D-055 point 9). The check sits after the loop's, because the loop's errors say what is wrong with
+// the sketch itself while sketch_arc says what this reader cannot do yet.
+//
 // Why nothing here looks at the outline itself: whether it crosses itself or can be cut is the
 // polygon builder's business, as for `profile polygon(...)`.
 //
@@ -104,7 +110,9 @@ inline bool is_sketch_profile(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 //   7. lp = sketch_loop(solved.points.size(), solved.lines): sketch_empty, sketch_open,
 //      sketch_branching, sketch_split or sketch_too_few for the SketchLoopError of the same name,
 //      expr = name_expr.
-//   8. points = solved.points[i].mm for each i of lp.points, in that order.
+//   8. sketch_arc (expr = name_expr) if any k of lp.edges has solved.lines[k].arc: a loop holding an
+//      arc cannot be a polygon yet (D-055 point 9). After step 7 so the loop's own errors come first.
+//   9. points = solved.points[i].mm for each i of lp.points, in that order.
 // Precondition: op and every id reachable from it index the tree's vectors (the parser guarantees
 // it), and ctx is as OpContext documents. Not checked.
 // Cost: one find_arg, one walk of the block holding the op, one solve_op_sketch and one sketch_loop.
@@ -218,6 +226,14 @@ inline PolygonResult read_sketch_polygon(const OpContext& ctx, cad::lang::StmtId
     return out;
   }
   // 8
+  for (const std::size_t k : lp.edges) {
+    if (solved.lines[k].arc) {
+      out.error = ProfileError::sketch_arc;
+      out.expr = name_expr;
+      return out;
+    }
+  }
+  // 9
   std::vector<std::array<double, 2>> points;
   points.reserve(lp.points.size());
   for (const std::size_t i : lp.points) points.push_back(solved.points[i].mm);

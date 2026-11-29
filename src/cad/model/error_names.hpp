@@ -118,7 +118,8 @@ inline std::string_view error_name(ProfileError e) noexcept {
                                     "sketch_open",
                                     "sketch_branching",
                                     "sketch_split",
-                                    "sketch_too_few"};
+                                    "sketch_too_few",
+                                    "sketch_arc"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
