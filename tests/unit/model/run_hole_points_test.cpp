@@ -188,7 +188,7 @@ CAD_TEST(pattern_errors) {
     CAD_CHECK(failed(b, m::RunError::pattern, true) && b.r.run.pattern == m::PatternError::not_length && expr_at(b, 41));
   }
   // A pattern no reader takes is still unknown, at the call.
-  for (const char* p : {"along_curve(count: 3)", "Points((12, 10), (40, 22), (71, 48))", "point((12, 10))",
+  for (const char* p : {"spiral(count: 3)", "Points((12, 10), (40, 22), (71, 48))", "point((12, 10))",
                         "polygon((12, 10), (40, 22), (71, 48))"}) {
     const Built b = build(hole("pin[1..3]", p));
     CAD_CHECK(failed(b, m::RunError::pattern, true) && b.r.run.pattern == m::PatternError::unknown_pattern && expr_at(b, 13));
