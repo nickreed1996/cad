@@ -122,7 +122,7 @@ inline std::string_view error_name(PlacementError e) noexcept {
 inline std::string_view error_name(RecessOpError e) noexcept {
   constexpr std::string_view k[] = {"none",    "bad_tolerance", "bad_depth", "bad_access",
                                     "ring",    "no_vertices",   "no_face",   "skew_face",
-                                    "placement", "build"};
+                                    "placement", "build",       "clockwise_arc"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
