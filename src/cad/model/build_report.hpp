@@ -233,13 +233,18 @@ inline std::string_view fillet_error_name(std::uint8_t e) noexcept {
 // point to itself; 11 "unknown_statement" — a statement that is not a statement of a sketch;
 // 12 "constraint_form" — wrong arguments for the constraint; 13 "unknown_point" — a constraint names no
 // point; 14 "unknown_line" — a constraint names no line; 15 "same_point" — a constraint names the same
-// point twice; 16 "length_eval" — a distance did not evaluate; 17 "not_length" — a distance is not a
-// length; 18 "not_positive" — a distance is not finite and greater than 0; 20 "bad_tolerance" — the
-// body tolerance is not usable; 21 "not_converged" — the constraints cannot all be met. "unknown" for
-// any other value.
-// The values are fixed: a name added later takes the next value and no older value changes.
-// The gaps (8, 9, 10, 19) are there because the values are the points reader's numbers (1 to 7), the
-// constraints reader's plus 10 (11 to 18), then 20 and 21 for the solve.
+// point twice; 16 "length_eval" — a constraint value did not evaluate. The reader has one `eval` error
+// for every constraint value, so an angle that does not evaluate gives this name too;
+// 17 "not_length" — a distance is not a length; 18 "not_positive" — a distance is not finite and greater
+// than 0; 19 "same_line" — a constraint names the same line twice; 20 "bad_tolerance" — the body
+// tolerance is not usable; 21 "not_converged" — the constraints cannot all be met; 22 "not_angle" — an
+// angle is not an angle; 23 "bad_angle" — an angle is not strictly between 0 and 180 degrees;
+// 24 "zero_lines" — both lines of a constraint are drawn with zero length. "unknown" for any other
+// value.
+// The values are fixed: a name added later takes a free value and no older value changes.
+// The gaps (8, 9 and 10) are there because the values are the points reader's numbers (1 to 7), the
+// constraints reader's plus 10 (11 to 19), then 20 and 21 for the solve; the constraints reader's 10 to
+// 12 take 22 to 24 because 20 and 21 were already taken.
 // It takes an integer because RunResult::op_error is one, and only the op's kind says which enum its
 // value is an enumerator of.
 inline std::string_view sketch_error_name(std::uint8_t e) noexcept {
@@ -276,10 +281,18 @@ inline std::string_view sketch_error_name(std::uint8_t e) noexcept {
       return "not_length";
     case 18:
       return "not_positive";
+    case 19:
+      return "same_line";
     case 20:
       return "bad_tolerance";
     case 21:
       return "not_converged";
+    case 22:
+      return "not_angle";
+    case 23:
+      return "bad_angle";
+    case 24:
+      return "zero_lines";
     default:
       return "unknown";
   }

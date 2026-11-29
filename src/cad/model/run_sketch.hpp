@@ -87,10 +87,18 @@ enum class SketchError : std::uint8_t {
   not_length = 17,
   // A distance is not finite and > 0.
   not_positive = 18,
+  // A constraint names the same line twice.
+  same_line = 19,
   // The body tolerance is not usable.
   bad_tolerance = 20,
   // The constraints cannot all be met.
   not_converged = 21,
+  // An angle is not an angle.
+  not_angle = 22,
+  // An angle is not strictly between 0 and 180 degrees.
+  bad_angle = 23,
+  // Both lines of a constraint are drawn with zero length.
+  zero_lines = 24,
 };
 
 // solve_sketch on the block at `op_stmt` with the build's numbers: the tolerance is ctx.tol scaled by
@@ -102,9 +110,10 @@ inline SolvedSketch solve_op_sketch(const OpContext& ctx, cad::lang::StmtId op_s
 }
 
 // The SketchError number of a solved sketch's error: 0 for none, the number of s.points_error (1 to
-// 7) for a points error, 10 plus the number of s.constraints_error (11 to 18) for a constraints
-// error, 20 for bad_input, 21 for not_converged. Only the field the error names is looked at; the
-// others hold whatever solve_sketch left in them.
+// 7) for a points error, for a constraints error 10 plus the number of s.constraints_error (11 to 19)
+// through same_line and 12 plus that number (22 to 24) from not_angle on — the reader's 10 to 12 cannot
+// take 20 and 21, which are the solve's — 20 for bad_input, 21 for not_converged. Only the field the
+// error names is looked at; the others hold whatever solve_sketch left in them.
 inline std::uint8_t sketch_error_value(const SolvedSketch& s) noexcept {
   switch (s.error) {
   case SolvedSketchError::none:
@@ -112,7 +121,10 @@ inline std::uint8_t sketch_error_value(const SolvedSketch& s) noexcept {
   case SolvedSketchError::points:
     return static_cast<std::uint8_t>(s.points_error);
   case SolvedSketchError::constraints:
-    return static_cast<std::uint8_t>(10 + static_cast<int>(s.constraints_error));
+    return static_cast<std::uint8_t>(
+        s.constraints_error <= SketchConstraintsError::same_line
+            ? 10 + static_cast<int>(s.constraints_error)
+            : 12 + static_cast<int>(s.constraints_error));
   case SolvedSketchError::bad_input:
     return static_cast<std::uint8_t>(SketchError::bad_tolerance);
   case SolvedSketchError::not_converged:
