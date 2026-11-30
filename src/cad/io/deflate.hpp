@@ -26,6 +26,9 @@
 // decoding. Noisy data grows rather than shrinks: bytes 144 .. 255 cost a 9-bit literal code, and
 // there is no stored-block fallback to catch that.
 //
+// Limit: the table holds positions in 32 bits, so data must be shorter than 4294967295 bytes (0xFFFFFFFF
+// marks an empty slot); png_rgb's limit of 2^31 - 1 bytes keeps it well below that.
+//
 // Cost: O(n) time and a 32768-entry table. Thread safety: pure, no state between calls and no
 // globals. Decisions: D-061 (the format and the rule), D-001 (standard library only), D-004
 // (reproducible output: the stream depends on the input bytes and nothing else).
