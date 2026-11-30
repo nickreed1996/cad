@@ -52,9 +52,12 @@
 // threads.
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "cad/lang/ast.hpp"
 #include "cad/lang/parser.hpp"
@@ -98,6 +101,13 @@ enum class BuildError : std::uint8_t {
                    // does not take (stmt = that statement)
 };
 
+// A face name an op removed: live before the op ran and carried by no live face after it (D-063).
+struct RemovedFace {
+  std::string name;            // the face's name
+  std::size_t op = 0;          // the index of the op that removed it in the part's op list
+  cad::lang::StmtId stmt = 0;  // that op's statement
+};
+
 // On success error == none and state is the built part. On failure error, and the fields it names
 // above, are set; the others keep their defaults. state is empty before the stock is made, and for a
 // part with no process before its first op; after that, on error == op, it is the part as it was
@@ -115,6 +125,10 @@ struct BuildResult {
   OpsError ops = OpsError::none;
   cad::ops::StockError stock = cad::ops::StockError::none;
   RunResult run{};
+  // The face names the ops that ran without failing removed (D-063, SPEC §3.3.2): in op order, and in
+  // face order within an op, each recorded once, so the error for a missing face can name the op that
+  // removed it.
+  std::vector<RemovedFace> removed;
 };
 
 // True for the op kinds with a runner: face_mill, pocket, hole, extrude, contour, revolve,
@@ -158,6 +172,8 @@ inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& 
 }
 
 // Build the part whose block is `part` (normally tree.root) with body tolerance tol.
+// removed records what each op removed (D-063, SPEC §3.3.2), so the error for a missing face can name
+// the op that removed it; see step 8.
 inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::StmtId part, double tol) {
   BuildResult out;
   // 0. no statement the part, a process or a setup block does not take, checked before every other
@@ -259,7 +275,18 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
   }
   // 8. the ops in file order
   const OpContext ctx{&tree, p.params, u.factor, su.setups, tol};
+  // The names the live faces carry, in face order. Only live faces: a dead face is not something a
+  // reference can name.
+  const auto live_names = [](const PartState& s) {
+    std::vector<std::string> n;
+    for (std::size_t f = 0; f < s.names.size() && f < s.body.faces.size(); ++f) {
+      if (s.body.faces[f].alive)
+        n.push_back(s.names[f]);
+    }
+    return n;
+  };
   for (std::size_t i = 0; i < os.ops.size(); ++i) {
+    const std::vector<std::string> before = live_names(out.state);
     const RunResult r = run_op(out.state, ctx, os.ops[i]);
     if (r.error != RunError::none) {
       out.error = BuildError::op;
@@ -267,6 +294,18 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
       out.stmt = os.ops[i].stmt;
       out.run = r;
       return out;
+    }
+    // A name in before that no live face carries after the op names a face the op removed (D-063,
+    // SPEC §3.3.2). Names, not face indices: a reference is a name, and indices change as faces are
+    // added. Face order and op order make the list the same on every run (D-004).
+    const std::vector<std::string> after = live_names(out.state);
+    for (const std::string& n : before) {
+      if (std::find(after.begin(), after.end(), n) != after.end())
+        continue;
+      if (std::any_of(out.removed.begin(), out.removed.end(),
+                      [&n](const RemovedFace& rf) { return rf.name == n; }))
+        continue;
+      out.removed.push_back(RemovedFace{n, i, os.ops[i].stmt});
     }
   }
   return out;
