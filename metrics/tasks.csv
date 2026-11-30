@@ -419,3 +419,4 @@ T-419,2026-11-30,S,1,pass,none,4431,png_rgb uses deflate_fixed
 T-416,2026-11-30,S,1,pass,none,3906,run_asm_render
 T-422,2026-11-30,S,1,pass,none,3941,raster shared edges evaluated from one end; bug found by hand in a render
 T-420,2026-11-30,S,2,pass,timeout,9563,zip_deflate; round 1 ran cold without the prompt cache; round 2 notes only
+T-423,2026-11-30,S,1,pass,none,3721,removed face history in build_part
