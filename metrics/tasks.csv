@@ -412,3 +412,4 @@ T-411,2026-11-29,S,1,pass,none,4309,render arguments and run; header size commen
 T-413,2026-11-29,S,1,pass,none,6724,draw_outlines; killed at timeout after notes were written
 T-407,2026-11-29,S,2,pass,timeout,9982,hole op asks read_along_curve; round 2 notes only
 T-412,2026-11-30,S,2,pass,timeout,10215,cad render in the program; round 2 notes only
+T-414,2026-11-30,S,2,pass,timeout,10208,render outlines on; round 1 spent on asan and release builds; round 2 notes only
