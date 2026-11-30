@@ -78,3 +78,4 @@ Date: YYYY-MM-DD
 ## Consequences   costs, risks, what it makes easier or harder
 ## Enforcement    how it is checked (test, review rule), if at all
 ```
+| [D-060](D-060-render-assembly.md) | `cad render FILE.asm` draws every instance placed as the assembly puts it, meshes appended in instance order, one image rendered and outlined as a part's | Accepted |
