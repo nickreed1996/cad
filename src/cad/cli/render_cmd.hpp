@@ -5,10 +5,11 @@
 // Usage: cad render [-o OUT.png] [--view iso|top|front|right] [--size N] [--] FILE
 //
 // D-058 point 1: build the part and draw it. Where each decision lives: the arguments here, the drawing
-// in cad/mesh/render.hpp (T-410), the PNG file in cad/io/png.hpp (T-408). Parsing and building are
-// `cad build`'s: detail::parse_text, build_part at kBuildTolerance, build_error_line, part_mesh. The
-// split into this header and the program is the same as cad export's (cad/cli/export_run.hpp), for the
-// same reason: everything here is testable without a disk.
+// in cad/mesh/render.hpp (T-410), the outlines in cad/mesh/outline.hpp (T-413), the PNG file in
+// cad/io/png.hpp (T-408). Parsing and building are `cad build`'s: detail::parse_text, build_part at
+// kBuildTolerance, build_error_line, part_mesh. The split into this header and the program is the same
+// as cad export's (cad/cli/export_run.hpp), for the same reason: everything here is testable without a
+// disk.
 //
 // Why parse and build errors are the same lines cad build prints: one rule for the place and the
 // message of an error in a part file, so one format is what a person always reads.
@@ -33,8 +34,14 @@
 // needs no number parsing, so "8e2", " 64", "0x40", "+64" and "64.0" are all refused rather than
 // quietly read. 16 to 4096 is render_mesh's own range, so a size that reaches it is never refused twice.
 //
-// The run (run_render): parse; the root must be `part`; build; mesh the body; render it; write the PNG.
-// Each step's failure is status 1 with one line in err and nothing else set.
+// The run (run_render): parse; the root must be `part`; build; mesh the body; render it; outline it;
+// write the PNG. Each step's failure is status 1 with one line in err and nothing else set.
+//
+// Why the outlines are a separate pass (D-059 point 1): render_mesh draws only the shaded triangles, so
+// this command puts the two together and outlines the finished image. The step passed to draw_outlines
+// is 4.0 / r.scale — 4 pixels' width in the part's mm (D-059 point 2) — so a face at an angle is not
+// striped while a pocket's or a hole's step is outlined, and because the scale is render_mesh's, the
+// step follows the image's size. {40, 40, 40} is the grey the outlines are drawn in.
 //
 // Determinism (D-004): the bytes depend on source and opt alone, never on the file names — opt.file and
 // opt.out appear only in the printed lines. The view's camera axes and light are fixed in
@@ -59,6 +66,7 @@
 #include "cad/cli/export_cmd.hpp"
 #include "cad/cli/export_run.hpp"
 #include "cad/io/png.hpp"
+#include "cad/mesh/outline.hpp"
 #include "cad/mesh/render.hpp"
 
 namespace cad::cli {
@@ -227,9 +235,12 @@ struct RenderRun {
 //   4. pm = part_mesh(b.state.body); !pm.ok: err = opt.file + ": error: " + pm.error + "\n".
 //   5. r = cad::mesh::render_mesh(pm.mesh, opt.view, opt.size); r.error not none: err = opt.file +
 //      ": error: cannot render: " + the reason + "\n", the reason naming what render_mesh reported.
-//   6. bytes = cad::io::png_rgb(opt.size, opt.size, r.image.rgb); empty: err = opt.file +
+//   6. cad::mesh::draw_outlines(r.image, 4.0 / r.scale, {40, 40, 40}) outlines the finished image: its
+//      silhouettes and depth steps, at a step 4 pixels wide in the part's mm (D-059 points 1 and 2).
+//      Its return value is not used.
+//   7. bytes = cad::io::png_rgb(opt.size, opt.size, r.image.rgb); empty: err = opt.file +
 //      ": error: cannot write PNG\n".
-//   7. out = the part's name + ": wrote " + opt.out + "\n"; status 0.
+//   8. out = the part's name + ": wrote " + opt.out + "\n"; status 0.
 // Cost: the build and the render dominate. Reads source and opt only, so concurrent calls are safe.
 inline RenderRun run_render(std::string_view source, const RenderOptions& opt) {
   RenderRun run;
@@ -257,7 +268,7 @@ inline RenderRun run_render(std::string_view source, const RenderOptions& opt) {
     run.err = opt.file + ": error: " + pm.error + "\n";
     return run;
   }
-  const cad::mesh::RenderResult r = cad::mesh::render_mesh(pm.mesh, opt.view, opt.size);
+  cad::mesh::RenderResult r = cad::mesh::render_mesh(pm.mesh, opt.view, opt.size);
   if (r.error != cad::mesh::RenderError::none) {
     std::string reason;
     switch (r.error) {
@@ -280,6 +291,7 @@ inline RenderRun run_render(std::string_view source, const RenderOptions& opt) {
     run.err = opt.file + ": error: cannot render: " + reason + "\n";
     return run;
   }
+  cad::mesh::draw_outlines(r.image, 4.0 / r.scale, {40, 40, 40});
   run.bytes = cad::io::png_rgb(opt.size, opt.size, r.image.rgb);
   if (run.bytes.empty()) {
     run.status = 1;

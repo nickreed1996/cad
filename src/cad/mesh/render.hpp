@@ -15,6 +15,10 @@
 // the image is left over on each side. Depth is z = -w: nearer points have larger w and
 // raster_triangle keeps the smaller z.
 //
+// The scale. RenderResult reports the pixels per mm that fit used, 0.9 * size / extent, so a caller can
+// turn a width in pixels into the part's millimetres: `cad render` outlines the finished image with a
+// step of 4 pixels' width in mm (D-059 point 2). A refused render reports 0.
+//
 // The shading. One triangle at a time, in the order the mesh lists them. Its normal is
 // cross(p1 - p0, p2 - p0), turned toward the viewer, so a face is lit the same whichever way its
 // triangle winds; a triangle whose normal has zero length is skipped. Back faces are drawn like front
@@ -87,10 +91,11 @@ enum class RenderError : std::uint8_t {
   flat,       // every point projects to one place (no extent in the view)
 };
 
-// The outcome: error, and on success the size x size image.
+// The outcome: error, and on success the size x size image and the scale it was drawn at.
 struct RenderResult {
   RenderError error = RenderError::none;
-  Image image;  // size x size on success; empty otherwise
+  Image image;         // size x size on success; empty otherwise
+  double scale = 0.0;  // pixels per mm on success (0.9 * size / extent); 0 otherwise
 };
 
 // Draws a mesh into a new size x size grey-shaded orthographic view of it.
@@ -106,6 +111,9 @@ struct RenderResult {
 // projected points have no extent, i.e. max(umax - umin, vmax - vmin) is not greater than zero, which
 // a NaN extent also gives. Steps are in that order, so a mesh that is both empty and badly sized
 // reports bad_size.
+//
+// On success the result's scale is the pixels per mm the fit used, 0.9 * size / extent; a refusal leaves
+// it 0. `cad render` divides a width in pixels by it to get the outline step in mm (D-059 point 2).
 inline RenderResult render_mesh(const TriMesh& mesh, View view, std::uint32_t size) {
   RenderResult result;
   if (size < 16 || size > 4096) {
@@ -170,6 +178,7 @@ inline RenderResult render_mesh(const TriMesh& mesh, View view, std::uint32_t si
   }
 
   const double scale = 0.9 * static_cast<double>(size) / extent;
+  result.scale = scale;
   const double cu = (umin + umax) / 2.0;
   const double cv = (vmin + vmax) / 2.0;
   const double half = static_cast<double>(size) / 2.0;
