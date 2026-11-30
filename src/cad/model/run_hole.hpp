@@ -24,6 +24,20 @@
 //     depth 10
 //   }
 //
+//   op sketch "row" {
+//     point a(10, 10)
+//     point b(90, 10)
+//     line a b
+//   }
+//
+//   op hole "rail[1..4]" {
+//     setup top
+//     type drilled
+//     diameter 6
+//     depth 10
+//     pattern along_curve(sketch(row), count: 4)
+//   }
+//
 //   op hole "mount[1..6]" {
 //     setup top
 //     type drilled
@@ -57,9 +71,10 @@
 // circle strictly inside the access face, which is the one case a recess is built for
 // (docs/algorithms/recess.md, "Ops on top"), and the instances do not overlap, so one op's
 // placement never sees another's. The points come
-// from read_grid, read_circular or read_points and are cut in that reader's index order (SPEC §3.4.1:
-// a grid row-major, a circular pattern counter-clockwise from the start angle, a points pattern in the
-// order the points are written), one round_hole per point, so the faces the op appends — and with them
+// from read_grid, read_circular, read_points or read_along_curve and are cut in that reader's index
+// order (SPEC §3.4.1: a grid row-major, a circular pattern counter-clockwise from the start angle, a
+// points pattern in the order the points are written, an along_curve pattern along the sketch's path
+// from its start (D-057)), one round_hole per point, so the faces the op appends — and with them
 // the names — come out in the same order in every build
 // (D-004). The new faces of such an instance k are
 // named <op>[first + k].bore and .floor, from recess_roles with hole true and recess_names
@@ -118,12 +133,12 @@
 // name has no range still needs a pattern — a grid or a circular pattern of exactly one point — and
 // its faces are then <op>.bore and <op>.floor. A `center` statement for a single hole is a later task.
 //
-// Why the three readers are asked in a fixed order — grid, then circular, then points: each reader
-// knows one pattern and answers unknown_pattern for a pattern that is not its own, which is when the
-// next reader is asked. Any other error is about a pattern the reader did recognise, and that is the
-// error the user has to see — a grid with a bad pitch is not an unknown pattern. A pattern none of the
-// three readers takes is reported as unknown_pattern by the points reader, at the same statement and
-// call.
+// Why the four readers are asked in a fixed order — grid, then circular, then points, then
+// along_curve: each reader knows one pattern and answers unknown_pattern for a pattern that is not its
+// own, which is when the next reader is asked. Any other error is about a pattern the reader did
+// recognise, and that is the error the user has to see — a grid with a bad pitch is not an unknown
+// pattern. A pattern none of the four readers takes is reported as unknown_pattern by the along_curve
+// reader, at the same statement and call.
 //
 // The arguments are read in a fixed order — setup, type, depth, pattern, the instance count against
 // the name's range, then the skip list — and the first failure ends the call with the state
@@ -159,6 +174,7 @@
 #include "cad/model/op_args.hpp"
 #include "cad/model/op_list.hpp"
 #include "cad/model/pattern.hpp"
+#include "cad/model/pattern_along.hpp"
 #include "cad/model/pattern_circular.hpp"
 #include "cad/model/pattern_points.hpp"
 #include "cad/model/pattern_skip.hpp"
@@ -188,8 +204,9 @@ inline std::string instance_name(const OpRecord& op, std::uint32_t k) {
 // Run one hole op on state. Reads the op's arguments from ctx.tree, its access direction from
 // ctx.setups, and evaluates its expressions against ctx.params with ctx.file_factor; cuts with
 // ctx.tol. Depths and diameters are millimetres, and so are the two coordinates of each pattern point,
-// which read_grid, read_circular or read_points supplies; the points of a `points` pattern are cut in
-// the order they are written, so instance k is the k-th point.
+// which read_grid, read_circular, read_points or read_along_curve supplies; the points of a `points`
+// pattern are cut in the order they are written, and those of an `along_curve` pattern along the
+// sketch's path from its start (D-057), so instance k is the k-th place either way.
 // The steps are numbered below; the first failure ends the call, reports the RunError with the
 // statement (and expression) to blame, and leaves state as it was given. On success error == none and
 // state holds every instance the op's skip list does not leave out — step 5b reads that list, and
@@ -222,10 +239,11 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
     out.expr = d.expr;
     return out;
   }
-  // 4. the pattern. Three readers in turn: the grid reader, then the circular reader once the grid
+  // 4. the pattern. Four readers in turn: the grid reader, then the circular reader once the grid
   // reader answered unknown_pattern, then the points reader once the circular reader answered the
-  // same way. Each answers unknown_pattern for a pattern that is not its own. Any other error is about
-  // a pattern the reader did recognise, and that is the error the user sees.
+  // same way, then the along_curve reader once the points reader answered the same way. Each answers
+  // unknown_pattern for a pattern that is not its own. Any other error is about a pattern the reader
+  // did recognise, and that is the error the user sees.
   std::vector<std::array<double, 2>> points;
   cad::lang::StmtId pattern_stmt = 0;
   const GridResult g = read_grid(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
@@ -233,15 +251,27 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
     const CircularResult c = read_circular(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
     if (c.error == PatternError::unknown_pattern) {
       const PointsResult pl = read_points(*ctx.tree, op.stmt, ctx.params, ctx.file_factor);
-      if (pl.error != PatternError::none) {
+      if (pl.error == PatternError::unknown_pattern) {
+        const AlongResult al = read_along_curve(ctx, op.stmt);
+        if (al.error != PatternError::none) {
+          out.error = RunError::pattern;
+          out.pattern = al.error;
+          out.stmt = al.stmt;
+          out.expr = al.expr;
+          return out;
+        }
+        points = al.points;
+        pattern_stmt = al.stmt;
+      } else if (pl.error != PatternError::none) {
         out.error = RunError::pattern;
         out.pattern = pl.error;
         out.stmt = pl.stmt;
         out.expr = pl.expr;
         return out;
+      } else {
+        points = pl.points;
+        pattern_stmt = pl.stmt;
       }
-      points = pl.points;
-      pattern_stmt = pl.stmt;
     } else if (c.error != PatternError::none) {
       out.error = RunError::pattern;
       out.pattern = c.error;
