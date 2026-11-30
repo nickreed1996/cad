@@ -41,12 +41,22 @@ landing on the floor of a 10 mm round recess cut 5 deep from below (118005.0887,
 6. The hole depth used by the checks (SPEC §5.4: depth / diameter, thread depth) is d.
 7. Pockets and slots `depth through` (windows, slots through a plate) use the same three pieces later;
    not in this decision's tasks.
+8. The build compacts its result: a through hole is the first op that leaves a dead face in a finished
+   part (the merged floor), and the face count, `cad names` and the floor-thickness check read every
+   face record (found with the prototype: `lid: 14 faces`, the dead floors listed and failing
+   `floor_thickness 0 < 1`). topo::compact (planned in body.hpp since T-055) removes dead records of
+   every kind and renumbers the live ones in their order; build_part calls it on its state at the end,
+   after success and after an op failure, and remaps the names. Tried on the whole suite: no other
+   output changes (the writers already number what they write in visiting order).
+9. The hole checks (SPEC §5.4) of a `depth through` hole use its depth d, which only the build knows.
+
+## Tasks
+T-430 check_through_recess; T-431 find_exit_face; T-432 add_through_recess; T-433 round_hole_through;
+T-435 topo::compact; T-436 build_part compacts; T-434 `depth through` in run_hole; T-437 the hole
+checks with the through depth.
 
 ## Alternatives
 - A depth equal to the thickness meaning through: a typo in the depth would silently change the
   topology; `through` says the intent and does not change when the plate gets thicker.
 - General booleans: the plan for features that cross edges (booleans.md phase 2); not needed here.
 
-## Tasks
-T-430 check_through_recess (ops/recess_check.hpp); T-431 find_exit_face; T-432 add_through_recess;
-T-433 round_hole_through (ops/recess_op.hpp); T-434 `depth through` in run_hole.
