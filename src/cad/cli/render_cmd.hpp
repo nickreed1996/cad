@@ -41,7 +41,7 @@
 // cad/mesh/render.hpp, and the PNG writer is a fixed sequence of stored deflate blocks.
 //
 // Cost: the build and the render dominate the parse, the meshing and the PNG write; the image is
-// 3 * size * size * size bytes.
+// 3 * size * size bytes.
 //
 // Thread safety: every function here is a pure function of its arguments and reads source and opt only,
 // so concurrent calls are safe.
