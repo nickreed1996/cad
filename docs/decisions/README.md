@@ -67,6 +67,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-059](D-059-render-outlines.md) | `cad render` outlines drawn pixels next to the background or a surface more than 4 pixels' width farther away | Accepted |
 | [D-060](D-060-render-assembly.md) | `cad render FILE.asm` draws every instance placed as the assembly puts it, meshes appended in instance order, one image rendered and outlined as a part's | Accepted |
 | [D-061](D-061-deflate-fixed.md) | Deflate written here with one fixed-Huffman block and greedy LZ77 over a 32768-slot one-entry hash table, every detail pinned; PNG will use it | Accepted |
+| [D-062](D-062-zip-deflate.md) | `zip_deflate` writes each ZIP entry deflated with `deflate_fixed` when that is shorter, else stored; 3MF uses it | Accepted |
 
 ## Template
 ```
