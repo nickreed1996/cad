@@ -26,10 +26,11 @@ landing on the floor of a 10 mm round recess cut 5 deep from below (118005.0887,
    by the lower face index. None: `no_exit`. A loop made of one circle edge (a disc's rim, an earlier
    hole) is tested against its circle (inside: distance to its centre < radius - tol; outside:
    > radius + tol), any other loop by its vertex polygon as recess condition 2b does.
-3. The checks: F as for a recess (conditions 1, 2a and 2b) and condition 3 with depth d, except that
-   its box stops tol above E's plane instead of tol below the floor (nothing at or under E is in the
-   way, and E itself is then not in the box); then E: not reversed, planar, opposite and at depth d;
-   the ring moved down by d strictly inside E (2a: a disc rim's circle must hold the four corners of
+3. The checks, in this order: E live, planar, not reversed, not F, exactly opposite and at depth d
+   (a wrong exit makes the rest meaningless); F as for a recess (conditions 1, 2a and 2b) and
+   condition 3 with depth d, except that its box stops tol above E's plane instead of tol below the
+   floor (nothing at or under E is in the way, and E itself is then not in the box); then the ring
+   moved down by d strictly inside E (2a: a disc rim's circle must hold the four corners of
    the moved padded box, any other edge's box must miss it; 2b as in point 2). Each failure on E is its
    own error, so the message says which face is in the way. Found with the prototype: a hole landing on
    the floor of a round recess cut from below needs both the rim rule and the box stopping above E.
