@@ -32,7 +32,9 @@
 // the used part files, and a total line; `cad render [-o OUT.png] [--view iso|top|front|right]
 // [--size N] [--] FILE` builds one part file and draws it as a PNG, from the direction --view names
 // (default iso) at an image --size pixels on a side (default 800); without -o, OUT is FILE's name with
-// its extension replaced by ".png"; `cad --version` prints the version.
+// its extension replaced by ".png"; a FILE whose name ends in ".asm" is an assembly, decided by the name
+// as for `cad check` and `cad export`: it draws the whole assembly, every instance where the assembly
+// places it, as one image; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -61,7 +63,9 @@
 // assembly, or has a bad `use` or `instance` statement, or — with --mass — a used part cannot be read,
 // parsed or built; 2 bad usage.
 // For render: 0 the image was written; 1 the part cannot be read, parsed, built, meshed or rendered, or
-// the image cannot be written; 2 bad usage.
+// the image cannot be written, or — for a FILE whose name ends in ".asm" — the assembly cannot be read,
+// parsed or placed, or has no instance, or one of its used parts cannot be read, parsed or built;
+// 2 bad usage.
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
@@ -81,8 +85,9 @@
 // cad/cli/build_run.hpp, cad/cli/diff_cmd.hpp, cad/cli/diff_impact.hpp, cad/cli/path_text.hpp,
 // cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp, cad/cli/asm_export.hpp, cad/cli/export_cmd.hpp,
 // cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp,
-// cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp, cad/cli/bom_args.hpp, cad/cli/bom_cmd.hpp and
-// cad/cli/render_cmd.hpp; this file only reads files, calls them, writes files and prints.
+// cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp, cad/cli/bom_args.hpp, cad/cli/bom_cmd.hpp,
+// cad/cli/render_cmd.hpp and cad/cli/asm_render.hpp; this file only reads files, calls them, writes files
+// and prints.
 #include <cstdlib>
 #include <cstdio>
 #include <fstream>
@@ -96,6 +101,7 @@
 
 #include "cad/cli/asm_check.hpp"
 #include "cad/cli/asm_export.hpp"
+#include "cad/cli/asm_render.hpp"
 #include "cad/cli/bom_args.hpp"
 #include "cad/cli/bom_cmd.hpp"
 #include "cad/cli/build_cmd.hpp"
@@ -539,6 +545,11 @@ int run_export_command(std::span<const std::string_view> args) {
 // reads the part file, writes the bytes and prints, the way `cad export` does for a part. The "wrote"
 // line goes to stdout only once the file is written, because a run that printed it and then failed to
 // write would tell the reader about a file that is not there. Nothing is written when the render fails.
+// A file whose name ends in ".asm" is an assembly drawn whole, by cad::cli::run_asm_render. The name
+// decides it, as for `cad check` and `cad export` (D-060 point 1), so which kind of file it is gets
+// settled before anything is read. The used parts are opened with the same reader lambda `cad export`
+// builds for an assembly: the run stays testable without a disk, and load_used_parts finds the parts from
+// the assembly's folder.
 int run_render_command(std::span<const std::string_view> args) {
   std::string error;
   const std::optional<cad::cli::RenderOptions> options = cad::cli::parse_render_args(args, error);
@@ -555,7 +566,20 @@ int run_render_command(std::span<const std::string_view> args) {
     return 1;
   }
 
-  const cad::cli::RenderRun run = cad::cli::run_render(*contents, *options);
+  const cad::cli::RenderRun run = [&] {
+    if (std::string_view(options->file).ends_with(".asm")) {
+      const cad::cli::ReadFile read = [](const std::string& path, std::string& text) {
+        std::optional<std::string> part = read_file(path);
+        if (!part) {
+          return false;
+        }
+        text = std::move(*part);
+        return true;
+      };
+      return cad::cli::run_asm_render(*contents, *options, read);
+    }
+    return cad::cli::run_render(*contents, *options);
+  }();
   if (run.status != 0) {
     write_all(stderr, run.err);
     return run.status;
