@@ -113,7 +113,7 @@ CAD_TEST(the_hole_error_names) {
   const std::string_view want[] = {"none", "missing_type", "duplicate_type", "bad_type", "unknown_type", "unknown_thread",
                                    "diameter", "extra_diameter", "counterbore", "counterbore_small", "extra_counterbore"};
   for (std::uint8_t i = 0; i < 11u; ++i) CAD_CHECK(m::error_name(static_cast<E>(i)) == want[i]);
-  for (const int i : {15, 16, 100, 255}) CAD_CHECK(m::error_name(static_cast<E>(i)) == "unknown");
+  for (const int i : {100, 255}) CAD_CHECK(m::error_name(static_cast<E>(i)) == "unknown");  // 15 on: later tasks' values
   // The other tables are untouched.
   CAD_CHECK(m::error_name(m::RunError::hole_type) == "hole_type" && m::error_name(m::ArgError::not_positive) == "not_positive");
 }
