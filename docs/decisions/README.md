@@ -64,6 +64,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-056](D-056-sketch-arc-outline.md) | A sketch outline with arcs becomes a Ring through `outline_ring(edges, tol)` (direction, radii, crossing test); extrude and contour build its prism, pocket cuts it when its arcs are convex; revolve still refuses arcs | Accepted |
 | [D-057](D-057-pattern-along-curve.md) | `pattern along_curve(sketch(<name>), count: n)`: instances spaced equally by length along a sketch's open chain or closed loop | Accepted |
 | [D-058](D-058-render.md) | `cad render`: an orthographic, flat-shaded PNG of the part's mesh, sampled at pixel centres with a top-left rule; PNG with stored deflate blocks written here | Accepted |
+| [D-059](D-059-render-outlines.md) | `cad render` outlines drawn pixels next to the background or a surface more than 4 pixels' width farther away | Accepted |
 
 ## Template
 ```

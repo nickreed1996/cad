@@ -407,3 +407,5 @@ T-405,2026-11-29,S,1,pass,none,4992,find_op_sketch moved out of walk_sketch; one
 T-408,2026-11-29,S,1,pass,none,6722,PNG writer with stored deflate blocks; one round; killed at the limit after its notes
 T-409,2026-11-29,S,1,pass,none,5246,raster_triangle; one round; an unused lambda capture clang refuses fixed on main
 T-406,2026-11-29,S,2,pass,timeout,9545,Code complete in round 1; a notes-only second round finished it
+T-410,2026-11-29,S,1,pass,none,4628,render_mesh views fit and flat shading; one round
+T-411,2026-11-29,S,1,pass,none,4309,render arguments and run; header size comment fixed at merge

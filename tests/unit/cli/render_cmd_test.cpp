@@ -2,8 +2,8 @@
 // in cad/cli/render_cmd.hpp, `cad render` without the file system (D-058 point 1).
 //
 // - the default output path; every argument rule and its message, the first refusal winning;
-// - a part: status 0, the one out line, the bytes exactly png_rgb(render_mesh(part_mesh(build))), a PNG
-//   of the asked size; the same bytes twice and under other file names; views give different images;
+// - a part: status 0, the one out line, a PNG of the asked size (its exact bytes: render_outline_test.cpp);
+//   the same bytes twice and under other file names; views give different images;
 // - refusals with the cad build lines: not parsing, not a part, not building (a part with no body).
 #include "cad/cli/render_cmd.hpp"
 #include "cad_test.hpp"
@@ -118,17 +118,7 @@ CAD_TEST(arguments) {
 CAD_TEST(a_part) {
   const c::RenderRun r = c::run_render(kPart, opts("p.part", "out/p.png", mm::View::iso, 64));
   CAD_CHECK(r.status == 0 && r.err.empty() && r.out == "plate: wrote out/p.png\n");
-  // The bytes: the PNG of render_mesh of the part's mesh.
-  cad::lang::SyntaxTree tree;
-  std::vector<cad::lang::Diagnostic> d;
-  CAD_REQUIRE(cad::lang::parse_file(cad::lang::tokenize(kPart), tree, d));
-  const cad::model::BuildResult b = cad::model::build_part(tree, tree.root, c::kBuildTolerance);
-  CAD_REQUIRE(b.error == cad::model::BuildError::none);
-  const c::PartMesh pm = c::part_mesh(b.state.body);
-  CAD_REQUIRE(pm.ok);
-  const mm::RenderResult img = mm::render_mesh(pm.mesh, mm::View::iso, 64);
-  CAD_REQUIRE(img.error == mm::RenderError::none);
-  CAD_CHECK(r.bytes == cad::io::png_rgb(64, 64, img.image.rgb));
+  // The exact bytes (render_mesh's image with D-059's outlines) are checked by cli_render_outline (T-414).
   CAD_REQUIRE(r.bytes.size() > 24u);
   CAD_CHECK(r.bytes[0] == 137 && r.bytes[1] == 80 && be32(r.bytes, 16) == 64u && be32(r.bytes, 20) == 64u);
   // The same bytes again and under other names; another view, another image.
