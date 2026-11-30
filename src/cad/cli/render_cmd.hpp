@@ -34,11 +34,13 @@
 // needs no number parsing, so "8e2", " 64", "0x40", "+64" and "64.0" are all refused rather than
 // quietly read. 16 to 4096 is render_mesh's own range, so a size that reaches it is never refused twice.
 //
-// The run (run_render): parse; the root must be `part`; build; mesh the body; render it; outline it;
-// write the PNG. Each step's failure is status 1 with one line in err and nothing else set.
+// The run (run_render): parse; the root must be `part`; build; mesh the body; draw the image. Each
+// step's failure is status 1 with one line in err and nothing else set. Drawing the image — render it,
+// outline it, write the PNG — is render_png's, the same function an assembly will use (D-060 point 6),
+// and the caller keeps its own out line.
 //
 // Why the outlines are a separate pass (D-059 point 1): render_mesh draws only the shaded triangles, so
-// this command puts the two together and outlines the finished image. The step passed to draw_outlines
+// render_png puts the two together and outlines the finished image. The step passed to draw_outlines
 // is 4.0 / r.scale — 4 pixels' width in the part's mm (D-059 point 2) — so a face at an angle is not
 // striped while a pocket's or a hole's step is outlined, and because the scale is render_mesh's, the
 // step follows the image's size. {40, 40, 40} is the grey the outlines are drawn in.
@@ -222,6 +224,63 @@ struct RenderRun {
   std::vector<std::uint8_t> bytes;
 };
 
+// The image steps `cad render` does with a finished mesh: draw it, outline it, encode the PNG. A part
+// and an assembly are drawn by the same function (D-060 point 6), so both are outlined and written the
+// same way and report the same lines.
+// In: mesh, the triangles to draw; opt, the options (opt.file names what is drawn in the message,
+// opt.view and opt.size what to draw); run, whose status, err and bytes are written.
+// Steps; each failure sets status 1, sets err to the one line below, clears bytes and returns false:
+//   1. r = cad::mesh::render_mesh(mesh, opt.view, opt.size); r.error not none: err = opt.file +
+//      ": error: cannot render: " + the reason + "\n", the reason naming what render_mesh reported:
+//      "bad size", "the part has no triangles", "the mesh has a bad point" or "the part has no extent
+//      in this view".
+//   2. cad::mesh::draw_outlines(r.image, 4.0 / r.scale, {40, 40, 40}) outlines the finished image: its
+//      silhouettes and depth steps, at a step 4 pixels wide in the part's mm (D-059 points 1 and 2).
+//      Its return value is not used.
+//   3. bytes = cad::io::png_rgb(opt.size, opt.size, r.image.rgb); empty: err = opt.file +
+//      ": error: cannot write PNG\n".
+// On success bytes holds the PNG and the function returns true, leaving status and err as the caller
+// set them. run.out is never touched: the caller prints its own line, naming the part or the assembly.
+// A refusal clears bytes, so a run never holds both an error and an image.
+// The bytes depend on mesh and opt alone, never on opt.file, which appears only in the message.
+// Cost: the render dominates; the image is 3 * size * size bytes. Reads mesh and opt and writes run
+// only, so concurrent calls on separate runs are safe.
+inline bool render_png(const cad::mesh::TriMesh& mesh, const RenderOptions& opt, RenderRun& run) {
+  cad::mesh::RenderResult r = cad::mesh::render_mesh(mesh, opt.view, opt.size);
+  if (r.error != cad::mesh::RenderError::none) {
+    std::string reason;
+    switch (r.error) {
+    case cad::mesh::RenderError::none:
+      break;
+    case cad::mesh::RenderError::bad_size:
+      reason = "bad size";
+      break;
+    case cad::mesh::RenderError::empty:
+      reason = "the part has no triangles";
+      break;
+    case cad::mesh::RenderError::bad_point:
+      reason = "the mesh has a bad point";
+      break;
+    case cad::mesh::RenderError::flat:
+      reason = "the part has no extent in this view";
+      break;
+    }
+    run.status = 1;
+    run.err = opt.file + ": error: cannot render: " + reason + "\n";
+    run.bytes.clear();
+    return false;
+  }
+  cad::mesh::draw_outlines(r.image, 4.0 / r.scale, {40, 40, 40});
+  run.bytes = cad::io::png_rgb(opt.size, opt.size, r.image.rgb);
+  if (run.bytes.empty()) {
+    run.status = 1;
+    run.err = opt.file + ": error: cannot write PNG\n";
+    run.bytes.clear();
+    return false;
+  }
+  return true;
+}
+
 // The whole of `cad render` on one part file's text, without the file system.
 // In: source, the part file's text; opt, the options (opt.file names the part file in messages, opt.out
 // is the path printed on success, opt.view and opt.size what to draw). The default opt.size is 800,
@@ -233,14 +292,9 @@ struct RenderRun {
 //   3. b = build_part(tree, tree.root, kBuildTolerance); failure: err = build_error_line(tree, b,
 //      opt.file).
 //   4. pm = part_mesh(b.state.body); !pm.ok: err = opt.file + ": error: " + pm.error + "\n".
-//   5. r = cad::mesh::render_mesh(pm.mesh, opt.view, opt.size); r.error not none: err = opt.file +
-//      ": error: cannot render: " + the reason + "\n", the reason naming what render_mesh reported.
-//   6. cad::mesh::draw_outlines(r.image, 4.0 / r.scale, {40, 40, 40}) outlines the finished image: its
-//      silhouettes and depth steps, at a step 4 pixels wide in the part's mm (D-059 points 1 and 2).
-//      Its return value is not used.
-//   7. bytes = cad::io::png_rgb(opt.size, opt.size, r.image.rgb); empty: err = opt.file +
-//      ": error: cannot write PNG\n".
-//   8. out = the part's name + ": wrote " + opt.out + "\n"; status 0.
+//   5. render_png(pm.mesh, opt, run) → false: status 1 with the line render_png set in err (the render
+//      and the PNG write are that function's, so a part and an assembly share them, D-060 point 6).
+//   6. out = the part's name + ": wrote " + opt.out + "\n"; status 0.
 // Cost: the build and the render dominate. Reads source and opt only, so concurrent calls are safe.
 inline RenderRun run_render(std::string_view source, const RenderOptions& opt) {
   RenderRun run;
@@ -268,36 +322,8 @@ inline RenderRun run_render(std::string_view source, const RenderOptions& opt) {
     run.err = opt.file + ": error: " + pm.error + "\n";
     return run;
   }
-  cad::mesh::RenderResult r = cad::mesh::render_mesh(pm.mesh, opt.view, opt.size);
-  if (r.error != cad::mesh::RenderError::none) {
-    std::string reason;
-    switch (r.error) {
-    case cad::mesh::RenderError::none:
-      break;
-    case cad::mesh::RenderError::bad_size:
-      reason = "bad size";
-      break;
-    case cad::mesh::RenderError::empty:
-      reason = "the part has no triangles";
-      break;
-    case cad::mesh::RenderError::bad_point:
-      reason = "the mesh has a bad point";
-      break;
-    case cad::mesh::RenderError::flat:
-      reason = "the part has no extent in this view";
-      break;
-    }
-    run.status = 1;
-    run.err = opt.file + ": error: cannot render: " + reason + "\n";
+  if (!render_png(pm.mesh, opt, run))
     return run;
-  }
-  cad::mesh::draw_outlines(r.image, 4.0 / r.scale, {40, 40, 40});
-  run.bytes = cad::io::png_rgb(opt.size, opt.size, r.image.rgb);
-  if (run.bytes.empty()) {
-    run.status = 1;
-    run.err = opt.file + ": error: cannot write PNG\n";
-    return run;
-  }
   const std::string part{detail::stmt_arg_text(tree, tree.root, 0)};
   run.out = part + ": wrote " + opt.out + "\n";
   return run;
