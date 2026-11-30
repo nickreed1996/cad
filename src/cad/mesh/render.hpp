@@ -1,19 +1,27 @@
-// render.hpp — render_mesh: one triangle mesh drawn as a shaded orthographic image (D-058).
+// render.hpp — a triangle mesh drawn as a shaded orthographic image (D-058), in two steps that can
+// also be run one after the other as fit_view and render_mesh_fit (D-064 point 2).
 //
 // What this is for. `cad render` shows the part's mesh from one of four views, fitted to the image
 // and flat-shaded grey by one fixed light (D-058 points 2 to 4). This file is that picture: the four
-// view frames and the draw into an Image (cad/mesh/raster.hpp) with raster_triangle. The command
-// itself is a later task.
+// view frames, the fit of a mesh to the image, and the draw into an Image (cad/mesh/raster.hpp) with
+// raster_triangle. The command itself is a later task.
 //
 // The views. A ViewFrame holds the camera's three unit axes, right-handed: right x up is toward, and
 // toward points from the part toward the viewer. top looks along -Z with up +Y; front looks along +Y
 // and right along -X, both with up +Z; iso looks from the direction (1, -1, 1)/sqrt(3).
 //
-// The fit (D-058 point 2). Points are projected orthographically, no perspective: with O the origin
-// and d = P - O, u = dot(d, right), v = dot(d, up), w = dot(d, toward). The bounding box of the
-// points the triangles use is centred in the image and its larger side scaled to 0.9 * size, so 5% of
-// the image is left over on each side. Depth is z = -w: nearer points have larger w and
+// The fit (D-058 point 2), fit_view. Points are projected orthographically, no perspective: with O
+// the origin and d = P - O, u = dot(d, right), v = dot(d, up), w = dot(d, toward). The bounding box of
+// the points the triangles use is centred in the image and its larger side scaled to 0.9 * size, so 5%
+// of the image is left over on each side. Depth is z = -w: nearer points have larger w and
 // raster_triangle keeps the smaller z.
+//
+// Why the fit is its own step (D-064 point 2). `cad render --diff` draws two meshes, the old and the
+// new part, and the two pictures must be comparable pixel by pixel, so they are drawn with one fit:
+// the box of both meshes. fit_view is that fit for any number of meshes, and render_mesh_fit draws one
+// mesh with a fit it is given. A mesh with no triangles is drawable with a fit — the background, the
+// picture of a part with nothing to show in a diff — so only fit_view reports empty, and only when no
+// mesh of the ones it was given has a triangle.
 //
 // The scale. RenderResult reports the pixels per mm that fit used, 0.9 * size / extent, so a caller can
 // turn a width in pixels into the part's millimetres: `cad render` outlines the finished image with a
@@ -29,9 +37,12 @@
 //
 // Reproducibility (D-004). Only + - * /, std::sqrt, std::floor, std::min and std::max, and the
 // triangles are drawn in the mesh's own order, so the same bytes come out of every run and build.
+// render_mesh is fit_view and then render_mesh_fit with the same arithmetic in the same order as the
+// single step was, so its bytes are unchanged.
 //
-// Cost: O(points + triangles + pixels covered). Thread safety: builds a new image and reads the mesh,
-// so two calls over the same mesh may run at the same time.
+// Cost: fit_view O(points + triangles); render_mesh_fit O(points + triangles + pixels covered). Thread
+// safety: both read their inputs and build a new image, so two calls over the same meshes may run at
+// the same time.
 #pragma once
 
 #include <algorithm>
@@ -39,6 +50,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 #include "cad/math/point3.hpp"
@@ -81,14 +93,14 @@ inline ViewFrame view_frame(View v) {
   return view_frame(View::iso);
 }
 
-// Why a render_mesh call produced no image. none means the image is there; every other value leaves it
-// empty.
+// Why a fit or a draw produced no image. none means the result is there; every other value leaves a
+// RenderResult's image empty and its scale 0.
 enum class RenderError : std::uint8_t {
   none,
   bad_size,   // size < 16 or size > 4096
-  empty,      // no triangles
+  empty,      // fit_view: no mesh it was given has a triangle
   bad_point,  // a point used by a triangle is out of range or not finite
-  flat,       // every point projects to one place (no extent in the view)
+  flat,       // no extent in the view; render_mesh_fit: the fit given is not usable
 };
 
 // The outcome: error, and on success the size x size image and the scale it was drawn at.
@@ -98,30 +110,127 @@ struct RenderResult {
   double scale = 0.0;  // pixels per mm on success (0.9 * size / extent); 0 otherwise
 };
 
-// Draws a mesh into a new size x size grey-shaded orthographic view of it.
+// The view several meshes are drawn in: pixels per mm, and the centre of their box in the view's
+// (right, up) coordinates.
+struct ViewFit {
+  double scale = 0.0;
+  double cu = 0.0;
+  double cv = 0.0;
+};
+
+// The outcome of fit_view: error, and on success the fit in fit.
+struct FitResult {
+  RenderError error = RenderError::none;
+  ViewFit fit;  // set when error is none
+};
+
+// The fit one image draws all the given meshes in, so a pixel means the same place in every one of
+// them (D-064 point 2: `cad render --diff` draws the old and the new mesh this way).
 //
-// Inputs: the mesh to draw; the view; the image side in pixels, valid from 16 to 4096 inclusive.
-// The points a triangle uses are projected with view_frame(view), the bounding box of those points is
-// centred and scaled to 0.9 * size, and each triangle is drawn in mesh order with raster_triangle in
-// the flat grey its normal gets from the view's fixed light.
+// Inputs: the meshes, read only; the view; the image side in pixels, valid from 16 to 4096 inclusive.
+// With f = view_frame(view) and d = p - origin, every point some triangle of its own mesh uses is
+// projected to u = dot(d, f.right), v = dot(d, f.up); the box of all those (u, v) over all the meshes
+// is centred and its larger side scaled to 0.9 * size.
 //
-// Returns the image, or the first failure that applies, in this order: bad_size for a size outside
-// 16..4096; empty when the mesh has no triangles; bad_point when an index of a triangle is past the
-// end of mesh.points or one of the points a triangle uses has a non-finite coordinate; flat when the
-// projected points have no extent, i.e. max(umax - umin, vmax - vmin) is not greater than zero, which
-// a NaN extent also gives. Steps are in that order, so a mesh that is both empty and badly sized
-// reports bad_size.
+// Returns the fit, or the first failure that applies, in this order: bad_size for a size outside
+// 16..4096; empty when no mesh has a triangle (points alone do not count); bad_point when, in any
+// mesh, a triangle's index is past that mesh's points or a point a triangle uses has a non-finite
+// coordinate; flat when extent = max(umax - umin, vmax - vmin) is not greater than zero, which a NaN
+// extent also gives. A mesh with no triangles is not an error here as long as one of the others has
+// one: it contributes nothing to the box.
 //
-// On success the result's scale is the pixels per mm the fit used, 0.9 * size / extent; a refusal leaves
-// it 0. `cad render` divides a width in pixels by it to get the outline step in mm (D-059 point 2).
-inline RenderResult render_mesh(const TriMesh& mesh, View view, std::uint32_t size) {
-  RenderResult result;
+// Cost: O(points + triangles), one allocation per mesh. Thread safety: reads only, so two calls over
+// the same meshes may run at the same time.
+inline FitResult fit_view(std::span<const TriMesh> meshes, View view, std::uint32_t size) {
+  FitResult result;
   if (size < 16 || size > 4096) {
     result.error = RenderError::bad_size;
     return result;
   }
-  if (mesh.tris.empty()) {
+  bool any_tri = false;
+  for (const TriMesh& mesh : meshes) {
+    if (!mesh.tris.empty()) {
+      any_tri = true;
+      break;
+    }
+  }
+  if (!any_tri) {
     result.error = RenderError::empty;
+    return result;
+  }
+
+  const ViewFrame f = view_frame(view);
+  double umin = 0.0, umax = 0.0, vmin = 0.0, vmax = 0.0;
+  bool first = true;
+  for (const TriMesh& mesh : meshes) {
+    const std::size_t np = mesh.points.size();
+    std::vector<char> used(np, 0);
+    for (const std::array<std::uint32_t, 3>& tri : mesh.tris) {
+      for (const std::uint32_t k : tri) {
+        if (k >= np) {
+          result.error = RenderError::bad_point;
+          return result;
+        }
+        const cad::math::Point3& p = mesh.points[k];
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) {
+          result.error = RenderError::bad_point;
+          return result;
+        }
+        used[k] = 1;
+      }
+    }
+    for (std::size_t k = 0; k < np; ++k) {
+      if (!used[k]) continue;
+      const cad::math::Vec3 d = mesh.points[k] - cad::math::Point3{0.0, 0.0, 0.0};
+      const double u = dot(d, f.right);
+      const double v = dot(d, f.up);
+      if (first) {
+        umin = u;
+        umax = u;
+        vmin = v;
+        vmax = v;
+        first = false;
+      } else {
+        umin = std::min(umin, u);
+        umax = std::max(umax, u);
+        vmin = std::min(vmin, v);
+        vmax = std::max(vmax, v);
+      }
+    }
+  }
+  const double extent = std::max(umax - umin, vmax - vmin);
+  if (!(extent > 0.0)) {
+    result.error = RenderError::flat;
+    return result;
+  }
+  result.fit.scale = 0.9 * static_cast<double>(size) / extent;
+  result.fit.cu = (umin + umax) / 2.0;
+  result.fit.cv = (vmin + vmax) / 2.0;
+  return result;
+}
+
+// Draws one mesh into a new size x size grey-shaded orthographic view of it, with a fit it is given.
+//
+// Inputs: the mesh to draw; the view, which fixes the frame the mesh is projected with and its light;
+// the image side in pixels, valid from 16 to 4096 inclusive; the fit to draw at, from fit_view of this
+// mesh or of a set of meshes that includes it. Every point a triangle uses goes to
+// {half + (u - fit.cu) * fit.scale, half - (v - fit.cv) * fit.scale, -w}, half = size / 2, and every
+// triangle is then drawn in mesh order with raster_triangle in the flat grey its normal gets from the
+// view's fixed light.
+//
+// Returns the image, its scale set to fit.scale, or the first failure that applies, in this order:
+// bad_size for a size outside 16..4096; bad_point when a triangle's index is past mesh.points or a
+// point a triangle uses has a non-finite coordinate; flat when fit.scale is not finite and greater
+// than zero, or fit.cu or fit.cv is not finite. A mesh with no triangles is not an error: the result
+// is the white image with every depth +infinity.
+//
+// Cost: O(points + triangles + pixels covered). Thread safety: reads the mesh and the fit and builds a
+// new image, so two calls over the same mesh may run at the same time.
+inline RenderResult render_mesh_fit(const TriMesh& mesh, View view, std::uint32_t size,
+                                    const ViewFit& fit) {
+  RenderResult result;
+  if (size < 16 || size > 4096) {
+    result.error = RenderError::bad_size;
     return result;
   }
 
@@ -142,52 +251,28 @@ inline RenderResult render_mesh(const TriMesh& mesh, View view, std::uint32_t si
     }
   }
 
-  // The view coordinates of every point a triangle uses, and their bounding box.
+  if (!std::isfinite(fit.scale) || !(fit.scale > 0.0) || !std::isfinite(fit.cu) || !std::isfinite(fit.cv)) {
+    result.error = RenderError::flat;
+    return result;
+  }
+
+  // The view coordinates of every point a triangle uses, projected at the given fit.
   const ViewFrame f = view_frame(view);
-  std::vector<double> us(np, 0.0);
-  std::vector<double> vs(np, 0.0);
-  std::vector<double> ws(np, 0.0);
-  double umin = 0.0, umax = 0.0, vmin = 0.0, vmax = 0.0;
-  bool first = true;
+  const double scale = fit.scale;
+  const double cu = fit.cu;
+  const double cv = fit.cv;
+  const double half = static_cast<double>(size) / 2.0;
+  std::vector<RasterPoint> proj(np);
   for (std::size_t k = 0; k < np; ++k) {
     if (!used[k]) continue;
     const cad::math::Vec3 d = mesh.points[k] - cad::math::Point3{0.0, 0.0, 0.0};
     const double u = dot(d, f.right);
     const double v = dot(d, f.up);
     const double w = dot(d, f.toward);
-    us[k] = u;
-    vs[k] = v;
-    ws[k] = w;
-    if (first) {
-      umin = u;
-      umax = u;
-      vmin = v;
-      vmax = v;
-      first = false;
-    } else {
-      umin = std::min(umin, u);
-      umax = std::max(umax, u);
-      vmin = std::min(vmin, v);
-      vmax = std::max(vmax, v);
-    }
-  }
-  const double extent = std::max(umax - umin, vmax - vmin);
-  if (!(extent > 0.0)) {
-    result.error = RenderError::flat;
-    return result;
+    proj[k] = {half + (u - cu) * scale, half - (v - cv) * scale, -w};
   }
 
-  const double scale = 0.9 * static_cast<double>(size) / extent;
   result.scale = scale;
-  const double cu = (umin + umax) / 2.0;
-  const double cv = (vmin + vmax) / 2.0;
-  const double half = static_cast<double>(size) / 2.0;
-  std::vector<RasterPoint> proj(np);
-  for (std::size_t k = 0; k < np; ++k) {
-    if (!used[k]) continue;
-    proj[k] = {half + (us[k] - cu) * scale, half - (vs[k] - cv) * scale, -ws[k]};
-  }
-
   result.image = make_image(size, size, std::array<std::uint8_t, 3>{255, 255, 255});
 
   const cad::math::Vec3 light_v = (-0.4) * f.right + 0.6 * f.up + 0.7 * f.toward;
@@ -209,6 +294,30 @@ inline RenderResult render_mesh(const TriMesh& mesh, View view, std::uint32_t si
     raster_triangle(result.image, proj[tri[0]], proj[tri[1]], proj[tri[2]], color);
   }
   return result;
+}
+
+// Draws a mesh into a new size x size grey-shaded orthographic view of it: fit_view of the one mesh
+// and then render_mesh_fit with that fit.
+//
+// Inputs: the mesh to draw; the view; the image side in pixels, valid from 16 to 4096 inclusive.
+//
+// Returns the image, or the error of the fit if it failed — bad_size for a size outside 16..4096,
+// empty when the mesh has no triangles, bad_point when a triangle's index is past mesh.points or a
+// point a triangle uses has a non-finite coordinate, flat when the projected points have no extent,
+// i.e. max(umax - umin, vmax - vmin) is not greater than zero, which a NaN extent also gives — with an
+// empty image and scale 0. The steps are in that order, so a mesh that is both empty and badly sized
+// reports bad_size.
+//
+// On success the result's scale is the pixels per mm the fit used, 0.9 * size / extent; a refusal leaves
+// it 0. `cad render` divides a width in pixels by it to get the outline step in mm (D-059 point 2).
+inline RenderResult render_mesh(const TriMesh& mesh, View view, std::uint32_t size) {
+  const FitResult fitted = fit_view(std::span<const TriMesh>(&mesh, 1), view, size);
+  if (fitted.error != RenderError::none) {
+    RenderResult result;
+    result.error = fitted.error;
+    return result;
+  }
+  return render_mesh_fit(mesh, view, size, fitted.fit);
 }
 
 }  // namespace cad::mesh
