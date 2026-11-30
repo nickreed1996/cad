@@ -56,6 +56,10 @@ endif()
 if(USAGE_RENDER)
   string(APPEND usage "       cad render [-o OUT.png] [--view iso|top|front|right] [--size N] [--] FILE\n")
 endif()
+# With `cad render --diff` (T-429, D-064) the render line names the option.
+if(USAGE_RENDER_DIFF)
+  string(REPLACE "cad render [-o OUT.png]" "cad render [--diff OLD] [-o OUT.png]" usage "${usage}")
+endif()
 if(USAGE_DIFF_ASM)
   string(REPLACE "[--faces | --checks | --geometry] [--] OLD NEW"
                  "[--faces | --checks | --geometry] [--asm FILE]... [--] OLD NEW" usage "${usage}")

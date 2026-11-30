@@ -37,6 +37,11 @@ string(APPEND usage "       cad mv [--] FILE OLD NEW\n")
 string(APPEND usage "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n")
 string(APPEND usage "       cad bom [--mass] [--] FILE\n")
 string(APPEND usage "       cad render [-o OUT.png] [--view iso|top|front|right] [--size N] [--] FILE\n")
+# With `cad render --diff` (T-429, D-064) the render line names the option; tests/CMakeLists.txt passes
+# USAGE_RENDER_DIFF once that task's notes exist.
+if(USAGE_RENDER_DIFF)
+  string(REPLACE "cad render [-o OUT.png]" "cad render [--diff OLD] [-o OUT.png]" usage "${usage}")
+endif()
 
 # run(<name> <expected status> <expected stdout> <expected stderr> ARGS <args...>)
 function(run name want_rc want_out want_err)
