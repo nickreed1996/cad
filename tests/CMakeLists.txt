@@ -1135,6 +1135,7 @@ cad_add_test(topo_compact SOURCES unit/topo/compact_test.cpp REQUIRES src/cad/to
 cad_add_test(model_build_compact SOURCES unit/model/build_compact_test.cpp REQUIRES src/cad/topo/compact.hpp agent-notes/T-435.md agent-notes/T-436.md)
 cad_add_test(model_run_hole_through SOURCES unit/model/run_hole_through_test.cpp REQUIRES src/cad/ops/through_check.hpp src/cad/topo/compact.hpp agent-notes/T-433.md agent-notes/T-436.md agent-notes/T-434.md)
 cad_add_test(check_holes_through SOURCES unit/check/holes_through_test.cpp REQUIRES src/cad/ops/through_check.hpp src/cad/topo/compact.hpp agent-notes/T-434.md agent-notes/T-437.md)
+cad_add_test(check_holes_skip SOURCES unit/check/holes_skip_test.cpp REQUIRES agent-notes/T-438.md)
 cad_add_test(cli_render SOURCES unit/cli/render_cmd_test.cpp REQUIRES src/cad/cli/render_cmd.hpp src/cad/mesh/render.hpp src/cad/mesh/raster.hpp src/cad/io/png.hpp agent-notes/T-408.md agent-notes/T-409.md agent-notes/T-410.md agent-notes/T-411.md)
 cad_add_test(cli_render_outline SOURCES unit/cli/render_outline_test.cpp REQUIRES src/cad/cli/render_cmd.hpp src/cad/mesh/outline.hpp src/cad/mesh/render.hpp agent-notes/T-411.md agent-notes/T-413.md agent-notes/T-414.md)
 cad_add_test(cli_render_png SOURCES unit/cli/render_png_test.cpp REQUIRES src/cad/cli/render_cmd.hpp src/cad/mesh/outline.hpp agent-notes/T-414.md agent-notes/T-415.md)
