@@ -85,6 +85,11 @@ enum class PatternError : std::uint8_t {
   not_index,        // a skip element is not a whole plain number in the op name's range (expr = it)
   repeated,         // a skip element names an instance an earlier element named (expr = it)
   all_skipped,      // the skip list names every instance of the range (expr = the list)
+  not_sketch,       // along_curve: the first argument is not `sketch(<Name>)` (expr = that argument)
+  unknown_sketch,   // along_curve: no sketch of that name above the op (expr = the name)
+  sketch_failed,    // along_curve: the sketch does not solve (expr = the name)
+  not_a_path,       // along_curve: its elements are not one open chain or one closed loop (expr = the name)
+  bad_path,         // along_curve: path_points refuses the path, an element too short or a bad arc (expr = the name)
 };
 
 // On success error == none: origin and pitch in mm, count, points (count[0] * count[1] of them, in

@@ -142,7 +142,12 @@ inline std::string_view error_name(PatternError e) noexcept {
                                     "not_angle",
                                     "not_index",
                                     "repeated",
-                                    "all_skipped"};
+                                    "all_skipped",
+                                    "not_sketch",
+                                    "unknown_sketch",
+                                    "sketch_failed",
+                                    "not_a_path",
+                                    "bad_path"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
