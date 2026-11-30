@@ -120,7 +120,7 @@ inline std::size_t raster_triangle(Image& im, RasterPoint a, RasterPoint b, Rast
     const double dy = q.y - p.y;
     return (dy > 0.0) || ((!(dy < 0.0) && !(dy > 0.0)) && dx < 0.0);
   };
-  const auto covers = [&E, &owned](double e, const RasterPoint& p, const RasterPoint& q) {
+  const auto covers = [&owned](double e, const RasterPoint& p, const RasterPoint& q) {
     return (e > 0.0) || ((!(e < 0.0) && !(e > 0.0)) && owned(p, q));
   };
 
