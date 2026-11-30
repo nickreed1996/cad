@@ -68,6 +68,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-060](D-060-render-assembly.md) | `cad render FILE.asm` draws every instance placed as the assembly puts it, meshes appended in instance order, one image rendered and outlined as a part's | Accepted |
 | [D-061](D-061-deflate-fixed.md) | Deflate written here with one fixed-Huffman block and greedy LZ77 over a 32768-slot one-entry hash table, every detail pinned; PNG will use it | Accepted |
 | [D-062](D-062-zip-deflate.md) | `zip_deflate` writes each ZIP entry deflated with `deflate_fixed` when that is shorter, else stored; 3MF uses it | Accepted |
+| [D-063](D-063-removed-face-references.md) | The build keeps which op removed each face name; a reference to a removed face says so and lists up to five candidates | Accepted |
 
 ## Template
 ```

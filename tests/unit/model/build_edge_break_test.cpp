@@ -129,7 +129,8 @@ CAD_TEST(what_stops_the_build) {
   }
   {  // a face that is not there
     const Built b = build(plate(eb("d", "top", "m.bore & stock.lid", "0.5")));
-    CAD_CHECK(refused(b, E::unknown_face) && m::build_message(b.tree, b.r) == "op \"d\": op: unknown_face");
+    // The message starts with these words; what follows them is T-424's (D-063).
+    CAD_CHECK(refused(b, E::unknown_face) && m::build_message(b.tree, b.r).starts_with("op \"d\": op: unknown_face"));
   }
   {  // an arc that is not a full circle (the round end of a slot's rim)
     const Built b = build(plate("  op slot \"cable\" {\n    setup top\n    start (30, 50)\n    end (70, 50)\n    width 6\n    depth 4\n  }\n" + eb("d", "top", "cable.end[-X] & stock.top", "0.5")));

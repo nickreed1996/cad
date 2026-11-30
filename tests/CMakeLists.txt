@@ -1104,6 +1104,8 @@ cad_add_test(mesh_raster SOURCES unit/mesh/raster_test.cpp REQUIRES src/cad/mesh
 cad_add_test(mesh_render SOURCES unit/mesh/render_test.cpp REQUIRES src/cad/mesh/render.hpp src/cad/mesh/raster.hpp agent-notes/T-409.md agent-notes/T-410.md)
 cad_add_test(mesh_outline SOURCES unit/mesh/outline_test.cpp REQUIRES src/cad/mesh/outline.hpp agent-notes/T-413.md)
 cad_add_test(mesh_raster_shared_edge SOURCES unit/mesh/raster_shared_edge_test.cpp REQUIRES agent-notes/T-422.md)
+cad_add_test(model_build_removed SOURCES unit/model/build_removed_test.cpp REQUIRES agent-notes/T-423.md)
+cad_add_test(model_build_report_removed SOURCES unit/model/build_report_removed_test.cpp REQUIRES agent-notes/T-423.md agent-notes/T-424.md)
 cad_add_test(cli_render SOURCES unit/cli/render_cmd_test.cpp REQUIRES src/cad/cli/render_cmd.hpp src/cad/mesh/render.hpp src/cad/mesh/raster.hpp src/cad/io/png.hpp agent-notes/T-408.md agent-notes/T-409.md agent-notes/T-410.md agent-notes/T-411.md)
 cad_add_test(cli_render_outline SOURCES unit/cli/render_outline_test.cpp REQUIRES src/cad/cli/render_cmd.hpp src/cad/mesh/outline.hpp src/cad/mesh/render.hpp agent-notes/T-411.md agent-notes/T-413.md agent-notes/T-414.md)
 cad_add_test(cli_render_png SOURCES unit/cli/render_png_test.cpp REQUIRES src/cad/cli/render_cmd.hpp src/cad/mesh/outline.hpp agent-notes/T-414.md agent-notes/T-415.md)
