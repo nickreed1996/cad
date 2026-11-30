@@ -69,6 +69,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-061](D-061-deflate-fixed.md) | Deflate written here with one fixed-Huffman block and greedy LZ77 over a 32768-slot one-entry hash table, every detail pinned; PNG will use it | Accepted |
 | [D-062](D-062-zip-deflate.md) | `zip_deflate` writes each ZIP entry deflated with `deflate_fixed` when that is shorter, else stored; 3MF uses it | Accepted |
 | [D-063](D-063-removed-face-references.md) | The build keeps which op removed each face name; a reference to a removed face says so and lists up to five candidates | Accepted |
+| [D-064](D-064-render-diff.md) | `cad render --diff OLD FILE`: both parts drawn with one fit; per pixel, unchanged grey, added material green, removed red, by depth | Accepted |
 
 ## Template
 ```
