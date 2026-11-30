@@ -2,7 +2,7 @@
 //
 // - the two fixed parts, byte for byte;
 // - the model text of a small mesh, byte for byte (numbers chosen to exercise the shortest-text rule);
-// - the package equals zip_store of the three parts in order;
+// - (the package itself: threemf_deflate_test.cpp, since T-421 made it zip_deflate's, D-062);
 // - random meshes: every number reads back as exactly the double written (sign of zero included), the
 //   triangles read back, and every number uses only the characters 3MF's ST_Number allows;
 // - a cube from mesh_polyhedron;
@@ -23,7 +23,6 @@
 #include <string_view>
 #include <vector>
 
-#include "cad/io/zip.hpp"
 #include "cad/mesh/body_mesh.hpp"
 #include "../topo/polyhedron_fixture.hpp"
 
@@ -32,12 +31,6 @@ using cad::math::Point3;
 using cad::mesh::TriMesh;
 
 namespace {
-
-std::vector<std::uint8_t> bytes(std::string_view s) {
-  std::vector<std::uint8_t> v;
-  for (char ch : s) v.push_back(static_cast<std::uint8_t>(static_cast<unsigned char>(ch)));
-  return v;
-}
 
 // The values of attribute `key` (e.g. ` x="`) on every line that starts with `prefix`, in order.
 std::vector<std::string> attrs(const std::string& text, std::string_view prefix, std::string_view key) {
@@ -151,24 +144,6 @@ CAD_TEST(exact_model_text) {
   const std::optional<std::string> t = io::threemf_model(m);
   CAD_REQUIRE(t.has_value());
   CAD_CHECK(*t == want);
-}
-
-CAD_TEST(package_is_three_parts_in_order) {
-  TriMesh m;
-  m.points = {Point3{0.0, 0.0, 0.0}, Point3{10.0, 0.0, 0.0}, Point3{0.0, 10.0, 0.0}, Point3{0.0, 0.0, 10.0}};
-  m.tris = {{0u, 2u, 1u}, {0u, 1u, 3u}, {0u, 3u, 2u}, {1u, 2u, 3u}};
-  const std::optional<std::string> model = io::threemf_model(m);
-  CAD_REQUIRE(model.has_value());
-  const std::vector<io::ZipEntry> e{
-      {"[Content_Types].xml", bytes(io::kThreeMfContentTypes)},
-      {"_rels/.rels", bytes(io::kThreeMfRels)},
-      {"3D/3dmodel.model", bytes(*model)},
-  };
-  const std::optional<std::vector<std::uint8_t>> want = io::zip_store(std::span<const io::ZipEntry>(e.data(), e.size()));
-  CAD_REQUIRE(want.has_value());
-  const std::optional<std::vector<std::uint8_t>> got = io::threemf(m);
-  CAD_REQUIRE(got.has_value());
-  CAD_CHECK(*got == *want);
 }
 
 CAD_TEST(random_meshes_read_back) {

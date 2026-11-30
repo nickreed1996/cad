@@ -1099,6 +1099,7 @@ cad_add_test(io_png SOURCES unit/io/png_test.cpp REQUIRES src/cad/io/png.hpp age
 cad_add_test(io_deflate SOURCES unit/io/deflate_test.cpp REQUIRES src/cad/io/deflate.hpp agent-notes/T-418.md)
 cad_add_test(io_png_deflate SOURCES unit/io/png_deflate_test.cpp REQUIRES src/cad/io/png.hpp src/cad/io/deflate.hpp agent-notes/T-408.md agent-notes/T-418.md agent-notes/T-419.md)
 cad_add_test(io_zip_deflate SOURCES unit/io/zip_deflate_test.cpp REQUIRES src/cad/io/deflate.hpp agent-notes/T-418.md agent-notes/T-420.md)
+cad_add_test(io_threemf_deflate SOURCES unit/io/threemf_deflate_test.cpp REQUIRES src/cad/io/deflate.hpp agent-notes/T-420.md agent-notes/T-421.md)
 cad_add_test(mesh_raster SOURCES unit/mesh/raster_test.cpp REQUIRES src/cad/mesh/raster.hpp agent-notes/T-409.md)
 cad_add_test(mesh_render SOURCES unit/mesh/render_test.cpp REQUIRES src/cad/mesh/render.hpp src/cad/mesh/raster.hpp agent-notes/T-409.md agent-notes/T-410.md)
 cad_add_test(mesh_outline SOURCES unit/mesh/outline_test.cpp REQUIRES src/cad/mesh/outline.hpp agent-notes/T-413.md)
