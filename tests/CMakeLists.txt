@@ -1300,6 +1300,19 @@ else()
                    -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
   set_tests_properties(cli_cad_export_asm PROPERTIES LABELS pending)
 endif()
+# `cad render FILE.asm` end to end (T-417, D-060).
+if(TARGET cad AND EXISTS "${PROJECT_SOURCE_DIR}/agent-notes/T-417.md")
+  add_test(NAME cli_cad_render_asm
+           COMMAND ${CMAKE_COMMAND} "-DEXE=$<TARGET_FILE:cad>"
+                   "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/cli_cad_render_asm_work"
+                   "-DLAUNCHER=${cad_cli_launcher}"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/check_cad_render_asm.cmake")
+else()
+  add_test(NAME cli_cad_render_asm
+           COMMAND ${CMAKE_COMMAND} "-DMESSAGE=PENDING: cli_cad_render_asm needs agent-notes/T-417.md"
+                   -P "${CMAKE_CURRENT_SOURCE_DIR}/policy/pending.cmake")
+  set_tests_properties(cli_cad_render_asm PROPERTIES LABELS pending)
+endif()
 cad_add_test(cli_path_list SOURCES unit/cli/path_list_test.cpp REQUIRES src/cad/cli/path_text.hpp agent-notes/T-362.md)
 cad_add_test(ops_edge_fillet SOURCES unit/ops/edge_fillet_test.cpp REQUIRES src/cad/ops/edge_fillet.hpp agent-notes/T-364.md)
 cad_add_test(model_run_fillet SOURCES unit/model/run_fillet_test.cpp REQUIRES src/cad/model/run_fillet.hpp src/cad/ops/edge_fillet.hpp agent-notes/T-365.md)
