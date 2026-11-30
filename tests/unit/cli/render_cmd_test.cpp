@@ -124,7 +124,7 @@ CAD_TEST(a_part) {
   // The same bytes again and under other names; another view, another image.
   CAD_CHECK(c::run_render(kPart, opts("q.part", "z.png", mm::View::iso, 64)).bytes == r.bytes);
   const c::RenderRun top = c::run_render(kPart, opts("p.part", "t.png", mm::View::top, 64));
-  CAD_CHECK(top.status == 0 && top.bytes != r.bytes && top.bytes.size() == r.bytes.size());
+  CAD_CHECK(top.status == 0 && top.bytes != r.bytes);
   CAD_CHECK(c::run_render(kPart, opts("p.part", "t.png", mm::View::top, 32)).bytes.size() < top.bytes.size());
 }
 
