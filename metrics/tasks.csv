@@ -404,3 +404,5 @@ T-401,2026-11-29,S,1,pass,none,6601,op pocket of a sketch with arcs; one round; 
 T-403,2026-11-29,S,1,pass,none,5084,path_points; one round
 T-404,2026-11-29,S,1,pass,none,5043,sketch_path; one round
 T-405,2026-11-29,S,1,pass,none,4992,find_op_sketch moved out of walk_sketch; one round
+T-408,2026-11-29,S,1,pass,none,6722,PNG writer with stored deflate blocks; one round; killed at the limit after its notes
+T-409,2026-11-29,S,1,pass,none,5246,raster_triangle; one round; an unused lambda capture clang refuses fixed on main
