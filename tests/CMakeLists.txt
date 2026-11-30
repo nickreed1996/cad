@@ -1096,6 +1096,7 @@ cad_add_test(geom_outline_ring SOURCES unit/geom/outline_ring_test.cpp REQUIRES 
 cad_add_test(geom_outline_ring_crossing SOURCES unit/geom/outline_ring_crossing_test.cpp REQUIRES src/cad/geom/outline_ring.hpp src/cad/geom/meet2.hpp agent-notes/T-392.md agent-notes/T-393.md agent-notes/T-394.md)
 cad_add_test(geom_path_points SOURCES unit/geom/path_points_test.cpp REQUIRES src/cad/geom/path_points.hpp agent-notes/T-403.md)
 cad_add_test(io_png SOURCES unit/io/png_test.cpp REQUIRES src/cad/io/png.hpp agent-notes/T-408.md)
+cad_add_test(io_deflate SOURCES unit/io/deflate_test.cpp REQUIRES src/cad/io/deflate.hpp agent-notes/T-418.md)
 cad_add_test(mesh_raster SOURCES unit/mesh/raster_test.cpp REQUIRES src/cad/mesh/raster.hpp agent-notes/T-409.md)
 cad_add_test(mesh_render SOURCES unit/mesh/render_test.cpp REQUIRES src/cad/mesh/render.hpp src/cad/mesh/raster.hpp agent-notes/T-409.md agent-notes/T-410.md)
 cad_add_test(mesh_outline SOURCES unit/mesh/outline_test.cpp REQUIRES src/cad/mesh/outline.hpp agent-notes/T-413.md)

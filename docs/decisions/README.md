@@ -65,6 +65,8 @@ changes, a new record supersedes the old one and both stay.
 | [D-057](D-057-pattern-along-curve.md) | `pattern along_curve(sketch(<name>), count: n)`: instances spaced equally by length along a sketch's open chain or closed loop | Accepted |
 | [D-058](D-058-render.md) | `cad render`: an orthographic, flat-shaded PNG of the part's mesh, sampled at pixel centres with a top-left rule; PNG with stored deflate blocks written here | Accepted |
 | [D-059](D-059-render-outlines.md) | `cad render` outlines drawn pixels next to the background or a surface more than 4 pixels' width farther away | Accepted |
+| [D-060](D-060-render-assembly.md) | `cad render FILE.asm` draws every instance placed as the assembly puts it, meshes appended in instance order, one image rendered and outlined as a part's | Accepted |
+| [D-061](D-061-deflate-fixed.md) | Deflate written here with one fixed-Huffman block and greedy LZ77 over a 32768-slot one-entry hash table, every detail pinned; PNG will use it | Accepted |
 
 ## Template
 ```
