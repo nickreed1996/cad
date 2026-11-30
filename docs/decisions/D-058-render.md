@@ -43,3 +43,13 @@ M2); nothing renders yet.
 
 ## Tasks
 io png_rgb (T-408); mesh raster_triangle; the view and the shading; render_mesh; the command.
+
+## Note 2026-11-30: point 3, a shared edge evaluated one way
+Point 3 promises that a centre on a shared edge is drawn by exactly one of the two triangles. The first
+rasteriser (T-409) computed the edge value from the edge's start in each triangle, so the two triangles
+got values that are not exact negatives once the end points are not exact (cos and sin), and a centre
+on the edge could be refused by both: a crack, seen 2026-11-30 as outline pixels in the bracket's top
+view, where the plate's corner projects to whole pixel coordinates and a face edge leaves it at 45
+degrees. The rule is now: an edge (p, q) is evaluated as E(p, q, s) when p comes first — p.y < q.y, or
+p.y == q.y and p.x < q.x — and as -E(q, p, s) otherwise, so both triangles compute the same product and
+one negates it exactly. Ownership of a zero value is unchanged (T-422).
