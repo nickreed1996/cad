@@ -82,8 +82,14 @@
 // three headers must compile, so this header opens its own namespace too.
 //
 // Cost: threemf_model is O(m.points.size() + m.tris.size()) characters built into one string that
-// grows as it is written; threemf adds the O(package bytes) of zip_store and its duplicate-name
+// grows as it is written; threemf adds the O(package bytes) of zip_deflate and its duplicate-name
 // check over three fixed names.
+//
+// Why the package is zip_deflate's (D-062 point 3). A 3MF model part is XML text, which deflate
+// shrinks, so the file is smaller than the same three parts stored. zip_deflate deflates an entry
+// with deflate_fixed when that is shorter and stores it otherwise, so the two small fixed parts are
+// stored when deflating them would not make them shorter. The bytes stay reproducible (D-004):
+// zip_deflate's rule and deflate_fixed's output are fixed.
 //
 // Thread safety: both read m only and keep no state, so concurrent calls on one const TriMesh are
 // safe.
@@ -205,12 +211,13 @@ inline std::optional<std::string> threemf_model(const cad::mesh::TriMesh& m) {
   return out;
 }
 
-// The bytes of a .3mf file for m: the zip_store (cad/io/zip.hpp) of three stored entries, in this
+// The bytes of a .3mf file for m: the zip_deflate (cad/io/zip.hpp) of three entries, in this
 // order: "[Content_Types].xml" with the bytes of kThreeMfContentTypes, "_rels/.rels" with the bytes
-// of kThreeMfRels, "3D/3dmodel.model" with the bytes of threemf_model(m) — each unchanged.
+// of kThreeMfRels, "3D/3dmodel.model" with the bytes of threemf_model(m) — each entry deflated with
+// deflate_fixed when that is shorter, else stored (see the file header for why D-062 chose this).
 // In: m, the same mesh and the same precondition as threemf_model. Reads m only.
 // Out: the archive bytes, or std::nullopt when threemf_model returns std::nullopt (no triangles, a
-//   non-finite coordinate) or zip_store does (a package over 0xFFFFFFFF bytes).
+//   non-finite coordinate) or zip_deflate does (a package over 0xFFFFFFFF bytes).
 // Cost: O(points + triangles) plus the copy of the three parts into the archive.
 // Thread safety: reads m only.
 inline std::optional<std::vector<std::uint8_t>> threemf(const cad::mesh::TriMesh& m) {
@@ -223,7 +230,7 @@ inline std::optional<std::vector<std::uint8_t>> threemf(const cad::mesh::TriMesh
       ZipEntry{"_rels/.rels", threemf_detail::bytes_of(kThreeMfRels)},
       ZipEntry{"3D/3dmodel.model", threemf_detail::bytes_of(*model)},
   };
-  return zip_store(std::span<const ZipEntry>(entries.data(), entries.size()));
+  return zip_deflate(std::span<const ZipEntry>(entries.data(), entries.size()));
 }
 
 }  // namespace cad::io
