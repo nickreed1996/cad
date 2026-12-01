@@ -188,7 +188,8 @@ CAD_TEST(a_clockwise_arc) {
     CAD_CHECK(cut(stock(), Vec3{-1.0, 0.0, 0.0}, e, 5.0).error == E::clockwise_arc);
   }
   CAD_CHECK(ops::error_name(E::clockwise_arc) == "clockwise_arc");
-  CAD_CHECK(ops::error_name(static_cast<E>(static_cast<int>(E::clockwise_arc) + 1)) == "unknown");
+  // Values past clockwise_arc were added later (T-433's through-hole errors); a value past them all:
+  CAD_CHECK(ops::error_name(static_cast<E>(255)) == "unknown");
   CAD_CHECK(ops::error_name(E::build) == "build");
 }
 

@@ -70,6 +70,7 @@ changes, a new record supersedes the old one and both stay.
 | [D-062](D-062-zip-deflate.md) | `zip_deflate` writes each ZIP entry deflated with `deflate_fixed` when that is shorter, else stored; 3MF uses it | Accepted |
 | [D-063](D-063-removed-face-references.md) | The build keeps which op removed each face name; a reference to a removed face says so and lists up to five candidates | Accepted |
 | [D-064](D-064-render-diff.md) | `cad render --diff OLD FILE`: both parts drawn with one fit; per pixel, unchanged grey, added material green, removed red, by depth | Accepted |
+| [D-065](D-065-through-holes.md) | `depth through` on holes: the exit is the nearest opposite plane holding the ring; add_recess to it then kfmrh the floor into it; names `bore` only | Accepted |
 
 ## Template
 ```

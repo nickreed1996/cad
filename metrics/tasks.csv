@@ -423,3 +423,5 @@ T-423,2026-11-30,S,1,pass,none,3721,removed face history in build_part
 T-417,2026-11-30,S,1,pass,none,5317,cad render FILE.asm; review rerun after the disk filled
 T-421,2026-11-30,S,1,pass,none,4899,threemf uses zip_deflate
 T-425,2026-11-30,S,1,pass,none,6062,fit_view and render_mesh_fit split from render_mesh
+T-424,2026-11-30,S,1,pass,none,5423,removed-face error line with candidates
+T-427,2026-11-30,S,1,pass,none,5112,--diff argument parsed

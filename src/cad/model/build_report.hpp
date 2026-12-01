@@ -16,6 +16,13 @@
 // never become readable phrases because a spelling is searchable and stable: a person who sees
 // `recess: placement` greps for `placement` and lands on the comment that explains it.
 //
+// An `edge_break`, `chamfer` or `fillet` op whose edge reference names a side that is no live face ends
+// with what the build history says about the name (D-063, SPEC §3.3.2): which op removed it, plus at
+// most five candidate names when any live face looks like one, else that no face of that name existed:
+// bracket.part:10:10: error: op "c": op: unknown_face: stock.top was removed by op "top_face";
+// candidates: top_face.floor. The stage words stay in front, so the line is still found by searching
+// for them.
+//
 // An op failure's detail depends on the op's kind because RunResult carries the failing op's own error
 // enum in op_error, an integer: what 3 means differs between the face_mill runner's FaceMillError and
 // the pocket runner's PocketError, and only the statement says which kind the op is.
@@ -29,10 +36,12 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "cad/lang/ast.hpp"
 #include "cad/lang/parser.hpp"
 #include "cad/model/build.hpp"
+#include "cad/model/edge_ref.hpp"
 #include "cad/model/error_names.hpp"
 #include "cad/model/run_ops.hpp"
 #include "cad/ops/error_names.hpp"
@@ -386,6 +395,88 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
   return {};
 }
 
+// The tail an op message gets when an `edge_break`, `chamfer` or `fillet` op named a side that names no
+// live face — r.run.error == op with r.run.op_error == 2, the runner's unknown_face (SPEC §3.3.2,
+// D-063). In: tree, the file's tree; r, the failed build, whose statements are in tree and whose state
+// is the part as it was before the failing op. Out:
+//   ": " + name + " was removed by op \"" + R + "\"" when some entry of r.removed is named `name` (the
+//   first) and R is the text of that entry's statement's second argument; then, when at least one
+//   candidate was found, "; candidates: " and at most five candidate names joined by ", ", each once, in
+//   face order: first the live faces whose name starts with B followed by '.' or '[' (B is R up to its
+//   first '[', all of R when it has none), then the live faces whose role equals the missing name's
+//   role. A role is the text after the last '.' of a name; a name with no '.' has none and matches
+//   nothing. A live face of r.state is an f below both r.state.names.size() and
+//   r.state.body.faces.size() with r.state.body.faces[f].alive.
+//   ": no face named " + name when r.removed holds no such entry.
+// `name` is face_ref_text(tree.exprs, r.run.expr), the way the runner looked the side up. Face order
+// keeps the list the same in every build.
+inline std::string removed_face_detail(const cad::lang::SyntaxTree& tree,
+                                       const cad::model::BuildResult& r) {
+  constexpr std::size_t kMaxCandidates = 5;
+  const std::string name = cad::model::face_ref_text(tree.exprs, r.run.expr);
+  const cad::model::RemovedFace* entry = nullptr;
+  for (const cad::model::RemovedFace& rf : r.removed) {
+    if (rf.name == name) {
+      entry = &rf;
+      break;
+    }
+  }
+  if (entry == nullptr)
+    return ": no face named " + name;
+  const std::string remover = std::string(stmt_arg_text(tree, entry->stmt, 1));
+  std::string out = ": " + name + " was removed by op \"" + remover + "\"";
+  const std::string base = remover.substr(0, remover.find('['));
+  const std::size_t dot = name.rfind('.');
+  const std::string role = dot == std::string::npos ? std::string() : name.substr(dot + 1);
+  std::vector<std::string> cand;
+  const std::size_t nf = r.state.names.size() < r.state.body.faces.size() ? r.state.names.size()
+                                                                         : r.state.body.faces.size();
+  const auto listed = [&cand](std::string_view n) {
+    for (const std::string& c : cand) {
+      if (c == n)
+        return true;
+    }
+    return false;
+  };
+  for (std::size_t f = 0; f < nf && cand.size() < kMaxCandidates; ++f) {
+    if (!r.state.body.faces[f].alive)
+      continue;
+    const std::string& cname = r.state.names[f];
+    if (cname.size() <= base.size() || cname.compare(0, base.size(), base) != 0)
+      continue;
+    const char next = cname[base.size()];
+    if (next != '.' && next != '[')
+      continue;
+    if (listed(cname))
+      continue;
+    cand.push_back(cname);
+  }
+  if (dot != std::string::npos) {
+    for (std::size_t f = 0; f < nf && cand.size() < kMaxCandidates; ++f) {
+      if (!r.state.body.faces[f].alive)
+        continue;
+      const std::string& cname = r.state.names[f];
+      const std::size_t cdot = cname.rfind('.');
+      if (cdot == std::string::npos)
+        continue;
+      if (cname.compare(cdot + 1, std::string::npos, role) != 0)
+        continue;
+      if (listed(cname))
+        continue;
+      cand.push_back(cname);
+    }
+  }
+  if (cand.empty())
+    return out;
+  out += "; candidates: ";
+  for (std::size_t i = 0; i < cand.size(); ++i) {
+    if (i != 0)
+      out += ", ";
+    out += cand[i];
+  }
+  return out;
+}
+
 }  // namespace detail
 
 // The message of a failed build r: no location, no newline, no trailing space. By r.error:
@@ -401,7 +492,9 @@ inline std::string run_detail(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
 //   stock:       "stock: " + the StockError name of r.stock
 //   op:          "op \"" + the op's name + "\": " + error_name(r.run.error), then ": " + d when
 //                d = detail::run_detail(tree, r.stmt, r.run) is not empty, then " (instance " +
-//                r.run.instance + ")" when that instance is not 0
+//                r.run.instance + ")" when that instance is not 0, then detail::removed_face_detail
+//                (tree, r) when the failure is the runner's op error 2 (unknown_face) with r.run.expr
+//                not 0 and the op's kind is edge_break, chamfer or fillet
 //   statement:   "unknown statement in this op: " + the keyword of tree.statements[r.stmt]
 //   part_statement: "unknown statement: " + the keyword of tree.statements[r.stmt]
 //   none:        "build: none"
@@ -434,6 +527,10 @@ inline std::string build_message(const cad::lang::SyntaxTree& tree,
         out += ": " + d;
       if (r.run.instance != 0)
         out += " (instance " + std::to_string(r.run.instance) + ")";
+      const std::string_view kind = detail::stmt_arg_text(tree, r.stmt, 0);
+      if (r.run.error == cad::model::RunError::op && r.run.op_error == 2 && r.run.expr != 0 &&
+          (kind == "edge_break" || kind == "chamfer" || kind == "fillet"))
+        out += detail::removed_face_detail(tree, r);
       return out;
     }
     case cad::model::BuildError::statement:
