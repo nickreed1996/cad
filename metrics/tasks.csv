@@ -425,3 +425,4 @@ T-421,2026-11-30,S,1,pass,none,4899,threemf uses zip_deflate
 T-425,2026-11-30,S,1,pass,none,6062,fit_view and render_mesh_fit split from render_mesh
 T-424,2026-11-30,S,1,pass,none,5423,removed-face error line with candidates
 T-427,2026-11-30,S,1,pass,none,5112,--diff argument parsed
+T-426,2026-11-30,S,2,pass,other,4796,round 1 cut off by a model server GPU hang after the code was written
