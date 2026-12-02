@@ -122,11 +122,44 @@ add (points 12, 14, 16) are from ISO 10303-42 and not yet tried on such a file.
 19. Face names are the decoded name attribute of each ADVANCED_FACE, kept for layer 4; layer 3 does
     not judge them.
 
-## Later layers
-Layer 4 (the op, names, report) gets its section here before its first task. Expected shape, not yet
-decided: `op import "name" { file "x.step" }` making the body of a part; weak names from a geometric
-signature, printed with a weak mark.
+## Decision: layer 4, the `import` op, weak names and rebinding (SPEC §11.2, §3.6)
+A second prototype (supervisor scratch, 2026-12-02) named the faces of the imported bracket by the
+signature below: 15 planes and 8 cylinders, numbered by height, then y, then x, each name distinct and
+the order the one a reader expects (`plane[1]` the bottom, `plane[15]` the top face).
+
+20. The op: `op import "<name>" { file "<path>" }`, a process-neutral op kind `import`. The path is
+    relative to the part file's directory (as D-036 for assemblies). It must be the part's first op,
+    and the part must have no process: its body becomes the part's body, as a first extrude's does.
+    Elsewhere, or in a part with a process, it is refused (machining an imported blank is later).
+21. No file I/O in the build. The model lists the import ops' paths (`import_paths`); the caller (the
+    CLI) reads those files and passes their texts to build_part, whose existing form passes none. A
+    file it could not read, and every error of layers 1 to 3, is reported at the op's `file` statement
+    with the STEP position or instance: `op "lid": import: lid.step:12:5: bad_param`,
+    `op "lid": import: lid.step: #145 B_SPLINE_SURFACE_WITH_KNOTS: unsupported`.
+22. Weak names (§3.6.1). Each face of the import is named `<op>.<kind>[k]`: kind is plane, cylinder,
+    cone, sphere or torus, k counts from 1 within the kind in signature order. The signature: the
+    kind; the area and centroid from mesh_body at 64 segments per turn (the sum over the face's
+    triangles); for a plane, its outward normal; for the others, the axis. The order: by centroid z,
+    then y, then x, then area, each compared as std::llround(value / 1e-3) (D-004: a fixed grid, so
+    rounding noise in a re-exported file does not reorder faces). The file's own face labels are not
+    names (they are no history); `cad names` prints them beside the weak name as a hint.
+23. The weak mark: every output that prints a weak name (`cad names`, check reports, error messages,
+    the rebinding report) prints ` (weak)` after it. The source writes the name without the mark.
+24. Rebinding (§3.6.2). `cad import accept FILE.part` writes `<path>.names` beside each imported STEP
+    file: one line per face, `<name> <kind> area <a> centroid (<x>, <y>, <z>) <normal|axis> (<i>, <j>,
+    <k>)`, numbers in step_real form. It is committed with the STEP file. On every build, when the
+    file exists, each recorded name binds to the face whose signature matches it: same kind, centroid
+    within 1e-3 mm on each axis, area within 1e-3 mm^2 + 1e-6 of the larger, direction dot >= 1 -
+    1e-9. A recorded name with no match or several, or a face matched by no name, fails the build with
+    the rebinding report (each such name or face, old and new signature) and status 1, until `cad
+    import accept` is run again: matched faces keep their names, new faces get the next free numbers
+    of their kind. So a changed STEP file never re-binds a name silently. Without the file, names come
+    from the order of point 22 and `cad check` warns `weak names not recorded: run cad import accept`.
+
+## Later
+SPEC §11.4 (KiCad board outlines), voids, B-splines, and finding a face's outer loop by area (point
+16) wait for files that need them.
 
 ## Tasks
 T-439 the lexer; T-440 string decoding; T-441 the parser; T-442 units; T-443 geometry; T-444 the B-rep's structure (step_brep_walk);
-T-445 the Body (step_read_brep).
+T-445 the Body (step_read_brep). Layer 4 tasks: written after T-445 merges.
