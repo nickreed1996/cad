@@ -432,3 +432,4 @@ T-435,2026-12-02,S,1,pass,none,3807,topo::compact removes dead records and renum
 T-430,2026-12-02,S,1,pass,none,4471,through-hole placement check with check_recess given a through flag
 T-436,2026-12-02,S,1,pass,none,4488,build_part compacts the part and moves names with faces
 T-439,2026-12-02,S,1,pass,none,2898,STEP lexer; supervisor added one header line saying _ is a letter
+T-433,2026-12-02,S,1,pass,none,4442,round_hole_through located as a blind hole then cut through to its exit
