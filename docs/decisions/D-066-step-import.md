@@ -49,9 +49,12 @@ scratch reads the bracket's export back and an Open CASCADE export of the same p
    there are no tokens: a reader never works from part of a file.
 5. Strings are decoded (layer 1b, `step_decode_string`) by Part 21's rules into UTF-8: `''` to `'`,
    `\\` to `\`, `\X\hh` (ISO 8859-1), `\X2\...\X0\` (UTF-16 code units, 4 hex digits each, surrogate
-   pairs joined), `\X4\...\X0\` (8 hex digits each); `\S\`, `\P?\` and `\N\`/`\F\` decoded or refused
-   as that task fixes; '\r' and '\n' dropped (line wrapping is not content). It is the inverse of
-   step_string (step.md: what we write reads back as the same UTF-8).
+   pairs joined, only within one run), `\X4\...\X0\` (8 hex digits each); `\S\c` is c + 0x80 in
+   ISO 8859-1; `\PA\` selects that page and `\PB\` .. `\PI\` are refused by name (no file seen
+   uses them, and eight more alphabets would need tables); `\N\` and `\F\` are print controls and
+   dropped; '\r' and '\n' dropped (line wrapping is not content); hex digits in either case; U+0000
+   is a code point like any other (step_string writes a NUL byte as `\X2\0000\X0\`). It is the inverse
+   of step_string (step.md: what we write reads back as the same UTF-8).
 
 ## Decision: layer 2, the instances (`io/step_parse.hpp`)
 6. The file is `ISO-10303-21;` HEADER `;` header entities `ENDSEC;` DATA `;` instances `ENDSEC;`
@@ -76,5 +79,4 @@ operators, then validated; `op import "name" { file "x.step" }` making the body 
 from a geometric signature, printed with a weak mark.
 
 ## Tasks
-T-439 the lexer. Then layer 1b (string decoding) and layer 2 (the parser), written after T-439's tests
-are validated.
+T-439 the lexer; T-440 string decoding. Then layer 2 (the parser).
