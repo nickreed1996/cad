@@ -433,3 +433,4 @@ T-430,2026-12-02,S,1,pass,none,4471,through-hole placement check with check_rece
 T-436,2026-12-02,S,1,pass,none,4488,build_part compacts the part and moves names with faces
 T-439,2026-12-02,S,1,pass,none,2898,STEP lexer; supervisor added one header line saying _ is a letter
 T-433,2026-12-02,S,1,pass,none,4442,round_hole_through located as a blind hole then cut through to its exit
+T-428,2026-12-02,M,2,pass,timeout,10026,render diff command; round 1 timed out before notes and had a wrong deflate comment
