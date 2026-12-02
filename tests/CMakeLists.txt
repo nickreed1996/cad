@@ -1401,3 +1401,5 @@ cad_add_test(model_build_sketch_arcs SOURCES unit/model/build_sketch_arcs_test.c
 cad_add_test(model_build_sketch_extrude_arcs SOURCES unit/model/build_sketch_extrude_arcs_test.cpp REQUIRES src/cad/ops/extrude_outline.hpp agent-notes/T-391.md agent-notes/T-394.md agent-notes/T-395.md agent-notes/T-396.md agent-notes/T-398.md)
 cad_add_test(model_build_sketch_contour_arcs SOURCES unit/model/build_sketch_contour_arcs_test.cpp REQUIRES src/cad/ops/extrude_outline.hpp agent-notes/T-391.md agent-notes/T-394.md agent-notes/T-395.md agent-notes/T-396.md agent-notes/T-399.md)
 cad_add_test(model_build_sketch_pocket_arcs SOURCES unit/model/build_sketch_pocket_arcs_test.cpp REQUIRES src/cad/ops/outline_pocket.hpp agent-notes/T-391.md agent-notes/T-394.md agent-notes/T-395.md agent-notes/T-400.md agent-notes/T-401.md)
+cad_add_test(io_step_lex SOURCES unit/io/step_lex_test.cpp
+             REQUIRES src/cad/io/step_lex.hpp agent-notes/T-439.md)
