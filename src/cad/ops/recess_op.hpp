@@ -43,6 +43,14 @@
 // direction, so the swap that keeps a rectangle's width along the part axis it was given for is also
 // what keeps a slot pointing along the part axis it was written along, whatever the face's own frame.
 //
+// The through variant (D-065). round_hole_through locates the access face and builds the ring exactly
+// as detail::recess_op does — same face search, same face frame, same profile axes (D-012) — so a hole
+// changed from blind to through stays where it was. Only after that does it look for the exit face
+// (find_exit_face), check the placement (check_through_recess) and cut (add_through_recess), the order
+// D-065 gives. detail::recess_op_through takes a shape so pockets and slots can go through later
+// (D-065 point 7); the round hole is the only op offered now. The cut is on a copy, as in recess_op, so
+// a refusal leaves the caller's body alone.
+//
 // Why one enum for the three shapes. recess_op chooses between three rings, which is one choice, so
 // detail::RecessShape names them; two bools would allow a fourth combination that means nothing.
 // slot_pocket has no radius because a slot's ends are half circles of its width.
@@ -67,7 +75,8 @@
 // "cad/geom/ring2.hpp", "cad/geom/slot_ring.hpp", "cad/math/box3.hpp", "cad/math/point2.hpp",
 // "cad/math/point3.hpp", "cad/math/point_in_polygon.hpp", "cad/math/vec2.hpp", "cad/math/vec3.hpp",
 // "cad/ops/face_mill.hpp", "cad/ops/pocket.hpp", "cad/ops/recess.hpp", "cad/ops/recess_check.hpp",
-// "cad/ops/recess_topology.hpp", "cad/topo/body.hpp" and "cad/topo/geometry.hpp".
+// "cad/ops/recess_topology.hpp", "cad/ops/through_check.hpp", "cad/ops/through_exit.hpp",
+// "cad/ops/through_recess.hpp", "cad/topo/body.hpp" and "cad/topo/geometry.hpp".
 #pragma once
 
 #include <array>
@@ -91,6 +100,9 @@
 #include "cad/ops/recess.hpp"
 #include "cad/ops/recess_check.hpp"
 #include "cad/ops/recess_topology.hpp"
+#include "cad/ops/through_check.hpp"
+#include "cad/ops/through_exit.hpp"
+#include "cad/ops/through_recess.hpp"
 #include "cad/topo/body.hpp"
 #include "cad/topo/geometry.hpp"
 
@@ -109,11 +121,16 @@ enum class RecessOpError : std::uint8_t {
   placement,      // check_recess refused (placement = its result)
   build,          // add_recess failed (build = its error); not expected after the checks
   clockwise_arc,  // outline_pocket: the anticlockwise ring has a clockwise arc (a bump into the pocket)
+  no_exit,            // through: no face for the hole to come out of (find_exit_face found none)
+  through_placement,  // through: check_through_recess refused (through = its result)
+  through_build,      // through: add_through_recess failed (through_build = its error)
 };
 
 // On success error == none, body the body after the cut, face the face cut into, topo the entities
 // add_recess made. On failure body and topo are empty; face is the face found (default if none was);
 // ring, placement or build hold the error of that step (defaults otherwise); reversed false.
+// recess_op_through sets no error before its step 10 that names through: through, through_build, exit
+// and depth stay at their defaults there.
 struct RecessOpResult {
   RecessOpError error = RecessOpError::none;
   cad::topo::Body body;
@@ -123,6 +140,10 @@ struct RecessOpResult {
   PlacementCheck placement{};
   RecessError build = RecessError::none;
   bool reversed = false;  // polygon_pocket only: the face's frame saw the points clockwise (see there)
+  ThroughCheck through{};                           // through_placement's detail
+  ThroughError through_build = ThroughError::none;  // through_build's detail
+  cad::topo::FaceId exit{};                         // through: the exit face (when found)
+  double depth = 0.0;                               // through: the distance to it (when found)
 };
 
 namespace detail {
@@ -342,6 +363,153 @@ inline RecessOpResult recess_op(const cad::topo::Body& body, cad::math::Vec3 acc
   return res;
 }
 
+// The through variant: recess_op's steps 1 and 3 to 9 exactly (no depth, so no bad_depth), then the
+// exit, the check and the cut that D-065 gives. `shape` selects the profile as in recess_op; only
+// RecessShape::circle is offered as an op now.
+// Inputs: body, read only until the cut, which is on a copy; access, center, size, radius, shape and
+// tol as in recess_op. Steps 10 to 13, with f the face found in step 7 and ring the ring built in f's
+// frame in step 9:
+//   10. ex = find_exit_face(body, f, ring, tol); an invalid face gives no_exit with face = f.
+//   11. tc = check_through_recess(body, f, ring, ex.face, ex.depth, tol); anything but none gives
+//       through_placement with through = tc, face = f, exit = ex.face and depth = ex.depth.
+//   12. tb = add_through_recess(copy, f, ring, ex.face, ex.depth) on a copy of body; an error gives
+//       through_build with through_build = tb.error and the same face, exit and depth.
+//   13. success: the copy becomes res.body, with face = f, topo = tb.topo, exit = ex.face and
+//       depth = ex.depth.
+// Returns error == none on success; on failure body and topo stay empty, as recess_op leaves them.
+// Cost: recess_op's plus find_exit_face's, check_through_recess's and add_through_recess's.
+inline RecessOpResult recess_op_through(const cad::topo::Body& body, cad::math::Vec3 access,
+                                        std::array<double, 2> center, std::array<double, 2> size,
+                                        double radius, RecessShape shape, double tol) {
+  namespace g = cad::geom;
+  namespace m = cad::math;
+  namespace t = cad::topo;
+  RecessOpResult res;
+
+  // 1. the tolerance.
+  if (!std::isfinite(tol) || !(tol > 0.0)) {
+    res.error = RecessOpError::bad_tolerance;
+    return res;
+  }
+  // 3. the access direction.
+  std::uint8_t axis = 0;
+  bool positive = false;
+  if (!detail::access_axis(access, axis, positive)) {
+    res.error = RecessOpError::bad_access;
+    return res;
+  }
+  // Coordinate k of a point or a direction (0 x, 1 y, 2 z).
+  auto coord = [](m::Point3& q, std::uint8_t k) -> double* {
+    switch (k) {
+    case 0u:
+      return &q.x;
+    case 1u:
+      return &q.y;
+    default:
+      return &q.z;
+    }
+  };
+  auto dcoord = [](const m::Vec3& d, std::uint8_t k) -> double {
+    switch (k) {
+    case 0u:
+      return d.x;
+    case 1u:
+      return d.y;
+    default:
+      return d.z;
+    }
+  };
+  // 4. the ring in the part axes, so a bad profile is reported before any lookup.
+  const g::Point2 r0{center[0], center[1]};
+  const g::Vec2 s0{size[0], size[1]};
+  g::RingResult rr = shape_ring(shape, r0, s0, radius);
+  if (rr.error != g::RingError::none) {
+    res.error = RecessOpError::ring;
+    res.ring = rr.error;
+    return res;
+  }
+  // 5. the box of the live vertices.
+  m::Box3 box{};
+  for (const t::Vertex& v : body.vertices) {
+    if (v.alive)
+      box = m::expanded(box, v.point);
+  }
+  if (m::is_empty(box)) {
+    res.error = RecessOpError::no_vertices;
+    return res;
+  }
+  // 6. the point the profile is centred on, at the body's extreme along the access axis.
+  const std::array<std::uint8_t, 2> ab = detail::profile_axes(axis);
+  const double level = positive ? *coord(box.hi, axis) : *coord(box.lo, axis);
+  m::Point3 p{0.0, 0.0, 0.0};
+  *coord(p, axis) = level;
+  *coord(p, ab[0]) = center[0];
+  *coord(p, ab[1]) = center[1];
+  // 7. the face cut into.
+  const t::FaceId f = find_access_face(body, access, p, tol);
+  if (!f.valid()) {
+    res.error = RecessOpError::no_face;
+    return res;
+  }
+  // 8. the face's x direction must run exactly along a profile axis.
+  const g::Plane P = body.planes[t::at(body, f).surface.index];
+  bool swap = false;
+  if (detail::exactly(std::fabs(dcoord(P.x_dir, ab[0])), 1.0)) {
+    swap = false;
+  } else if (detail::exactly(std::fabs(dcoord(P.x_dir, ab[1])), 1.0)) {
+    swap = true;
+  } else {
+    res.error = RecessOpError::skew_face;
+    res.face = f;
+    return res;
+  }
+  // 9. the ring in the face's frame.
+  const std::array<double, 2> cv = g::project(P, p);
+  const g::Point2 c{cv[0], cv[1]};
+  rr = shape_ring(shape, c, swap ? g::Vec2{size[1], size[0]} : g::Vec2{size[0], size[1]}, radius);
+  if (rr.error != g::RingError::none) {
+    res.error = RecessOpError::ring;
+    res.ring = rr.error;
+    res.face = f;
+    return res;
+  }
+  // 10. the face the hole comes out of.
+  const ExitFace ex = find_exit_face(body, f, rr.ring, tol);
+  if (!ex.face.valid()) {
+    res.error = RecessOpError::no_exit;
+    res.face = f;
+    return res;
+  }
+  // 11. may it be cut through to that face?
+  const ThroughCheck tc = check_through_recess(body, f, rr.ring, ex.face, ex.depth, tol);
+  if (tc.error != ThroughCheckError::none) {
+    res.error = RecessOpError::through_placement;
+    res.through = tc;
+    res.face = f;
+    res.exit = ex.face;
+    res.depth = ex.depth;
+    return res;
+  }
+  // 12. the cut, on a copy so a failure leaves the input body alone.
+  t::Body copy = body;
+  const ThroughBuild tb = add_through_recess(copy, f, rr.ring, ex.face, ex.depth);
+  if (tb.error != ThroughError::none) {
+    res.error = RecessOpError::through_build;
+    res.through_build = tb.error;
+    res.face = f;
+    res.exit = ex.face;
+    res.depth = ex.depth;
+    return res;
+  }
+  // 13. success.
+  res.body = std::move(copy);
+  res.face = f;
+  res.topo = tb.topo;
+  res.exit = ex.face;
+  res.depth = ex.depth;
+  return res;
+}
+
 }  // namespace detail
 
 // A pocket with corners of radius `radius` (> 0): detail::recess_op with RecessShape::rounded_rect.
@@ -359,6 +527,19 @@ inline RecessOpResult round_hole(const cad::topo::Body& body, cad::math::Vec3 ac
                                  double tol) {
   return detail::recess_op(body, access, center, std::array<double, 2>{0.0, 0.0}, radius,
                            detail::RecessShape::circle, depth, tol);
+}
+
+// A round hole of radius `radius` that goes right through the material: detail::recess_op_through with
+// RecessShape::circle and size {0, 0}, which that shape ignores. It is located exactly as round_hole
+// is (same access face, same frame, same profile axes), then cut from that face through to the exit
+// face found by find_exit_face; res.exit and res.depth report the face it came out of and the distance
+// to it. No depth is given — the exit face decides how far the hole goes.
+// RecessOpError::no_exit, through_placement (through = its detail) and through_build
+// (through_build = its detail) are the failures round_hole cannot give.
+inline RecessOpResult round_hole_through(const cad::topo::Body& body, cad::math::Vec3 access,
+                                         std::array<double, 2> center, double radius, double tol) {
+  return detail::recess_op_through(body, access, center, std::array<double, 2>{0.0, 0.0}, radius,
+                                   detail::RecessShape::circle, tol);
 }
 
 // A pocket whose outline is a slot: detail::recess_op with RecessShape::slot and radius 0.0, which
