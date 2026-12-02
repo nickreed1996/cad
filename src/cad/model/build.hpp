@@ -40,6 +40,12 @@
 // state is empty; a part with no process makes no stock at all, so its state is empty before its first
 // op as well, and that op — an extrude — is what makes the body.
 //
+// On success and on error == op, state is compacted (topo::compact, D-065 point 8): dead records
+// removed, live faces renumbered with their names moved along, so the face count, `cad names`, the
+// checks and the writers need no `alive` test. It is done once, at the end, because the ops keep their
+// handles valid while the part is built (D-009). The steps before the ops have killed nothing, so their
+// early returns hand back the state as those steps left it.
+//
 // Names come from the runners: carry_names and split_names (T-127, T-128) name a boolean op's result,
 // recess_names names a recess op's faces. The SPEC §0 worked example therefore reads stock.bottom ...
 // top_face.floor, cable_slot.floor, cable_slot.wall[-Y], cable_slot.corner[+X-Y], ..., mount[1].bore,
@@ -79,6 +85,7 @@
 #include "cad/model/setups.hpp"
 #include "cad/model/units.hpp"
 #include "cad/ops/stock.hpp"
+#include "cad/topo/compact.hpp"
 
 namespace cad::model {
 
@@ -171,9 +178,26 @@ inline RunResult run_op(PartState& state, const OpContext& ctx, const OpRecord& 
   }
 }
 
+// Removes the dead records of s.body (topo::compact) and moves the names with their faces:
+// afterwards s.names[f] is the name of face f and s.names.size() == s.body.faces.size().
+inline void compact_state(PartState& s) {
+  const cad::topo::CompactMap m = cad::topo::compact(s.body);
+  std::vector<std::string> names(s.body.faces.size());
+  for (std::size_t f = 0; f < m.faces.size() && f < s.names.size(); ++f) {
+    if (m.faces[f] == cad::topo::kInvalidIndex)
+      continue;
+    names[m.faces[f]] = s.names[f];
+  }
+  s.names = std::move(names);
+}
+
 // Build the part whose block is `part` (normally tree.root) with body tolerance tol.
 // removed records what each op removed (D-063, SPEC §3.3.2), so the error for a missing face can name
 // the op that removed it; see step 8.
+//
+// state comes back compacted (D-065 point 8): on success, and also on error == op where it is the part
+// as it was before the failing op, it holds only live records and one name per face, so a reader of its
+// face list needs no `alive` test. The removed history is names, so the renumbering does not touch it.
 inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::StmtId part, double tol) {
   BuildResult out;
   // 0. no statement the part, a process or a setup block does not take, checked before every other
@@ -293,6 +317,9 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
       out.op = i;
       out.stmt = os.ops[i].stmt;
       out.run = r;
+      // The part before the failing op is reported and compared like a finished part, so it is
+      // compacted too (D-065 point 8).
+      compact_state(out.state);
       return out;
     }
     // A name in before that no live face carries after the op names a face the op removed (D-063,
@@ -308,6 +335,9 @@ inline BuildResult build_part(const cad::lang::SyntaxTree& tree, cad::lang::Stmt
       out.removed.push_back(RemovedFace{n, i, os.ops[i].stmt});
     }
   }
+  // Once, at the end: the ops keep their handles valid while the part is built (D-009), so
+  // renumbering between them would gain nothing (D-065 point 8).
+  compact_state(out.state);
   return out;
 }
 
