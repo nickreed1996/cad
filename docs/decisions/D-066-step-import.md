@@ -79,4 +79,4 @@ operators, then validated; `op import "name" { file "x.step" }` making the body 
 from a geometric signature, printed with a weak mark.
 
 ## Tasks
-T-439 the lexer; T-440 string decoding. Then layer 2 (the parser).
+T-439 the lexer; T-440 string decoding; T-441 the parser. Then layer 3, after its prototype.

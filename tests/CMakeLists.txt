@@ -1405,3 +1405,5 @@ cad_add_test(io_step_lex SOURCES unit/io/step_lex_test.cpp
              REQUIRES src/cad/io/step_lex.hpp agent-notes/T-439.md)
 cad_add_test(io_step_decode SOURCES unit/io/step_decode_test.cpp
              REQUIRES src/cad/io/step_decode.hpp agent-notes/T-440.md)
+cad_add_test(io_step_parse SOURCES unit/io/step_parse_test.cpp
+             REQUIRES src/cad/io/step_parse.hpp src/cad/io/step_lex.hpp agent-notes/T-439.md agent-notes/T-441.md)
