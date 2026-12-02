@@ -427,3 +427,4 @@ T-424,2026-11-30,S,1,pass,none,5423,removed-face error line with candidates
 T-427,2026-11-30,S,1,pass,none,5112,--diff argument parsed
 T-426,2026-11-30,S,2,pass,other,4796,round 1 cut off by a model server GPU hang after the code was written
 T-431,2026-12-02,S,1,pass,none,4248,exit face of a through hole: nearest exactly opposite plane face
+T-432,2026-12-02,S,1,pass,none,2893,recess cut to the exit face with its floor merged by kfmrh
