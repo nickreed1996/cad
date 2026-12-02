@@ -16,7 +16,9 @@ work for it.
   for many small tasks.
 - Speed: a run takes 40 to 110 minutes. Measured 2026-11-09 with 2 agents: about 3 output
   tokens/s per agent (T-012 round 2: 16,882 output tokens in 5,338 s of API time), and the model
-  can think for 10k+ tokens before writing code. Keep tasks small; check the stream-json log
+  can think for 10k+ tokens before writing code. That was compute-machine-00 (GPU at 250 W); from
+  2026-12-02 the server is compute-machine-01 (same GPU, llama.cpp build and model, GPU capped at
+  200 W, 64 CPU threads), so don't compare run times across that date. Keep tasks small; check the stream-json log
   (tools/local-agent logs) when a run is slow.
 - Run tools/local-agent/run-task.sh in the BACKGROUND and wait for it to finish.
 - The runner sets the client window from AGENTS. Do not set contextWindowSize by hand: Qwen Code
