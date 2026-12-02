@@ -431,3 +431,4 @@ T-432,2026-12-02,S,1,pass,none,2893,recess cut to the exit face with its floor m
 T-435,2026-12-02,S,1,pass,none,3807,topo::compact removes dead records and renumbers live ones
 T-430,2026-12-02,S,1,pass,none,4471,through-hole placement check with check_recess given a through flag
 T-436,2026-12-02,S,1,pass,none,4488,build_part compacts the part and moves names with faces
+T-439,2026-12-02,S,1,pass,none,2898,STEP lexer; supervisor added one header line saying _ is a letter

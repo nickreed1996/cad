@@ -4,7 +4,7 @@
 // column of its first character, or the first error and no tokens. Nothing is decoded or copied: a
 // token is a std::string_view of the source (D-066 points 1 to 4).
 //
-// Token kinds:
+// Token kinds (a "letter" is 'A'..'Z', 'a'..'z' or '_'):
 //   keyword       a letter, then letters, digits and '-'. Lower case is accepted: the standard says
 //                 upper case and some writers do not follow it; '-' admits the standard's own
 //                 ISO-10303-21 and END-ISO-10303-21.
