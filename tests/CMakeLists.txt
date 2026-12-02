@@ -1413,3 +1413,6 @@ cad_add_test(io_step_units SOURCES unit/io/step_units_test.cpp
 cad_add_test(io_step_geom_read SOURCES unit/io/step_geom_read_test.cpp
              REQUIRES src/cad/io/step_geom_read.hpp src/cad/io/step_units.hpp src/cad/io/step_parse.hpp
                       agent-notes/T-441.md agent-notes/T-442.md agent-notes/T-443.md)
+cad_add_test(io_step_brep_walk SOURCES unit/io/step_brep_walk_test.cpp
+             REQUIRES src/cad/io/step_brep_walk.hpp src/cad/io/step_parse.hpp src/cad/io/step_decode.hpp
+                      agent-notes/T-440.md agent-notes/T-441.md agent-notes/T-444.md)
