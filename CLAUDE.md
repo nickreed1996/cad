@@ -4,7 +4,7 @@ Read AGENTS.md first: it has the project rules, conventions and layout. This fil
 supervisor workflow for maintainers using the local agent. Other contributors can ignore it.
 
 You supervise a local AI agent (Qwen Code in the `qwen-agent` Docker container, model server at
-10.10.10.100:8080). The agent implements tasks. You plan, write tests, review, merge, and record
+10.10.10.81:8080, compute-machine-01). The agent implements tasks. You plan, write tests, review, merge, and record
 metrics. Part of the purpose is to measure what the local model can do, so do not do the agent's
 work for it.
 

@@ -2,7 +2,7 @@
   "file": "qwen-prefix-bb1239363ae1.bin",
   "tokens": 15140,
   "bytes": 601990956,
-  "built": "2026-11-10",
+  "built": "2026-12-01",
   "qwen_version": "0.26.1",
   "kv_cache_type": "not readable through the API; rebuild by hand if -ctk or -ctv change",
   "system_sha256": "051eb054921cfbc66b5bd7ea6bcffd1070be30673cec0fc307294c2e192f22e7",
