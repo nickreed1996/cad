@@ -1407,3 +1407,6 @@ cad_add_test(io_step_decode SOURCES unit/io/step_decode_test.cpp
              REQUIRES src/cad/io/step_decode.hpp agent-notes/T-440.md)
 cad_add_test(io_step_parse SOURCES unit/io/step_parse_test.cpp
              REQUIRES src/cad/io/step_parse.hpp src/cad/io/step_lex.hpp agent-notes/T-439.md agent-notes/T-441.md)
+cad_add_test(io_step_units SOURCES unit/io/step_units_test.cpp
+             REQUIRES src/cad/io/step_units.hpp src/cad/io/step_parse.hpp src/cad/io/step_decode.hpp
+                      agent-notes/T-440.md agent-notes/T-441.md agent-notes/T-442.md)

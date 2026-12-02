@@ -70,13 +70,59 @@ scratch reads the bracket's export back and an Open CASCADE export of the same p
    is read.
 9. Errors name the token's line and column.
 
+## Decision: layer 3, the B-rep (`io/step_units.hpp`, `io/step_geom_read.hpp`, `io/step_brep_read.hpp`)
+The prototype (supervisor scratch, 2026-12-02) read `cad export` of examples/bracket.part through the
+layer 2 reference into a Body by the rules below: 23 faces, 28 loops, 96 coedges, 48 edges, 32
+vertices; check_topology and check_geometry found nothing; step_part_text of that body with the decoded
+face names gave the input file byte for byte. A file from another writer (Open CASCADE) is not yet
+tested: running the gmsh library was not permitted in that session. The rules for what other writers
+add (points 12, 14, 16) are from ISO 10303-42 and not yet tried on such a file.
+
+10. Units (`step_units`). Exactly one LENGTH_UNIT instance (a complex instance with a LENGTH_UNIT
+    record): SI_UNIT(prefix, .METRE.) with prefix $, .MILLI., .CENTI., .DECI., .KILO., .MICRO. gives
+    1000, 1, 10, 100, 1e6, 0.001 mm; a CONVERSION_BASED_UNIT named 'INCH' gives 25.4, 'FOOT' 304.8 (the
+    name compared without case; its conversion factor is not read, since files in circulation get it
+    wrong). The plane angle unit: .RADIAN. gives 1, CONVERSION_BASED_UNIT 'DEGREE' gives pi/180; none
+    at all gives radians. The uncertainty: the UNCERTAINTY_MEASURE_WITH_UNIT whose unit is that length
+    unit, scaled to mm; absent gives 1e-6 mm. Anything else is refused by name.
+11. The solid: exactly one MANIFOLD_SOLID_BREP; its CLOSED_SHELL. None, several, BREP_WITH_VOIDS, or an
+    ORIENTED_CLOSED_SHELL are refused (one shell per body, as the writer: step_brep_check).
+12. Geometry (`step_geom_read`), each read by instance number and scaled to mm: CARTESIAN_POINT,
+    DIRECTION, VECTOR (its magnitude ignored: only the direction counts), AXIS2_PLACEMENT_3D (axis $ is
+    +Z, ref_direction $ is +X; make_plane builds the frame), LINE, CIRCLE, ELLIPSE, PLANE,
+    CYLINDRICAL_SURFACE, CONICAL_SURFACE (half angle in the angle unit), SPHERICAL_SURFACE,
+    TOROIDAL_SURFACE. SURFACE_CURVE and SEAM_CURVE are read as their curve_3d; their pcurves are not
+    read. Every other curve or surface (B-splines first) is refused with its entity name and instance
+    number.
+13. Records in file order (D-004): the body's vertices, curves, edges and surfaces are created in the
+    order of their instances in the file, among those the solid reaches; then one lump, one shell, the
+    faces in the shell's list order, each face's loops, each loop's coedges in its order. Reading our
+    own export and writing it again gives the same file.
+14. Edges. EDGE_CURVE(name, start, end, curve, same_sense): an Edge runs along its curve (body.hpp),
+    so with same_sense .F. v0 is the end vertex and v1 the start. t0 and t1 are the projections of v0
+    and v1 on the curve (geom project); on a circle or ellipse t1 gets + 2 pi when it is not above t0,
+    and a closed edge (v0 == v1) has t1 = t0 + 2 pi. A line edge with t1 <= t0 is refused.
+15. Orientation. A coedge's `reversed` is true when its direction differs from its edge's: the
+    ORIENTED_EDGE's orientation, its bound's orientation and its EDGE_CURVE's same_sense, each .F.
+    flipping it once. A bound with orientation .F. also lists its coedges in reverse order. A face's
+    `reversed` is !same_sense of its ADVANCED_FACE.
+16. Loops. FACE_OUTER_BOUND first (the mesher takes the first loop as the outer ring), then the other
+    bounds in list order. A face with several bounds and no FACE_OUTER_BOUND: on a plane, the outer one
+    is the loop whose area, projected on the plane and seen along the face's outward normal, is
+    positive; on another surface it is refused. VERTEX_LOOP is refused.
+17. Partners. Every EDGE_CURVE must be used by exactly two coedges; then they are each other's partner
+    and the edge's coedge is the first created. Any other count is refused (not a closed manifold
+    shell), with the EDGE_CURVE's instance number.
+18. Tolerances: the body's tol, and every vertex's and edge's, is the uncertainty of point 10. The
+    finished body goes through check_topology, then check_geometry; the first defect is the error,
+    with the instance number of the record it names.
+19. Face names are the decoded name attribute of each ADVANCED_FACE, kept for layer 4; layer 3 does
+    not judge them.
+
 ## Later layers
-Layer 3 (the B-rep) and layer 4 (the op, names, report) get their sections here before their first
-task. Expected shape, not yet decided: the analytic subset (plane, cylinder, cone, sphere, torus; line,
-circle, ellipse), B-splines refused by name with the instance number; units from the
-representation context (metre and inch converted to mm); a Body built from records rather than Euler
-operators, then validated; `op import "name" { file "x.step" }` making the body of a part; weak names
-from a geometric signature, printed with a weak mark.
+Layer 4 (the op, names, report) gets its section here before its first task. Expected shape, not yet
+decided: `op import "name" { file "x.step" }` making the body of a part; weak names from a geometric
+signature, printed with a weak mark.
 
 ## Tasks
-T-439 the lexer; T-440 string decoding; T-441 the parser. Then layer 3, after its prototype.
+T-439 the lexer; T-440 string decoding; T-441 the parser; T-442 units; T-443 geometry; T-444 the B-rep.
