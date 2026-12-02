@@ -39,7 +39,7 @@
 //
 // Determinism (D-004): the bytes depend on the two sources and opt.view and opt.size only, never on the
 // names — opt.file, opt.diff and opt.out appear only in the printed lines. render_mesh_fit and
-// diff_image are fixed sequences, and the PNG writer is a fixed sequence of stored deflate blocks.
+// diff_image are fixed sequences, and png_rgb compresses with deflate_fixed: fixed Huffman codes.
 //
 // Cost: two builds, two renders, the diff. The image is 3 * size * size bytes.
 //
@@ -97,7 +97,7 @@ inline std::optional<RenderDiffPart> render_diff_part(std::string_view source, s
     err = build_error_line(tree, b, name);
     return std::nullopt;
   }
-  const PartMesh pm = part_mesh(b.state.body);
+  PartMesh pm = part_mesh(b.state.body);
   if (!pm.ok) {
     err = std::string(name) + ": error: " + pm.error + "\n";
     return std::nullopt;
