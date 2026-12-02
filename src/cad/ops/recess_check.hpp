@@ -323,6 +323,10 @@ inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
 
 // May ring be cut depth deep into face of body b, with tolerance tol? Returns the first failure in
 // the fixed order below and where it is, or none when every condition of recess.md holds.
+// through says the cut is a through hole whose exit face is checked elsewhere (check_through_recess):
+// condition 3's box then stops tol above the plane at depth instead of reaching tol below it, because
+// the exit face and whatever lies under it are not in that hole's way. Conditions 1 and 2 are
+// unchanged. The five-argument form passes false.
 // Preconditions: b passes check_topology (its loops are rings) and the edges of face lie in its
 // plane. Steps, the first failure ending the call with the index given:
 //   1. bad_face (face not in range or not alive), not_planar (its surface is not a plane in range),
@@ -343,7 +347,8 @@ inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
 //      detail::loop_polygon: the first loop must give inside, every other loop outside; otherwise
 //      outside_face with that loop's index. A valid rim passes the first loop without the test.
 //   6. Condition 3. box = the empty Box3 expanded by point_at(P, u, v) + P.normal * tol and
-//      + P.normal * (-(depth + tol)) for u in {rp.lo.x, rp.hi.x} and v in {rp.lo.y, rp.hi.y}. When
+//      + P.normal * (through ? -(depth - tol) : -(depth + tol)) for u in {rp.lo.x, rp.hi.x} and
+//      v in {rp.lo.y, rp.hi.y}. When
 //      rim is valid: axis_c = the origin of the frame of the rim's circle and reach = the largest of
 //      cad::math::length(point_at(P, u, v) - axis_c) over the same four corners; when rim is not
 //      valid, reach is 0.0 and no face is skipped by the axis test. For each face index g = 0, 1, ...
@@ -353,7 +358,8 @@ inline cad::topo::FaceId rim_wall(const cad::topo::Body& b, cad::topo::FaceId f,
 //   7. none.
 // Reads b only, so concurrent calls on a shared body are safe.
 inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId face,
-                                   const cad::geom::Ring& ring, double depth, double tol) {
+                                   const cad::geom::Ring& ring, double depth, double tol,
+                                   bool through) {
   namespace t = cad::topo;
   namespace g = cad::geom;
   PlacementCheck out;
@@ -464,7 +470,7 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
 
   // 6. Condition 3: no other live face is near the volume the recess removes.
   const g::Vec3 up = P.normal * tol;
-  const g::Vec3 down = P.normal * (-(depth + tol));
+  const g::Vec3 down = P.normal * (through ? -(depth - tol) : -(depth + tol));
   cad::math::Box3 vol = cad::math::empty_box();
   const double us[2] = {rp.lo.x, rp.hi.x};
   const double vs[2] = {rp.lo.y, rp.hi.y};
@@ -513,6 +519,12 @@ inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId f
 
   // 7. Every condition holds.
   return out;
+}
+
+// check_recess with through false: the recess stops at its floor and everything under it is tested.
+inline PlacementCheck check_recess(const cad::topo::Body& b, cad::topo::FaceId face,
+                                   const cad::geom::Ring& ring, double depth, double tol) {
+  return check_recess(b, face, ring, depth, tol, false);
 }
 
 }  // namespace cad::ops
