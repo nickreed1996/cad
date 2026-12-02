@@ -98,7 +98,9 @@ add (points 12, 14, 16) are from ISO 10303-42 and not yet tried on such a file.
 13. Records in file order (D-004): the body's vertices, curves, edges and surfaces are created in the
     order of their instances in the file, among those the solid reaches; then one lump, one shell, the
     faces in the shell's list order, each face's loops, each loop's coedges in its order. Reading our
-    own export and writing it again gives the same file.
+    own export and writing it again gives the same file, except that a direction not along an axis
+    may change in its last bit (make_plane normalizes it again); from the second writing on the file
+    is stable. The bracket, all of whose directions lie along axes, comes back byte for byte.
 14. Edges. EDGE_CURVE(name, start, end, curve, same_sense): an Edge runs along its curve (body.hpp),
     so with same_sense .F. v0 is the end vertex and v1 the start. t0 and t1 are the projections of v0
     and v1 on the curve (geom project); on a circle or ellipse t1 gets + 2 pi when it is not above t0,
