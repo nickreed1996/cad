@@ -436,3 +436,4 @@ T-433,2026-12-02,S,1,pass,none,4442,round_hole_through located as a blind hole t
 T-428,2026-12-02,M,2,pass,timeout,10026,render diff command; round 1 timed out before notes and had a wrong deflate comment
 T-440,2026-12-02,S,1,pass,none,4682,STEP string decoder to UTF-8 with surrogate pairs and refused code pages
 T-434,2026-12-02,S,1,pass,none,4829,depth through in run_hole for plain holes; seat holes refuse it
+T-441,2026-12-02,M,1,pass,none,7326,STEP parser; ran past the timeout after its notes and debug suite were done
