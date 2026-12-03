@@ -168,7 +168,8 @@ inline std::string_view error_name(HoleError e) noexcept {
                                     "countersink",
                                     "countersink_small",
                                     "countersink_angle",
-                                    "extra_countersink"};
+                                    "extra_countersink",
+                                    "through_not_supported"};
   const std::size_t i = static_cast<std::size_t>(e);
   return i < std::size(k) ? k[i] : "unknown";
 }
