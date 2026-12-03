@@ -47,6 +47,14 @@
 //     skip [2, 5]
 //   }
 //
+//   op hole "clear[1..4]" {
+//     setup top
+//     type drilled
+//     diameter 6.5
+//     depth through
+//     pattern grid(origin: (20, 15), pitch: (30, 30), count: (2, 2))
+//   }
+//
 // The build dispatches on OpKind::hole and calls this once per op; that build task comes later.
 //
 // The `skip` statement lists instances of the pattern that are not made; read_skip (pattern_skip.hpp)
@@ -67,7 +75,8 @@
 // statement, a `type tapped "M5x0.8"` hole takes the thread's tap drill — 4.2 for M5x0.8. The thread
 // is an attribute of the hole, not geometry: the cut is the tap-drill cylinder (hole.hpp).
 //
-// Each drilled, tapped or reamed instance is its own round_hole (T-133). A hole's profile is one
+// Each drilled, tapped or reamed instance whose depth is a length is its own round_hole (T-133); one
+// whose depth is `through` is its own round_hole_through (T-433). A hole's profile is one
 // circle strictly inside the access face, which is the one case a recess is built for
 // (docs/algorithms/recess.md, "Ops on top"), and the instances do not overlap, so one op's
 // placement never sees another's. The points come
@@ -80,6 +89,18 @@
 // named <op>[first + k].bore and .floor, from recess_roles with hole true and recess_names
 // (run_pocket.hpp): after the op above the part has mount[1].bore, mount[1].floor, mount[2].bore, ...
 // mount[4].floor (SPEC §3.4, docs/algorithms/naming.md).
+//
+// `depth through` (D-065 points 1 and 5) is the argument-free depth: the Name `through` as the `depth`
+// statement's only argument, with no value and no block. It says the hole goes right through the
+// material, so the op reads no length; the depth is then the distance to the exit face, which the cut
+// finds per instance. That is what the form is for: the name states the intent and does not change when
+// the part gets thicker. Such an instance is cut with round_hole_through (T-433), from the access face
+// through to the exit face, and named from recess_roles as the others are — the merged floor is dead
+// and the build compacts it away (T-436), so a through instance keeps only <op>[first + k].bore, a
+// through hole having no floor (D-065 point 5). A failing cut is reported exactly as a blind hole's is,
+// and the state unchanged. A `type counterbored` or `type countersunk` hole refuses it with
+// HoleError::through_not_supported under RunError::hole_type, at the `depth` statement with its
+// `through` expression: the seat or cone and the through bore are a later decision.
 //
 // Two points of a `points` pattern in the same place do overlap: the second hole cannot be cut — there
 // is no face left to cut into — and the op ends with RunError::recess reported with that instance's
@@ -230,14 +251,43 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
     out.expr = h.expr;
     return out;
   }
-  // 3. the depth.
-  const LengthArg d = op_length(*ctx.tree, op.stmt, "depth", ctx.params, ctx.file_factor);
-  if (d.error != ArgError::none) {
-    out.error = RunError::argument;
-    out.arg = d.error;
-    out.stmt = d.stmt;
-    out.expr = d.expr;
-    return out;
+  // The depth, read at step 3 only when the hole is not through; mm is 0.0 for a through hole.
+  LengthArg d;
+  // 3. the depth. `depth through` — the Name `through` as the statement's only argument, with no value
+  // and no block — says the hole goes right through the material, so no length is read. Anything else
+  // (including a `depth` statement that is not that one argument) is read as a length with the same
+  // errors as before; a missing or duplicated `depth` reaches op_length the same way.
+  const ArgStmt a = find_arg(*ctx.tree, op.stmt, "depth");
+  cad::lang::ExprId through_expr = 0;
+  bool through = false;
+  if (a.error == ArgError::none) {
+    const cad::lang::Statement& ds = ctx.tree->statements[a.stmt];
+    if (ds.args.size() == 1U && !ds.has_value && !ds.has_block &&
+        ctx.tree->exprs[ds.args[0]].kind == cad::lang::ExprKind::Name &&
+        ctx.tree->exprs[ds.args[0]].text == "through") {
+      through = true;
+      through_expr = ds.args[0];
+    }
+  }
+  if (through) {
+    // Only drilled, tapped and reamed holes go through for now; the seat or cone of the other two
+    // kinds and the through bore are a later decision.
+    if (h.kind == HoleKind::counterbored || h.kind == HoleKind::countersunk) {
+      out.error = RunError::hole_type;
+      out.hole = HoleError::through_not_supported;
+      out.stmt = a.stmt;
+      out.expr = through_expr;
+      return out;
+    }
+  } else {
+    d = op_length(*ctx.tree, op.stmt, "depth", ctx.params, ctx.file_factor);
+    if (d.error != ArgError::none) {
+      out.error = RunError::argument;
+      out.arg = d.error;
+      out.stmt = d.stmt;
+      out.expr = d.expr;
+      return out;
+    }
   }
   // 4. the pattern. Four readers in turn: the grid reader, then the circular reader once the grid
   // reader answered unknown_pattern, then the points reader once the circular reader answered the
@@ -317,9 +367,11 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
   (void)cad::ops::detail::access_axis(access, axis, positive);
   // 7. one recess per instance, on a copy of the state: counterbored_hole with the counterbore, seat,
   // bore and floor roles for a `type counterbored` hole, countersunk_hole with the countersink, floor
-  // and bore roles for a `type countersunk` hole, round_hole with recess_roles for every other kind. A
-  // skipped instance is not cut at all: no recess and no names, and it keeps its number, so the others
-  // keep their places and numbers.
+  // and bore roles for a `type countersunk` hole, round_hole with recess_roles for every other kind
+  // whose depth is a length, and round_hole_through with recess_roles for every other kind whose depth
+  // is `through` — same errors, same roles, and that cut finds the exit face instead of being told a
+  // depth. A skipped instance is not cut at all: no recess and no names, and it keeps its number, so
+  // the others keep their places and numbers.
   PartState work = state;
   for (std::uint32_t k = 0; k < n; ++k) {
     if (std::find(sk.skip.begin(), sk.skip.end(), base + k) != sk.skip.end())
@@ -365,8 +417,11 @@ inline RunResult run_hole(PartState& state, const OpContext& ctx, const OpRecord
       work.names = std::move(names);
       continue;
     }
-    const cad::ops::RecessOpResult r = cad::ops::round_hole(work.body, access, points[k],
-                                                            h.drill_diameter / 2.0, d.mm, ctx.tol);
+    const cad::ops::RecessOpResult r =
+        through ? cad::ops::round_hole_through(work.body, access, points[k], h.drill_diameter / 2.0,
+                                               ctx.tol)
+                : cad::ops::round_hole(work.body, access, points[k], h.drill_diameter / 2.0, d.mm,
+                                       ctx.tol);
     if (r.error != cad::ops::RecessOpError::none) {
       out.error = RunError::recess;
       out.op_error = static_cast<std::uint8_t>(r.error);

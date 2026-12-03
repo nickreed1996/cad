@@ -175,6 +175,8 @@ enum class HoleError : std::uint8_t {
                       // (stmt = that statement; expr = its expression once it has one)
   extra_countersink,  // any other kind with a `countersink_diameter` or `countersink_angle`
                       // statement (stmt = the one find_arg reports)
+  through_not_supported,  // `depth through` on a counterbored or countersunk hole (stmt = the depth
+                          // statement, expr = its `through`)
 };
 
 // On success error == none, kind, drill_diameter in mm, thread (tapped only, else nullptr), stmt the
