@@ -29,12 +29,15 @@
 // PATH is the name the conflict messages use for the merged file, OURS when -p is not given, and the merged
 // text still goes to OUT; `cad bom [--mass] [--] FILE` prints an assembly's bill of materials, one line
 // per used part with its instances; --mass adds each part's material and the mass of its row, read from
-// the used part files, and a total line; `cad render [-o OUT.png] [--view iso|top|front|right]
-// [--size N] [--] FILE` builds one part file and draws it as a PNG, from the direction --view names
-// (default iso) at an image --size pixels on a side (default 800); without -o, OUT is FILE's name with
-// its extension replaced by ".png"; a FILE whose name ends in ".asm" is an assembly, decided by the name
-// as for `cad check` and `cad export`: it draws the whole assembly, every instance where the assembly
-// places it, as one image; `cad --version` prints the version.
+// the used part files, and a total line; `cad render [--diff OLD] [-o OUT.png] [--view
+// iso|top|front|right] [--size N] [--] FILE` builds one part file and draws it as a PNG, from the
+// direction --view names (default iso) at an image --size pixels on a side (default 800); without -o,
+// OUT is FILE's name with its extension replaced by ".png"; a FILE whose name ends in ".asm" is an
+// assembly, decided by the name as for `cad check` and `cad export`: it draws the whole assembly, every
+// instance where the assembly places it, as one image; with --diff OLD it draws FILE against OLD in one
+// image instead, SPEC §7.1.1's material that left, arrived and stayed — unchanged keeps the new image's
+// grey, removed is red, added is green (D-064) —, and OLD is a part file: --diff with a FILE or OLD whose
+// name ends in ".asm" is refused; `cad --version` prints the version.
 //
 // Exit statuses are those of compilers and formatters, so CI can tell "not formatted" from "bad
 // usage". For fmt: 0 success; 1 a file could not be read, parsed or written, or --check found an
@@ -64,8 +67,9 @@
 // parsed or built; 2 bad usage.
 // For render: 0 the image was written; 1 the part cannot be read, parsed, built, meshed or rendered, or
 // the image cannot be written, or — for a FILE whose name ends in ".asm" — the assembly cannot be read,
-// parsed or placed, or has no instance, or one of its used parts cannot be read, parsed or built;
-// 2 bad usage.
+// parsed or placed, or has no instance, or one of its used parts cannot be read, parsed or built, or —
+// with --diff OLD — OLD cannot be read or does not build or render; 2 bad usage, --diff with a FILE or OLD
+// whose name ends in ".asm".
 // Apart from that git form, everything about usage and errors goes to stderr.
 //
 // A repository turns the diff command on as git's diff driver with these two settings:
@@ -86,8 +90,8 @@
 // cad/cli/check_cmd.hpp, cad/cli/asm_check.hpp, cad/cli/asm_export.hpp, cad/cli/export_cmd.hpp,
 // cad/cli/export_run.hpp, cad/cli/names_cmd.hpp, cad/cli/explain_cmd.hpp, cad/cli/mv_cmd.hpp,
 // cad/cli/merge_cmd.hpp, cad/cli/merge_check.hpp, cad/cli/bom_args.hpp, cad/cli/bom_cmd.hpp,
-// cad/cli/render_cmd.hpp and cad/cli/asm_render.hpp; this file only reads files, calls them, writes files
-// and prints.
+// cad/cli/render_cmd.hpp, cad/cli/render_diff_cmd.hpp and cad/cli/asm_render.hpp; this file only reads
+// files, calls them, writes files and prints.
 #include <cstdlib>
 #include <cstdio>
 #include <fstream>
@@ -119,6 +123,7 @@
 #include "cad/cli/names_cmd.hpp"
 #include "cad/cli/path_text.hpp"
 #include "cad/cli/render_cmd.hpp"
+#include "cad/cli/render_diff_cmd.hpp"
 #include "cad/core/version.hpp"
 
 namespace {
@@ -136,7 +141,7 @@ constexpr const char kUsage[] = "usage: cad fmt [--check] [--] [FILE...]\n"
                                 "       cad mv [--] FILE OLD NEW\n"
                                 "       cad merge [-o OUT] [-p PATH] [--] BASE OURS THEIRS\n"
                                 "       cad bom [--mass] [--] FILE\n"
-                                "       cad render [-o OUT.png] [--view iso|top|front|right] [--size N] [--] FILE\n";
+                                "       cad render [--diff OLD] [-o OUT.png] [--view iso|top|front|right] [--size N] [--] FILE\n";
 
 // Writes text to the C stream out. Output failures are not reported; no exit status covers them.
 void write_all(std::FILE* out, std::string_view text) {
@@ -541,10 +546,14 @@ int run_export_command(std::span<const std::string_view> args) {
 }
 
 // Handles `cad render` with the arguments after the command word; returns the exit status. What the
-// render decided (status, the bytes of the PNG, the line to print) comes from cad::cli::run_render; this
-// reads the part file, writes the bytes and prints, the way `cad export` does for a part. The "wrote"
-// line goes to stdout only once the file is written, because a run that printed it and then failed to
-// write would tell the reader about a file that is not there. Nothing is written when the render fails.
+// render decided (status, the bytes of the PNG, the line to print) comes from cad::cli::run_render,
+// cad::cli::run_asm_render or, with --diff OLD, cad::cli::run_render_diff; this reads the files, writes
+// the bytes and prints, the way `cad export` does for a part. The "wrote" line goes to stdout only once
+// the file is written, because a run that printed it and then failed to write would tell the reader about
+// a file that is not there. Nothing is written when a file cannot be read or the run fails.
+// With --diff, FILE is read first and OLD second: FILE is the subject, its "cannot read" line is the
+// first of the two, and run_render_diff reports FILE's errors before OLD's, so the two files are read and
+// their errors reported in the same order.
 // A file whose name ends in ".asm" is an assembly drawn whole, by cad::cli::run_asm_render. The name
 // decides it, as for `cad check` and `cad export` (D-060 point 1), so which kind of file it is gets
 // settled before anything is read. The used parts are opened with the same reader lambda `cad export`
@@ -566,7 +575,20 @@ int run_render_command(std::span<const std::string_view> args) {
     return 1;
   }
 
+  std::optional<std::string> old_contents;
+  if (!options->diff.empty()) {
+    old_contents = read_file(options->diff);
+    if (!old_contents) {
+      const std::string old_file = options->diff;
+      write_all(stderr, "cad render: cannot read '" + old_file + "'\n");
+      return 1;
+    }
+  }
+
   const cad::cli::RenderRun run = [&] {
+    if (old_contents) {
+      return cad::cli::run_render_diff(*old_contents, *contents, *options);
+    }
     if (std::string_view(options->file).ends_with(".asm")) {
       const cad::cli::ReadFile read = [](const std::string& path, std::string& text) {
         std::optional<std::string> part = read_file(path);
